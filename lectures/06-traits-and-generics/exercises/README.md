@@ -1,25 +1,31 @@
 # 第6回 授業内演習
 
-ログの集計結果を、メモリ、バイト列、ファイルへ出力する。集計を変えずに出力先を差し替える。
+`logsum` に `summary` と `sink` module を足す。件数の集計を入出力から切り離し、出力先を `SummarySink` trait で差し替えられるようにする。テストではメモリに、CLIでは標準出力に、同じ `publish` を通して書く。
 
 ## 実装の契約
 
-### summarize
+`src/line.rs`・`model.rs`・`error.rs`・`parse.rs` は第5回の完成例と同じ。自分の第5回の解答を使ってもよい。`src/summary.rs` と `src/sink.rs` は型と trait の定義だけが配布済みで、関数とメソッドの本体が `todo!` になっている。
 
-RecordのLevelを数えてSummaryにまとめる。出力先やI/O失敗をこの計算へ持ち込まない。
+### from_records
+
+`Summary::from_records` は記録の列を借りて、レベル別の件数を数える。`match` には `Level` の全バリアントを書き、`_` でまとめない。`from_parsed` は構造体更新記法で `rejected` だけを足す。
+
+### fmt
+
+`Summary` の `Display` は `INFO=1 WARN=0 ERROR=2 rejected=1` の一行。改行は含めず、改行は出力先が足す。`total` は受け付けた行だけの合計。
+
+### emit
+
+`MemorySink::emit` は `*summary` で値を複製して `written` に積み、`Ok(())` を返す（`Error = Infallible`）。`WriterSink::emit` は `writeln!` の結果をそのまま返し、失敗を捨てない。
 
 ### publish
 
-S: SummarySinkという境界を使い、集計した値をemitへ渡す。戻り値の失敗型はS::Errorで、出力先ごとの型を維持する。
-
-### publish_dyn
-
-dyn SummarySink<Error=io::Error>を受け取り、集計とemitの呼び出しは同じにする。動的な呼び出しで何を固定する必要があるかを読む。
+`publish<S: SummarySink>` は `sink.emit` を呼ぶだけで、戻り値の失敗の型は `S::Error`。0件の集計も出力する。`publish_dyn` は `&mut dyn SummarySink<Error = io::Error>` を受け取る。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
 5. examples/diagnostics/ の5つの診断例について、エラー番号と行を先に予測し、実行後に照合する。

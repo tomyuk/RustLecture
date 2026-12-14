@@ -1,5 +1,5 @@
 //! 第9節：孤児規則と newtype。Vec<Record> に Display を付けたいときの書き方。
-use lecture06_demo::*;
+use logsum::model::*;
 use std::fmt;
 
 // Display（標準）も Vec（標準）も外部のもの。直接 impl すると E0117 になる。
@@ -26,8 +26,8 @@ impl Report {
 
 fn main() {
     let report = Report(vec![
-        Record::new(Level::Warn, "ディスク残量".into()),
-        Record::new(Level::Error, "書き込み失敗".into()),
+        Record::new(Level::Warn, "ディスク残量"),
+        Record::new(Level::Error, "書き込み失敗"),
     ]);
     // Display を実装したので、to_string() と {} が使える。
     print!("{report}");

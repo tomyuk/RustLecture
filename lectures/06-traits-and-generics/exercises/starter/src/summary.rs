@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use crate::model::Level;
+use crate::model::{Level, Record};
 use crate::parse::Parsed;
 
 /// レベル別の件数と、読み飛ばした行の数。
@@ -25,6 +25,11 @@ impl Summary {
     /// 読み込み結果から集計する。`parsed` は借りるだけで、中身を移動しない。
     pub fn from_parsed(parsed: &Parsed) -> Self {
         todo!("第6回: from_parsed を実装する")
+    }
+
+    /// 記録の列からレベル別の件数を数える。読み飛ばした行は0件として扱う。
+    pub fn from_records(records: &[Record]) -> Self {
+        todo!("第6回: from_records を実装する")
     }
 
     /// 受け付けた行の合計。

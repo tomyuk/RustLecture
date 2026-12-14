@@ -7,7 +7,7 @@ use anyhow::{Context, bail};
 use logsum::model::Level;
 use logsum::parse::{Policy, load};
 use logsum::query::{at_least, top_messages};
-use logsum::sink::{TextSink, publish};
+use logsum::sink::{WriterSink, publish};
 use logsum::summary::Summary;
 
 fn main() -> anyhow::Result<()> {
@@ -22,7 +22,7 @@ fn main() -> anyhow::Result<()> {
     };
     let parsed =
         load(&path, policy).with_context(|| format!("{} の集計に失敗しました", path.display()))?;
-    let mut sink = TextSink(io::stdout().lock());
+    let mut sink = WriterSink(io::stdout().lock());
     publish(&Summary::from_parsed(&parsed), &mut sink).context("結果を書き出せませんでした")?;
     // WARN 以上だけを集めてから頻出順に並べる。cloned で Record を複製して Vec を作る。
     let serious: Vec<_> = at_least(&parsed.records, Level::Warn).cloned().collect();

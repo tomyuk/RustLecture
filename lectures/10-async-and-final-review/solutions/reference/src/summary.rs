@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::model::Level;
+use crate::model::{Level, Record};
 use crate::parse::Parsed;
 
 /// レベル別の件数と、読み飛ばした行の数。
@@ -21,11 +21,17 @@ pub struct Summary {
 impl Summary {
     /// 読み込み結果から集計する。`parsed` は借りるだけで、中身を移動しない。
     pub fn from_parsed(parsed: &Parsed) -> Self {
-        let mut summary = Self {
+        // 構造体更新記法：rejected 以外のフィールドは from_records の結果から取る。
+        Self {
             rejected: parsed.rejected.len(),
-            ..Self::default()
-        };
-        for record in &parsed.records {
+            ..Self::from_records(&parsed.records)
+        }
+    }
+
+    /// 記録の列からレベル別の件数を数える。読み飛ばした行は0件として扱う。
+    pub fn from_records(records: &[Record]) -> Self {
+        let mut summary = Self::default();
+        for record in records {
             // match に全列挙子を書いておくと、Level に列挙子を足したときにここでコンパイルエラーになる。
             match record.level {
                 Level::Info => summary.info += 1,

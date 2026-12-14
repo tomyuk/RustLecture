@@ -12,12 +12,12 @@ use crate::summary::Summary;
 ///
 /// 出力先ごとに失敗の型が違うので、関連型 `Error` で実装側に決めさせる。
 /// メモリへの書き込みは失敗しないので `Infallible`、ファイルや標準出力は `io::Error` になる。
-pub trait Sink {
+pub trait SummarySink {
     /// 書き込みの失敗を表す型。
     type Error;
 
     /// 1件の集計結果を書く。
-    fn write_summary(&mut self, summary: &Summary) -> Result<(), Self::Error>;
+    fn emit(&mut self, summary: &Summary) -> Result<(), Self::Error>;
 }
 
 /// テスト用に、書かれた内容をメモリに残す出力先。
@@ -27,11 +27,11 @@ pub struct MemorySink {
     pub written: Vec<Summary>,
 }
 
-impl Sink for MemorySink {
+impl SummarySink for MemorySink {
     type Error = Infallible;
 
-    fn write_summary(&mut self, summary: &Summary) -> Result<(), Infallible> {
-        todo!("第6回: write_summary を実装する")
+    fn emit(&mut self, summary: &Summary) -> Result<(), Infallible> {
+        todo!("第6回: emit を実装する")
     }
 }
 
@@ -40,25 +40,28 @@ impl Sink for MemorySink {
 /// 型パラメータ `W` は、具体的な書き込み先をコンパイル時に決める。
 /// `dyn Write` と違い、呼び出しは静的に解決される。
 #[derive(Debug)]
-pub struct TextSink<W: Write>(pub W);
+pub struct WriterSink<W: Write>(pub W);
 
-impl<W: Write> Sink for TextSink<W> {
+impl<W: Write> SummarySink for WriterSink<W> {
     type Error = io::Error;
 
-    fn write_summary(&mut self, summary: &Summary) -> io::Result<()> {
-        todo!("第6回: write_summary を実装する")
+    fn emit(&mut self, summary: &Summary) -> io::Result<()> {
+        todo!("第6回: emit を実装する")
     }
 }
 
 /// 集計結果を出力先へ渡す。
 ///
-/// `S: Sink` という境界があるので、`Sink` を実装した型ならどれでも渡せる。
+/// `S: SummarySink` という境界があるので、`SummarySink` を実装した型ならどれでも渡せる。
 /// 戻り値の失敗の型は、渡した出力先の `S::Error` になる。
-pub fn publish<S: Sink>(summary: &Summary, sink: &mut S) -> Result<(), S::Error> {
+pub fn publish<S: SummarySink>(summary: &Summary, sink: &mut S) -> Result<(), S::Error> {
     todo!("第6回: publish を実装する")
 }
 
-/// 出力先を実行時に選ぶ場合の版。`dyn Sink` は関連型を固定しないと作れない。
-pub fn publish_dyn(summary: &Summary, sink: &mut dyn Sink<Error = io::Error>) -> io::Result<()> {
+/// 出力先を実行時に選ぶ場合の版。`dyn SummarySink` は関連型を固定しないと作れない。
+pub fn publish_dyn(
+    summary: &Summary,
+    sink: &mut dyn SummarySink<Error = io::Error>,
+) -> io::Result<()> {
     todo!("第6回: publish_dyn を実装する")
 }

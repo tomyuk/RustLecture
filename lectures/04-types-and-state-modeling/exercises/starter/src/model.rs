@@ -44,6 +44,19 @@ pub struct Record {
 }
 
 impl Record {
+    /// 値から直接作る。テストや例で使う。メッセージは `&str` でも `String` でも渡せる。
+    pub fn new(level: Level, message: impl Into<String>) -> Self {
+        Self {
+            level,
+            message: message.into(),
+        }
+    }
+
+    /// ERROR の記録かどうか。
+    pub fn is_error(&self) -> bool {
+        self.level == Level::Error
+    }
+
     /// 借用の `LineView` から、所有する `Record` を作る。レベルが不明なら `None`。
     ///
     /// ここで初めて `to_string` で文字列を複製する。複製する場所を一か所に集めておくと、

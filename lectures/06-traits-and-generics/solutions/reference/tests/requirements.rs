@@ -3,7 +3,7 @@
 use std::io;
 
 use logsum::parse::{Policy, parse_text};
-use logsum::sink::{MemorySink, Sink, TextSink, publish, publish_dyn};
+use logsum::sink::{MemorySink, SummarySink, WriterSink, publish, publish_dyn};
 use logsum::summary::Summary;
 
 fn sample() -> Summary {
@@ -33,7 +33,7 @@ fn memory_sink_records_publish() {
 
 #[test]
 fn text_sink_writes_one_line() {
-    let mut sink = TextSink(Vec::new());
+    let mut sink = WriterSink(Vec::new());
     publish(&sample(), &mut sink).unwrap();
     assert_eq!(
         String::from_utf8(sink.0).unwrap(),
@@ -56,9 +56,9 @@ fn total_counts_accepted_only() {
 /// 書き込みに必ず失敗する出力先。エラーが呼び出し元へ届くかを確かめる。
 struct BrokenSink;
 
-impl Sink for BrokenSink {
+impl SummarySink for BrokenSink {
     type Error = io::Error;
-    fn write_summary(&mut self, _: &Summary) -> io::Result<()> {
+    fn emit(&mut self, _: &Summary) -> io::Result<()> {
         Err(io::Error::other("disk full"))
     }
 }
@@ -75,8 +75,8 @@ fn sink_errors_reach_caller() {
 #[test]
 #[ignore = "事後課題: --ignoredで実行"]
 fn dyn_sink_selected_at_runtime() {
-    let mut text = TextSink(Vec::new());
-    let sinks: [&mut dyn Sink<Error = io::Error>; 1] = [&mut text];
+    let mut text = WriterSink(Vec::new());
+    let sinks: [&mut dyn SummarySink<Error = io::Error>; 1] = [&mut text];
     for sink in sinks {
         publish_dyn(&sample(), sink).unwrap();
     }

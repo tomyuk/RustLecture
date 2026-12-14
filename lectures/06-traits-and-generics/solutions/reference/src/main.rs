@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, bail};
 use logsum::parse::{Policy, load};
-use logsum::sink::{TextSink, publish};
+use logsum::sink::{WriterSink, publish};
 use logsum::summary::Summary;
 
 fn main() -> anyhow::Result<()> {
@@ -21,8 +21,8 @@ fn main() -> anyhow::Result<()> {
     let parsed =
         load(&path, policy).with_context(|| format!("{} の集計に失敗しました", path.display()))?;
     let summary = Summary::from_parsed(&parsed);
-    // 標準出力のロックを取ってから TextSink に渡す。ロックは sink と同じ期間だけ保持される。
-    let mut sink = TextSink(io::stdout().lock());
+    // 標準出力のロックを取ってから WriterSink に渡す。ロックは sink と同じ期間だけ保持される。
+    let mut sink = WriterSink(io::stdout().lock());
     publish(&summary, &mut sink).context("結果を書き出せませんでした")?;
     Ok(())
 }

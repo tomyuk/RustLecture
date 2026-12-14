@@ -4,7 +4,7 @@ Author: Tomoyuki Kano
 
 ## 授業前
 
-事前準備、動作例の実行、配布時の期待された失敗を確認する。解答の公開時期は受講者の取り組みに合わせる。ログの集計結果を、メモリ、バイト列、ファイルへ出力する。集計を変えずに出力先を差し替える。
+事前準備、動作例の実行、配布時の期待された失敗を確認する。解答の公開時期は受講者の取り組みに合わせる。`logsum` に `summary` と `sink` module を足す。件数の集計を入出力から切り離し、出力先を `SummarySink` trait で差し替えられるようにする。テストではメモリに、CLIでは標準出力に、同じ `publish` を通して書く。
 
 ## 120分の配分
 
@@ -18,19 +18,23 @@ Author: Tomoyuki Kano
 
 ## 支援の順序
 
-最初に関数の型と要求する結果を確認し、次に値や失敗の経路を図にする。コンパイルが通らない場合と、通るが期待値が違う場合を分ける。
+最初に関数の型と要求する結果を確認し、次に値や失敗の経路を図にする。コンパイルが通らない場合と、通るが期待値が違う場合を分ける。前回の課題が終わっていない受講者には、配布 starter から始めてよいことを伝える。
 
-### summarizeで詰まったら
+### from_recordsで詰まったら
 
-RecordのLevelを数えてSummaryにまとめる。出力先やI/O失敗をこの計算へ持ち込まない。
+`Summary::from_records` は記録の列を借りて、レベル別の件数を数える。`match` には `Level` の全バリアントを書き、`_` でまとめない。`from_parsed` は構造体更新記法で `rejected` だけを足す。
+
+### fmtで詰まったら
+
+`Summary` の `Display` は `INFO=1 WARN=0 ERROR=2 rejected=1` の一行。改行は含めず、改行は出力先が足す。`total` は受け付けた行だけの合計。
+
+### emitで詰まったら
+
+`MemorySink::emit` は `*summary` で値を複製して `written` に積み、`Ok(())` を返す（`Error = Infallible`）。`WriterSink::emit` は `writeln!` の結果をそのまま返し、失敗を捨てない。
 
 ### publishで詰まったら
 
-S: SummarySinkという境界を使い、集計した値をemitへ渡す。戻り値の失敗型はS::Errorで、出力先ごとの型を維持する。
-
-### publish_dynで詰まったら
-
-dyn SummarySink<Error=io::Error>を受け取り、集計とemitの呼び出しは同じにする。動的な呼び出しで何を固定する必要があるかを読む。
+`publish<S: SummarySink>` は `sink.emit` を呼ぶだけで、戻り値の失敗の型は `S::Error`。0件の集計も出力する。`publish_dyn` は `&mut dyn SummarySink<Error = io::Error>` を受け取る。
 
 ## 誤解を確かめる問い
 
