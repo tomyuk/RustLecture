@@ -10,7 +10,7 @@ Author: Tomoyuki Kano
 
 中心の問いは「変更を採用してよい根拠と、次の問題へ引き継ぐ条件は何か。」です。要求から実装へ生じた意味差分を監査し、作業PRとRelease PRの条件を分ける。統合の証拠を模擬パケットで確認し、Sustainから次のManifestへつなぐ。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+この本文は、授業中の参照と授業後の自習を兼ねています。授業ではすべての段落を読み上げず、コードを読む、実行結果を予測する、実行して確かめる、理由を説明する、の順で演習を中心に進めます。Python・Ruby・JavaでAIの提案をレビューした経験があれば、それと比べながら読むと、Rustで型とテストが肩代わりする部分が見えやすくなります。
 
 ### 授業の配分
 
@@ -440,7 +440,26 @@ fn release_requires_sustain() {
 次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
 
 ```rust,compile_fail,E0004
-enum Check{Passed,Failed,NotRun} fn gate(c:Check)->bool{match c{Check::Passed=>true}} fn main(){let _=gate(Check::NotRun);}
+// 期待する診断: error[E0004]（non-exhaustive patterns: `Check::Failed` and `Check::NotRun` not covered）
+// 検査結果のうち「通った」しか扱わない gate は、未実行（NotRun）を見落とす。
+// レビューで「未実行を合格と報告しない」ことを、型の網羅性で強制できる。
+// 直し方: Failed と NotRun の腕を足し、どちらも false を返す。
+enum Check {
+    Passed,
+    Failed,
+    NotRun,
+}
+
+fn gate(c: Check) -> bool {
+    match c {
+        Check::Passed => true,
+    }
+}
+
+fn main() {
+    let _ = gate(Check::NotRun);
+    let _ = Check::Failed;
+}
 ```
 
 期待する診断はE0004です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
@@ -474,8 +493,11 @@ rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected
 
 ## 一次資料
 
-- [actの公式利用ガイド](https://nektosact.com/usage/index.html)。CIのローカル実行と、その前提を確認する資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [actの公式利用ガイド](https://nektosact.com/usage/index.html)：GitHub Actions のワークフローを手元で実行する方法と、その前提。
+- [GitHub Docs: Workflow syntax for GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions)：CI の定義の読み方。何を実行し、何を実行していないかを確かめる元になる。
+- [The Cargo Book: Continuous Integration](https://doc.rust-lang.org/cargo/guide/continuous-integration.html)：Rust の CI で `cargo test` などを動かす標準的な構成。
+- [The Cargo Book: SemVer Compatibility](https://doc.rust-lang.org/cargo/reference/semver.html)：リリースの前に、変更が互換性を壊すかを判断する規則。
+- [配布コード](../solutions/README.md)：今回の題材の仕様と実装。公式資料の例は一般的な使い方で、この課題の仕様そのものではない。
 
 ## 添付標準との対応
 

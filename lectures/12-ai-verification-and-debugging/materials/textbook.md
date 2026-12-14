@@ -10,7 +10,7 @@ Author: Tomoyuki Kano
 
 中心の問いは「生成物の説明に依存せず、何を根拠に正しさを判断するか。」です。同じ機能要求に対する複数の合成候補を、固定した受け入れテストと差分で評価する。入力不正の隠蔽、panic、不要な複製を異なる問題として調べる。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+この本文は、授業中の参照と授業後の自習を兼ねています。授業ではすべての段落を読み上げず、コードを読む、実行結果を予測する、実行して確かめる、理由を説明する、の順で演習を中心に進めます。Python・Ruby・JavaでAIの提案をレビューした経験があれば、それと比べながら読むと、Rustで型とテストが肩代わりする部分が見えやすくなります。
 
 ### 授業の配分
 
@@ -429,7 +429,17 @@ fn output_failure() {
 次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
 
 ```rust,compile_fail,E0599
-fn parse()->Result<Vec<u32>,()>{Ok(vec![])} fn main(){println!("{}",parse().len());}
+// 期待する診断: error[E0599]（no method named `len` found for enum `Result`）
+// parse の戻り値は Result<Vec<u32>, ()>。Vec の len は、Result を開けてからでないと呼べない。
+// 「失敗しうる」という情報を、型が呼び出し側に強制している。
+// 直し方: parse()?.len()（呼び出し側も Result を返す）、または match で Err を扱う。
+fn parse() -> Result<Vec<u32>, ()> {
+    Ok(vec![])
+}
+
+fn main() {
+    println!("{}", parse().len());
+}
 ```
 
 期待する診断はE0599です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
@@ -463,8 +473,11 @@ rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected
 
 ## 一次資料
 
-- [Cargo fixの公式資料](https://doc.rust-lang.org/cargo/commands/cargo-fix.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Cargo Book: cargo fix](https://doc.rust-lang.org/cargo/commands/cargo-fix.html)：コンパイラの提案を自動で適用する範囲と、その限界。
+- [Clippy Documentation](https://doc.rust-lang.org/clippy/)：Lint の分類と設定。テストが通った後に残る検討点を見つける道具。
+- [Rust Compiler Error Index](https://doc.rust-lang.org/error_codes/error-index.html)：エラー番号ごとの説明と最小の例。
+- [The Rust Programming Language 11. Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html)：反例を小さなテストとして固定する書き方。
+- [配布コード](../solutions/README.md)：今回の題材の仕様と実装。公式資料の例は一般的な使い方で、この課題の仕様そのものではない。
 
 ## 添付標準との対応
 

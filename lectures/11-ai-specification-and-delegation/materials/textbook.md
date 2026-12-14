@@ -10,7 +10,7 @@ Author: Tomoyuki Kano
 
 中心の問いは「AIへ何を委ね、何を仕様と検証の基準として残すか。」です。既存のログ集計CLIへ最小レベル指定を追加する。既定の利用方法、全行の厳密な検証、終了コード、出力形式を保存しながら、要求をAIへ渡せる作業単位にする。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+この本文は、授業中の参照と授業後の自習を兼ねています。授業ではすべての段落を読み上げず、コードを読む、実行結果を予測する、実行して確かめる、理由を説明する、の順で演習を中心に進めます。Python・Ruby・JavaでAIの提案をレビューした経験があれば、それと比べながら読むと、Rustで型とテストが肩代わりする部分が見えやすくなります。
 
 ### 授業の配分
 
@@ -435,7 +435,26 @@ fn output_failure() {
 次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
 
 ```rust,compile_fail,E0004
-enum Level{Info,Warn,Error} fn label(x:Level)->u8{match x{Level::Info=>0}} fn main(){let _=label(Level::Warn);}
+// 期待する診断: error[E0004]（non-exhaustive patterns: `Level::Warn` and `Level::Error` not covered）
+// AI に委任したコードでも、enum のすべての値を扱う義務はコンパイラが検査する。
+// 仕様にある三つのレベルのうち、Info しか扱っていない。
+// 直し方: Warn と Error の腕を足す。_ でまとめると、レベルを足したときの検出が失われる。
+enum Level {
+    Info,
+    Warn,
+    Error,
+}
+
+fn label(x: Level) -> u8 {
+    match x {
+        Level::Info => 0,
+    }
+}
+
+fn main() {
+    let _ = label(Level::Warn);
+    let _ = Level::Error;
+}
 ```
 
 期待する診断はE0004です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
@@ -469,8 +488,11 @@ rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected
 
 ## 一次資料
 
-- [Rustの公式資料](https://doc.rust-lang.org/cargo/commands/cargo-test.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Cargo Book: cargo test](https://doc.rust-lang.org/cargo/commands/cargo-test.html)：テストの選択、`--ignored`、統合テストの実行。
+- [The Rust Programming Language 11. Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html)：単体テストと統合テストの書き方。Test First の期待値をどこに置くかの前提。
+- [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)：既存の契約（公開API）を変更前に書き出すときの観点。
+- [The rustdoc book: Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html)：仕様の例を、実行できるテストとして残す方法。
+- [配布コード](../solutions/README.md)：今回の題材の仕様と実装。公式資料の例は一般的な使い方で、この課題の仕様そのものではない。
 
 ## 添付標準との対応
 
