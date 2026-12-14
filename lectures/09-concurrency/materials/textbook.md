@@ -120,7 +120,7 @@ fn main() {
 }
 ```
 
-![独立して処理し、入力順に結果をまとめる。入力パスの列：&[PathBuf] を借用のまま scope へ渡す。スレッドごとのResult：ファイル読取と解析は独立に進む。入力順にjoinしてcollect：最初の失敗を返し、残りはscopeがjoinする](figures/worker-results.png)
+![独立して処理し、入力順に結果をまとめる。入力パスの列：パスのスライスを借用のまま scope へ渡す。スレッドごとのResult：ファイル読取と解析は独立に進む。入力順にjoinしてcollect：最初の失敗を返し、残りはscopeがjoinする](figures/worker-results.png)
 
 図1：配布コードの `load_scoped` の形。各ワーカーはパスを借用し、全ハンドルを入力順に `join` する。
 
