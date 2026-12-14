@@ -1,13 +1,13 @@
 //! 第9節：HashMap・BTreeMap・HashSet の使い分け。
-use lecture07_demo::*;
+use logsum::model::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 fn main() {
     let records = vec![
-        Record::new(Level::Error, "disk".into()),
-        Record::new(Level::Info, "boot".into()),
-        Record::new(Level::Error, "net".into()),
-        Record::new(Level::Warn, "disk".into()),
+        Record::new(Level::Error, "disk"),
+        Record::new(Level::Info, "boot"),
+        Record::new(Level::Error, "net"),
+        Record::new(Level::Warn, "disk"),
     ];
 
     // HashMap：キーで探すのが速い。反復の順序は決まっていない。

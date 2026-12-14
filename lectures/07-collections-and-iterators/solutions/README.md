@@ -1,26 +1,22 @@
 # 第7回 解答と設計理由
 
-先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs。
+先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs、前回までの回帰テストはreference/tests/lessonNN.rs。
 
-## select
+## at_least
 
-iterで共有参照を取り、minimum以上を残してVec<&Record>へ集める。元のRecordは複製せず、入力が保持する内容を借りる。
+`records.iter().filter(...)` をそのまま返す。`Vec` に集めない。クロージャには `move` で `minimum` を持たせる。比較は `>=` で、境界の重要度を含める。
 
-## count_loop
+## count_by
 
-HashMapのentryで初期値0を作り、各レベルを1ずつ増やす。存在しないキーを添字で決め付けない。
+`entry(key(record)).or_insert(0)` で一回の検索で数える。キー関数は `Fn` で受け取り、外の状態を書き換えない。シグネチャの `'a` は変えない。
 
-## count_iter
+## top_messages
 
-foldの初期状態を空のHashMapとし、各反復で更新したmapを返す。loop版と意味を合わせる。
+`count_by` でメッセージごとに数え、`(&str, usize)` の `Vec` にしてから、件数の降順・同数ならメッセージの昇順で並べ、`truncate(n)` する。
 
 ## redact
 
-iter_mutで要素への可変参照を得る。Vecの長さを変えず、Errorのmessageだけ置き換える。
-
-## into_messages
-
-into_iterでRecordを所有値として取り出す。r.messageをムーブしてVec<String>に集める。
+`iter_mut` で一件ずつ借り、`word` を含むメッセージだけを `replace` で書き換える。書き換えた件数を返す。空の `word` では何もしない。
 
 ## 解答の検証
 

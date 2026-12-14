@@ -1,4 +1,6 @@
 {
-  "arguments": [],
-  "stdout": "Info=1\nWarn=1\nError=0\n"
+  "arguments": [
+    "shared/data/sample.log"
+  ],
+  "stdout": "INFO=2 WARN=1 ERROR=1 rejected=0\n  1 再試行\n  1 接続失敗\n"
 }

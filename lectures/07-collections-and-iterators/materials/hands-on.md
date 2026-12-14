@@ -18,26 +18,25 @@ cargo --version
 
 ## 1. まず結果を予測する
 
-examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。レベルでログを絞り、レベル別に件数を数える。読む、書き換える、所有値を取り出す走査を比較する。
+examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。`logsum` に `query` module を足す。記録の絞り込み・任意のキーでの数え上げ・頻出メッセージの抽出・伏せ字への置き換えを、イテレータとクロージャで書く。
 
 標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。
 
 ## 2. 動く例を実行する
 
 ```sh
-cargo run --locked --manifest-path examples/demo/Cargo.toml
-cargo test --locked --manifest-path examples/demo/Cargo.toml
+cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/sample.log
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-Info=1
-Warn=1
-Error=0
+INFO=2 WARN=1 ERROR=1 rejected=0
+  1 再試行
+  1 接続失敗
 ```
 
-動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -77,14 +76,14 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は0件成功・6件失敗・4件保留。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml threshold
-cargo test --locked --manifest-path exercises/starter/Cargo.toml empty_select
+cargo test --locked --manifest-path exercises/starter/Cargo.toml at_least_keeps_order
+cargo test --locked --manifest-path exercises/starter/Cargo.toml count_by_level
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -101,6 +100,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-redactでErrorだけのメッセージを[redacted]へ置き換え、into_messagesでRecordを消費してStringを取り出す。新しい集計条件を一つ追加し、中間Vecの要否を説明する。
+残り4件のテストを通す。そのうえで top_messages を、&Record を流すイテレータ（`impl IntoIterator<Item = &'a Record>`）から受け取れる版に書き換え、main の `.cloned().collect()` をなくす。書き換えの前後で、文字列の複製が何回起きるかを説明する。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

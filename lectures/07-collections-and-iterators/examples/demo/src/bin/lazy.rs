@@ -1,12 +1,12 @@
 //! 第3節：アダプタは遅延評価。消費するメソッドを呼ぶまで、何も動かない。
-use lecture07_demo::*;
+use logsum::model::*;
 
 fn main() {
     // 配列でもスライスでも Vec でも、iter() の使い方は同じ。
     let records = [
-        Record::new(Level::Info, "起動".into()),
-        Record::new(Level::Error, "失敗".into()),
-        Record::new(Level::Error, "再試行".into()),
+        Record::new(Level::Info, "起動"),
+        Record::new(Level::Error, "失敗"),
+        Record::new(Level::Error, "再試行"),
     ];
 
     // ここではまだ何も表示されない。map と filter は「処理の予定」を作るだけ。

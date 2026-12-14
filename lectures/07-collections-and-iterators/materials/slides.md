@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 データの変換を、所有権と処理コストを意識して組み立てられるか。
 
-レベルでログを絞り、レベル別に件数を数える。読む、書き換える、所有値を取り出す走査を比較する。
+`logsum` に `query` module を足す。記録の絞り込み・任意のキーでの数え上げ・頻出メッセージの抽出・伏せ字への置き換えを、イテレータとクロージャで書く。
 
 ---
 
@@ -58,7 +58,7 @@ records.iter()が&Recordを返し、filterはその要素を借りて条件を�
 
 ## 9. ループとfoldを同じ仕様で比較する
 
-count_loopは、外にmapを置いてループから更新します。count_iterはmapを蓄積値としてfoldへ渡し、更新後のmapを次の反復へ返します。両者の戻り値をテストで比較し、抽出条件や初期値を変えていないことを確認します。
+count_byは、ループで書けば外にHashMapを置いてentryで更新する処理を、foldの蓄積値としてHashMapを渡す形で書けます。どちらで書いても、テストで同じ入力に同じ件数が返ることを確かめ、抽出条件や初期値を変えていないことを確認します。
 
 ---
 
@@ -88,15 +88,13 @@ HashMapをそのまま走査した順は、レベルの意味上の順番とし�
 
 ## 14. 演習の契約
 
-`select`：iterで共有参照を取り、minimum以上を残してVec<&Record>へ集める。元のRecordは複製せず、入力が保持する内容を借りる。
+`at_least`：`records.iter().filter(...)` をそのまま返す。`Vec` に集めない。クロージャには `move` で `minimum` を持たせる。比較は `>=` で、境界の重要度を含める。
 
-`count_loop`：HashMapのentryで初期値0を作り、各レベルを1ずつ増やす。存在しないキーを添字で決め付けない。
+`count_by`：`entry(key(record)).or_insert(0)` で一回の検索で数える。キー関数は `Fn` で受け取り、外の状態を書き換えない。シグネチャの `'a` は変えない。
 
-`count_iter`：foldの初期状態を空のHashMapとし、各反復で更新したmapを返す。loop版と意味を合わせる。
+`top_messages`：`count_by` でメッセージごとに数え、`(&str, usize)` の `Vec` にしてから、件数の降順・同数ならメッセージの昇順で並べ、`truncate(n)` する。
 
-`redact`：iter_mutで要素への可変参照を得る。Vecの長さを変えず、Errorのmessageだけ置き換える。
-
-`into_messages`：into_iterでRecordを所有値として取り出す。r.messageをムーブしてVec<String>に集める。
+`redact`：`iter_mut` で一件ずつ借り、`word` を含むメッセージだけを `replace` で書き換える。書き換えた件数を返す。空の `word` では何もしない。
 
 ---
 
@@ -116,7 +114,7 @@ E0382を予測する。拒否された行だけでなく、その前の型や利
 
 ## 17. 事後課題
 
-redactでErrorだけのメッセージを[redacted]へ置き換え、into_messagesでRecordを消費してStringを取り出す。新しい集計条件を一つ追加し、中間Vecの要否を説明する。
+残り4件のテストを通す。そのうえで top_messages を、&Record を流すイテレータ（`impl IntoIterator<Item = &'a Record>`）から受け取れる版に書き換え、main の `.cloned().collect()` をなくす。書き換えの前後で、文字列の複製が何回起きるかを説明する。
 
 ---
 
