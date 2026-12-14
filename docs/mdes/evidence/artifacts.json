@@ -724,14 +724,14 @@
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy project/log-summary/Cargo.toml",
+      "name": "own-crate unsafe policy project/logsum/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
       "name": "local Markdown references",
       "passed": true,
-      "detail": "1187 references; "
+      "detail": "1196 references; "
     },
     {
       "name": "lesson 11 frozen contract hash",

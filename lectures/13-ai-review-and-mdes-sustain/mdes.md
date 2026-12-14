@@ -6,13 +6,13 @@ Author: Tomoyuki Kano
 
 ## Manifest
 
-問題：変更を採用してよい根拠と、次の問題へ引き継ぐ条件は何か。
+問題：AIが関わった `--fail-on` の変更を統合し、新しい要求（JSON に件数を入れたい）に応え、運用の知識を残したい。学習上の問いは「AIが関わった変更を、何を根拠に統合し、何を次の開発へ残すか」。
 
-利用者：経験者の受講者と講師。価値仮説：この問いへ、コードの具体的な行と実行結果を対応付けて説明できる。
+利用者：変更をレビューし統合する開発者と、`logsum` を CI で使う利用者。価値仮説：T-RDE の判定と改訂の記録、Sustain の記録で、統合とリリースの根拠を他の人が追える。
 
-受け入れ条件：この回の[演習](exercises/README.md)と[事後課題](assignments/homework.md)の契約を満たす。独自の反例を一つ追加し、失敗した条件と直した理由を説明する。
+受け入れ条件：改訂した契約（10件）を `--include-ignored` で全件満たす。`--fail-on` を指定しない JSON は第11回と1バイトも変えない。改訂に ADR-0002 と frozen.json の記録がある。Sustain の記録に既知の制約と受け入れ条件つきの Follow-up がある。
 
-非目標：この回で未導入の高度な機構、実務全体の性能保証、未実行の外部連携。学習KPIは契約と検証の対応の説明、未確認範囲の明示。実受講者の達成率は測定前。
+非目標：テキスト出力への件数の追加、件数のしきい値、実際の GitHub 上での PR・ブランチ保護・リリースの実施。
 
 見直し条件：型の都合で元の要求を弱めた場合、期待値が仕様から離れた場合、説明できない変更が増えた場合はDesignまたはManifestへ戻る。
 
@@ -24,7 +24,7 @@ Author: Tomoyuki Kano
 
 ## Evolve / Test Spec
 
-完成例のソースは[solutions/reference/src/lib.rs](solutions/reference/src/lib.rs)。要求を検査するテストは[テストコード](solutions/reference/tests/requirements.rs)。初期スターターの期待された失敗は[検証記録](materials/validation.md)を参照する。
+完成例の変更は[output.rs](solutions/reference/src/output.rs)と[app.rs](solutions/reference/src/app.rs)。要求を検査するテストは[テストコード](solutions/reference/tests/requirements.rs)。初期スターターの期待された失敗は[検証記録](materials/validation.md)を参照する。
 
 実装前の期待、Red、Green、Refactor、Review、T-RDEを分ける。既存のテストがあることを、過去にTest Firstが行われた証明とはしない。今回の学習では実際に実行した順序と対象を自分の提出メモへ残す。
 
@@ -39,7 +39,7 @@ Author: Tomoyuki Kano
 5. 逸脱リスク：コンパイル都合、テスト都合で要求を変えていないか。
 6. 次回更新：次の回またはFollow-upで検証する具体的な問い。
 
-作業統合とリリースは別に判断する。全講座の最終成果物で完全T-RDEとRelease/Sustainを演習する。Issue、PR、act、リリースが未実施なら、その状態を残す。
+作業統合とリリースは別に判断する。この回で、`--fail-on` の完全な T-RDE と Release・Sustain を演習し、最終成果物を発表する。Issue、PR、act、リリースが未実施なら、その状態を残す。
 
 ## 原標準と適用範囲
 

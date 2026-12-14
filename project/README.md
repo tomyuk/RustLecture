@@ -2,21 +2,24 @@
 
 Author: Tomoyuki Kano
 
-各回のコードは、その回だけで検証できる独立したスナップショットとして保持する。借用、型、エラー、出力の抽象化、抽出、CLI、並行・非同期という学習順で、同じログの題材を段階的に扱う。
+第3回から第13回まで、講座は一つのログ集計 CLI `logsum` を段階的に育てる。各回のフォルダには、その回だけで検証できる独立したスナップショット（starter・完成例・動作例）がある。
 
-log-summary/は第8回の完成例を基にした、動作する最終課題の作業起点。解析・集計・入出力のモジュール、CLI、10件の統合テストと1件のドキュメントテストを持つ。第9回の並行処理や第10回の非同期演習をすべて統合した最終解答ではない。
+logsum/ は第10回の完成例と同じ内容で、最終課題の作業起点になる。行の分割と借用（第3回）、記録の型（第4回）、読み込みの失敗（第5回）、出力先の trait（第6回）、集計と抽出（第7回）、module と clap（第8回）、複数ファイルの並行読み込み（第9回）、時間制限つきの非同期読み込み（第10回）をすべて含む。
 
 ```sh
-cargo run --locked --manifest-path project/log-summary/Cargo.toml -- shared/data/sample.log
-cargo test --locked --manifest-path project/log-summary/Cargo.toml
+cargo run --locked --manifest-path project/logsum/Cargo.toml -- shared/data/sample.log
+cargo test --locked --manifest-path project/logsum/Cargo.toml -- --include-ignored
 ```
 
-標準出力はINFO=2 WARN=1 ERROR=1。パスは一つ、正常終了0、入力・出力の失敗1、引数の数の不正2。失敗はstderrへ出す。固定レベル、UTF-8全体読取、最初の不正行で停止という制約がある。
+標準出力の1行目は `files=1 INFO=2 WARN=1 ERROR=1 rejected=0`。終了コードは、正常0、入力・出力の失敗1、使い方の誤り2。失敗は標準エラーへ出す。
 
-受講者はここから抽出条件、出力先、必要なら複数ファイル処理を足す。第6回と第9回の契約をどう保存したかを説明する。非同期化は必須ではない。
+## 最終課題の進め方
 
-[最終課題の評価](../docs/assessment.md) / [第8回](../lectures/08-project-structure-and-quality/README.md) / [第9回](../lectures/09-concurrency/README.md) / [第10回](../lectures/10-async-and-final-review/README.md)
+1. 第10回の総合レビューで、logsum の改善候補を一覧にする。
+2. 第11回で候補を一つ選び（講座の題材は `--fail-on`）、Manifest・ADR・凍結した受け入れ契約を書いて、この作業起点に実装する。
+3. 第12回で、AIの提案や自分の実装を契約と反例で検証し、回帰テストを置く。
+4. 第13回で T-RDE の判定、作業PR、Sustain の記録をまとめ、最終成果物として発表する。
 
-## AI協働編への接続
+各回の授業内演習は、その回のフォルダの starter で行う。最終成果物は、この作業起点に自分の変更を積み上げたものとして提出する。講座の題材どおり `--fail-on` を実装した完成形は、第13回の完成例（lectures/13-ai-review-and-mdes-sustain/solutions/reference）にある。
 
-第11〜13回ではこのCLIの契約を基準に、レベル抽出、独立した検証、T-RDEとSustainを学ぶ。コードは各回の独立crateにあり、この作業起点へ自動統合した状態ではない。[MDES実施手順](../docs/mdes-workflow.md)と[監査](../docs/mdes-alignment-audit.md)を参照する。
+[最終課題の評価](../docs/assessment.md) / [第10回の総合レビュー](../lectures/10-async-and-final-review/assignments/final-review.md) / [第13回の発表と相互レビュー](../lectures/13-ai-review-and-mdes-sustain/assignments/final-presentation.md) / [MDES実施手順](../docs/mdes-workflow.md)

@@ -21,7 +21,7 @@ def main():
         reports=[job.result() for job in as_completed([pool.submit(lesson,n) for n in range(3,11)])]
     project=[]
     for command in [['cargo','fmt','--all','--','--check'],['cargo','check','--offline','--locked','--all-targets'],['cargo','test','--offline','--locked'],['cargo','clippy','--offline','--locked','--all-targets','--','-D','warnings']]:
-        result=subprocess.run(command,cwd=BASE/'project/log-summary',capture_output=True,text=True)
+        result=subprocess.run(command,cwd=BASE/'project/logsum',capture_output=True,text=True)
         project.append({'command':command[1],'passed':result.returncode==0})
         if result.returncode:print(result.stdout+result.stderr)
     data={'passed':all(r['passed'] for r in reports) and all(r['passed'] for r in project),'lesson_checks':sum(r['checks'] for r in reports),'lessons':[{k:r[k] for k in ['lesson','passed','checks']} for r in sorted(reports,key=lambda r:r['lesson'])],'final_project':project}
