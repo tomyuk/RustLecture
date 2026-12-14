@@ -615,7 +615,7 @@ cargo test --locked
 cargo doc --locked --no-deps
 ```
 
-`--all-targets` は、ライブラリとバイナリだけでなく、テストや例もClippyの対象にします。`-D warnings` は警告を失敗として扱います。Rust の版も固定しないと、新しい版で増えた Lint によって、昨日通った CI が今日失敗することがあります。この講座の CI は Rust 1.95.0 に固定し、[ci.py](../../../shared/scripts/ci.py) で全回の package に上の手順を当てています。
+`--all-targets` は、ライブラリとバイナリだけでなく、テストや例もClippyの対象にします。`-D warnings` は警告を失敗として扱います。Rust の版も固定しないと、新しい版で増えた Lint によって、昨日通った CI が今日失敗することがあります。この講座の CI は Rust 1.100.1 に固定し、[ci.py](../../../shared/scripts/ci.py) で全回の package に上の手順を当てています。
 
 `rust-version` は、そのクレートが動く最小の Rust の版を宣言するものです。それより古い Rust でビルドしようとすると、Cargo が分かりやすいエラーを出します。edition 2024 は Rust 1.85 以上が必要なので、配布コードには `rust-version = "1.85"` を書いてあります。
 

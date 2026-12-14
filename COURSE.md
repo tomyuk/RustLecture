@@ -56,7 +56,7 @@ Python・Ruby・Javaなどでの開発経験者向けRust講座。全13回、各
 
 ## 後続の教材作成で決める事項
 
-- 全13回でedition 2024を採用。検証ツールチェーンは[第1回](lectures/01-rust-and-cargo/materials/validation.md)と[第2回](lectures/02-ownership-and-moves/materials/validation.md)の検証記録を参照する。検証環境はrustc 1.95.0。追加したCIも1.95.0を指定する。開講時に更新する場合は全回を再検証する。
+- 全13回でedition 2024を採用。検証ツールチェーンは[第1回](lectures/01-rust-and-cargo/materials/validation.md)と[第2回](lectures/02-ownership-and-moves/materials/validation.md)の検証記録を参照する。検証環境はrustc 1.100.1。CIも1.100.1を指定する（第1〜13回の検証記録 validation.md の一部は、改稿前の1.95.0での記録）。開講時に更新する場合は全回を再検証する。
 - 共通ログの入力形式、データ、各回のスターターを整備済み。詳細はshared/data/と各回の課題を参照する。
 - 第10回のランタイムはTokio =1.54.1（rt・time・test-util）に決定。実サービスへの通信は必須にしない。
 - 課題の提出方法、合格点、発表の人数と時間配分。
