@@ -2,10 +2,10 @@
 
 Python・Ruby・Javaなどでの開発経験者向けRust講座。全13回、各120分。
 
-構文の習得に加え、所有権・借用・型による状態表現・エラー処理・並行処理を、共通のコマンドラインツールを作りながら学ぶ。
+構文の習得に加え、所有権・借用・型による状態表現・エラー処理・並行処理を、共通のコマンドラインツール `logsum` を第3回から第13回まで育てながら学ぶ。第11〜13回では、同じ `logsum` に生成AIと協働して機能を加え、要求・検証・レビュー・統合の進め方を学ぶ。最終成果物は第13回に発表する。
 
 - Author: Tomoyuki Kano
-- 作成日: 2026-12-13
+- 作成日: 2026-12-13 / 改訂: 2026-12-14（第2次改稿）
 - 状態: 全13回の教材本文・PNG図表・Rustコード・演習・解答・課題を配置済み。実受講者での時間・理解度の検証は未実施。
 
 ## 読む順序
@@ -31,7 +31,7 @@ Python・Ruby・Javaなどでの開発経験者向けRust講座。全13回、各
 | 10 | [非同期処理と総合レビュー](lectures/10-async-and-final-review/README.md) | [詳細](lectures/10-async-and-final-review/syllabus.md) |
 | 11 | [AI協働の要求定義と実装委任](lectures/11-ai-specification-and-delegation/README.md) | [詳細](lectures/11-ai-specification-and-delegation/syllabus.md) |
 | 12 | [AI生成コードの検証とデバッグ](lectures/12-ai-verification-and-debugging/README.md) | [詳細](lectures/12-ai-verification-and-debugging/syllabus.md) |
-| 13 | [AI協働のT-RDE監査とMDESの継続](lectures/13-ai-review-and-mdes-sustain/README.md) | [詳細](lectures/13-ai-review-and-mdes-sustain/syllabus.md) |
+| 13 | [AI協働のレビュー、統合、Sustain](lectures/13-ai-review-and-mdes-sustain/README.md) | [詳細](lectures/13-ai-review-and-mdes-sustain/syllabus.md) |
 
 ## ディレクトリの役割
 
@@ -44,7 +44,7 @@ Python・Ruby・Javaなどでの開発経験者向けRust講座。全13回、各
 | 各回の exercises/ | 演習問題・スターターコード・テスト |
 | 各回の solutions/ | 解答例・設計上の説明 |
 | 各回の assignments/ | 事前・事後課題の詳細 |
-| project/ | 講座を通じて育てる共通演習プロジェクト |
+| project/logsum/ | 最終課題の作業起点（第10回の完成例） |
 | shared/data/ | 共通の入力データとテスト用データ |
 | shared/templates/ | 教材や課題の共通テンプレート |
 
@@ -52,14 +52,20 @@ Python・Ruby・Javaなどでの開発経験者向けRust講座。全13回、各
 
 ## 文書の更新
 
-各回の詳細はlectures配下のsyllabus.mdで管理する。docs/syllabus.mdは全体を通読するためのまとめであり、更新時は対応する内容を同期する。講座構成や評価方法を変更する場合は、関連する文書とREADMEも確認する。
+各回の詳細はlectures配下のsyllabus.mdで管理する。docs/syllabus.mdは全体を通読するためのまとめで、`python3 shared/scripts/build-syllabus.py` で各回のシラバスから生成する。講座構成や評価方法を変更する場合は、関連する文書とREADMEも確認する。
 
-## 後続の教材作成で決める事項
+## ツールチェーンと依存の運用
 
-- 全13回でedition 2024を採用。検証ツールチェーンは[第1回](lectures/01-rust-and-cargo/materials/validation.md)と[第2回](lectures/02-ownership-and-moves/materials/validation.md)の検証記録を参照する。検証環境はrustc 1.100.1。CIも1.100.1を指定する（第1〜13回の検証記録 validation.md の一部は、改稿前の1.95.0での記録）。開講時に更新する場合は全回を再検証する。
-- 共通ログの入力形式、データ、各回のスターターを整備済み。詳細はshared/data/と各回の課題を参照する。
-- 第10回のランタイムはTokio =1.54.1（rt・time・test-util）に決定。実サービスへの通信は必須にしない。
-- 課題の提出方法、合格点、発表の人数と時間配分。
+- 全13回で edition 2024 を採用する。検証環境と CI は rustc 1.100.1。すべての package が `rust-version = "1.100"` を宣言する。
+- 依存クレートは使う回の演習で実装する：thiserror =2.0.21・anyhow =1.0.105（第5回〜）、clap =4.6.10（第8回〜）、rayon =1.12.0（第9回〜）、tokio =1.54.1（第10回〜）。版は Cargo.toml で固定し、Cargo.lock を収録する。初回のビルドでは crates.io からの取得が必要。
+- 開講のたびに、その時点の安定版の rustc で全回を再検証し、CI の版（`.github/workflows/course-ci.yml`）、各 package の `rust-version`、各回の validation.md の環境を同時に更新する。検証は `python3 shared/scripts/ci.py --mode full`。
+- 課題の提出方法、合格点、発表の人数と時間配分は開講時に決める。
+
+## 受講者向けの教材と、作成側の記録
+
+受講者が読むのは、各回のフォルダ（README・materials・examples・exercises・solutions・assignments）と、docs/ の curriculum.md・syllabus.md・assessment.md、project/ である。
+
+docs/mdes-workflow.md、docs/mdes-alignment-audit.md、docs/materials-validation.md、docs/mdes/、各回の mdes.md と validation.md、shared/scripts/ は、教材の作成と検証の記録で、受講に必要ない。MDES と T-RDE の用語は第11〜13回の本文で説明している。
 
 この講座はKMCS-macosの実装とは独立した教材として管理する。
 

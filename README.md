@@ -19,7 +19,7 @@ Author: Tomoyuki Kano
 - [第10回：非同期処理と総合レビュー](lectures/10-async-and-final-review/README.md)
 - [第11回：AI協働の要求定義と実装委任](lectures/11-ai-specification-and-delegation/README.md)
 - [第12回：AI生成コードの検証とデバッグ](lectures/12-ai-verification-and-debugging/README.md)
-- [第13回：AI協働のT-RDE監査とMDESの継続](lectures/13-ai-review-and-mdes-sustain/README.md)
+- [第13回：AI協働のレビュー、統合、Sustain](lectures/13-ai-review-and-mdes-sustain/README.md)
 - [カリキュラム](docs/curriculum.md)
 - [全体シラバス](docs/syllabus.md)
 - [最終課題と評価方法](docs/assessment.md)

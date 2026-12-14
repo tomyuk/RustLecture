@@ -2,13 +2,13 @@
 
 Author: Tomoyuki Kano
 
-検証日: 2026-12-13
+検証日: 2026-12-14
 
 ## 環境と対象
 
-macOS / arm64、rustc 1.95.0 (59807616e 2026-04-14)、cargo 1.95.0 (f2d3ce0bd 2026-03-21)。edition 2024。
+Linux / x86_64、rustc 1.100.1 (20ddd0171 2026-11-25)、cargo 1.100.1 (3acc79c0c 2026-11-05)。edition 2024。すべての package は `rust-version = "1.100"` を宣言する。
 
-第3〜9回は外部依存クレートなし。第10回はTokio =1.54.1（rt・time・test-util）とその固定済み依存を使う。実行中に外部サービスへの接続は不要。新しい環境での依存取得は別に必要になる場合がある。
+依存クレート：thiserror と anyhow（第5回と同じ版）。版は Cargo.toml で固定し、Cargo.lock を収録した。初回のビルドでは crates.io からの取得が必要になる。実行中に外部サービスへは接続しない。
 
 ## コード
 
@@ -39,3 +39,8 @@ python3 lectures/07-collections-and-iterators/scripts/verify-materials.py
 性能の優劣は未測定。例のredactは情報漏えいを網羅的に防ぐ匿名化ではなく、条件付き書き換えの練習。
 
 実受講者による理解度と所要時間、他OSでの動作、PPTX/PDF化、LMS登録は未確認・未実施。図の存在やテスト成功を、学習効果の実証とは扱わない。
+
+
+## 運用メモ
+
+開講のたびに、その時点の安定版の rustc で全回を再検証し、CI の版（`.github/workflows/course-ci.yml`）と各 package の `rust-version`、この記録の環境を同時に更新する。依存クレートの版を上げる場合も、Cargo.lock を更新して全回を再検証する。
