@@ -1,8 +1,9 @@
 [package]
-name="lecture04-reference"
-version="0.1.0"
-edition="2024"
-publish=false
+name = "logsum"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
 
 [workspace]
 

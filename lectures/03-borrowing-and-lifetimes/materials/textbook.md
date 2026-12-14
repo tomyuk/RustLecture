@@ -362,15 +362,15 @@ fn main() {
 
 `&text[..1]` のように添字で直接切ると、文字の途中ではパニックします。コンパイラの借用検査は、範囲が文字の境界にあるかまでは調べません。境界が分からない位置で切るときは、失敗を `None` で受け取れる `get` を使うか、`char_indices` で境界を求めます。
 
-よくある誤解は「日本語は3バイトだから、3ずつ進めばよい」と考えることです。絵文字は4バイト、半角英数字は1バイトです。結合文字のように、人が一文字と感じるものが複数の `char` からなる場合もあります。今回の `split_record` は区切り文字 `|` を `split_once` で探すので、境界の計算を自分で書く必要がありません。
+よくある誤解は「日本語は3バイトだから、3ずつ進めばよい」と考えることです。絵文字は4バイト、半角英数字は1バイトです。結合文字のように、人が一文字と感じるものが複数の `char` からなる場合もあります。今回の `split_line` は区切り文字 `|` を `split_once` で探すので、境界の計算を自分で書く必要がありません。
 
 ## 8. 入力の一部を返す関数と、省略規則
 
-今回の中心の関数 `split_record` は、入力の一部への参照を二つ返します。
+入力の一部への参照を返す関数から始めます。次の `split_pair` は、一行のログを最初の `|` で左右に分け、二つの `&str` を返します。配布コードの `split_line` は、これを第10節の構造体 `LineView` に包んだものです。
 
 ```rust
 /// 一行のログ `LEVEL|message` を、最初の `|` で左右に分ける。
-pub fn split_record(line: &str) -> Option<(&str, &str)> {
+fn split_pair(line: &str) -> Option<(&str, &str)> {
     // split_once は区切りの位置で切るので、UTF-8 の文字境界を壊さない。
     let (level, message) = line.split_once('|')?;
     if level.is_empty() || message.is_empty() {
@@ -382,17 +382,17 @@ pub fn split_record(line: &str) -> Option<(&str, &str)> {
 
 戻り値の `&str` には寿命注釈がありません。省略しても、コンパイラは次の三つの規則で関係を推論します。
 
-| 規則 | 内容 | `split_record` への当てはめ |
+| 規則 | 内容 | `split_pair` への当てはめ |
 | --- | --- | --- |
 | 1 | 参照の引数それぞれに、別々の寿命が付く | `line` に `'a` が付く |
 | 2 | 参照の引数が一つだけなら、戻り値の参照はその寿命になる | 戻り値の二つの `&str` も `'a` |
 | 3 | メソッドで `&self` か `&mut self` があれば、戻り値は `self` の寿命になる | 該当しない |
 
-省略せずに書くと `fn split_record<'a>(line: &'a str) -> Option<(&'a str, &'a str)>` です。「戻り値は `line` が有効な間だけ使える」という意味になり、呼び出し側はこの約束に従います。
+省略せずに書くと `fn split_pair<'a>(line: &'a str) -> Option<(&'a str, &'a str)>` です。「戻り値は `line` が有効な間だけ使える」という意味になり、呼び出し側はこの約束に従います。
 
 <!-- standalone -->
 ```rust
-fn split_record(line: &str) -> Option<(&str, &str)> {
+fn split_pair(line: &str) -> Option<(&str, &str)> {
     let (level, message) = line.split_once('|')?;
     if level.is_empty() || message.is_empty() {
         return None;
@@ -402,15 +402,15 @@ fn split_record(line: &str) -> Option<(&str, &str)> {
 
 fn main() {
     let line = String::from("INFO|a|b");
-    let (level, message) = split_record(&line).expect("区切りがある");
+    let (level, message) = split_pair(&line).expect("区切りがある");
     assert_eq!(level, "INFO");
     assert_eq!(message, "a|b"); // 二つ目以降の | はメッセージの一部として残る
-    assert_eq!(split_record("INFO"), None);
-    assert_eq!(split_record("|x"), None);
+    assert_eq!(split_pair("INFO"), None);
+    assert_eq!(split_pair("|x"), None);
 }
 ```
 
-`?` は `Option` にも使えます。`split_once` が `None` を返したら、`split_record` もその場で `None` を返します。第5回では同じ `?` を `Result` に使います。
+`?` は `Option` にも使えます。`split_once` が `None` を返したら、`split_pair` もその場で `None` を返します。第5回では同じ `?` を `Result` に使い、「なぜ読めなかったか」も返すようにします。
 
 ## 9. 寿命注釈は関係を書く。寿命を延ばすものではない
 
@@ -486,21 +486,22 @@ fn main() {
 
 ## 10. 参照を持つ構造体
 
-構造体のフィールドにも参照を持たせられます。そのときは構造体に寿命パラメータを付けます。ログ全体を一つの `String` として読み込み、各行を複製せずに分解する例です。
+構造体のフィールドにも参照を持たせられます。そのときは構造体に寿命パラメータを付けます。ログ全体を一つの `String` として読み込み、各行を複製せずに分解する例です。配布コードの `LineView` と同じ形です。
 
 <!-- standalone -->
 ```rust
 // 入力テキストの一部を借りて保持する。'a は「この値は入力より長く生きられない」という印
-struct RecordView<'a> {
+#[derive(Debug, Clone, Copy)]
+struct LineView<'a> {
     level: &'a str,
     message: &'a str,
 }
 
 // 戻り値の各要素は text の一部を指す。'_ は「省略規則に任せる」という意味
-fn parse_views(text: &str) -> Vec<RecordView<'_>> {
+fn parse_views(text: &str) -> Vec<LineView<'_>> {
     text.lines()
         .filter_map(|line| line.split_once('|'))
-        .map(|(level, message)| RecordView { level, message })
+        .map(|(level, message)| LineView { level, message })
         .collect()
 }
 
@@ -525,13 +526,53 @@ fn main() {
 
 参照を持つ構造体と、所有する構造体には次の違いがあります。
 
-| 観点 | `RecordView<'a>`（参照を持つ） | `Record { level: String, .. }`（所有する） |
+| 観点 | `LineView<'a>`（参照を持つ） | `Record { message: String, .. }`（所有する） |
 | --- | --- | --- |
 | 作るときの複製 | なし | 各フィールドを複製する |
 | 使える期間 | 元のテキストが有効な間だけ | 制限なし |
 | 向いている場面 | 読み込んだその場で集計・表示する | 別の関数や後の処理へ渡して保持する |
 
-第4回以降の `Record` は所有する形です。ファイルから読み込んだ内容を、読み込み処理の外へ返して使い続けるからです。どちらが正しいかではなく、データをどこまで持ち運ぶかで選びます。
+第4回で作る `Record` は所有する形です。ファイルから読み込んだ内容を、読み込み処理の外へ返して使い続けるからです。どちらが正しいかではなく、データをどこまで持ち運ぶかで選びます。
+
+参照を持つ構造体を引数に取る関数では、「どの寿命を返すか」をもう一段細かく書けます。配布コードの `longest_message` は、`LineView` のスライスから一番長いメッセージを返します。
+
+<!-- standalone -->
+```rust
+#[derive(Debug, Clone, Copy)]
+struct LineView<'a> {
+    level: &'a str,
+    message: &'a str,
+}
+
+// 戻り値の 'a は「views というスライス」ではなく「各 LineView が指す本文」の寿命。
+// views を捨てたあとも、本文が生きていれば結果を使える。
+fn longest_message<'a>(views: &[LineView<'a>]) -> Option<&'a str> {
+    let mut best: Option<&'a str> = None;
+    for view in views {
+        match best {
+            Some(current) if current.len() >= view.message.len() => {}
+            _ => best = Some(view.message),
+        }
+    }
+    best
+}
+
+fn main() {
+    let text = String::from("INFO|短い\nWARN|もっと長いメッセージ");
+    let found = {
+        let views: Vec<LineView<'_>> = text
+            .lines()
+            .filter_map(|line| line.split_once('|'))
+            .map(|(level, message)| LineView { level, message })
+            .collect();
+        assert_eq!(views[0].level, "INFO");
+        longest_message(&views)
+    }; // views はここで破棄される
+    assert_eq!(found, Some("もっと長いメッセージ"));
+}
+```
+
+引数 `views: &[LineView<'a>]` には寿命が二つ含まれています。スライスを借りている期間（省略されて名前のない寿命）と、要素が指す本文の期間 `'a` です。戻り値に `'a` を付けたので、結果は短い方のスライスの借用には縛られません。もし `fn longest_message(views: &[LineView]) -> Option<&str>` と省略して書くと、省略規則2によって戻り値はスライスの借用に結び付き、上の `main` はブロックの外で `found` を使えなくなります。よくある誤解は、寿命注釈は省略できるならいつも省略した方がよいと思い込むことです。省略規則が選ぶ関係と、関数が実際に保証したい関係が違うときは、注釈で書き分けます。
 
 実行できる版は [record_view.rs](../examples/demo/src/bin/record_view.rs) にあります。
 
@@ -553,23 +594,39 @@ fn main() {
 
 このコードは、`join` で終了を待っているので実際には安全です。それをコンパイラに伝える方法が `std::thread::scope` で、第9回で扱います。今回の規則「参照は参照先より長く生きられない」が、スレッドの場面でもそのまま使われていることを覚えておいてください。
 
-## 12. 配布コードを読む
+## 12. この講座で育てるCLI：logsum
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。三つの関数の役割は次のとおりです。
+第3回から第10回まで、演習では一つのコマンドラインツール `logsum` を少しずつ育てます。入力は `LEVEL|message` 形式のUTF-8のログで、最後には複数のファイルを並行して読み、レベル別の件数と頻出メッセージを出すCLIになります。第11〜13回では、このCLIへの機能追加をAIと協働して行い、第13回で発表します。
+
+| 回 | 足すmodule | 足す機能 |
+| --- | --- | --- |
+| 3 | `line` | 一行を借用のまま切り分ける |
+| 4 | `model` | `Level`・`Record`・処理状態 `RunState` を型で表す |
+| 5 | `error`・`parse` | 読めない理由を型で返し、止めるか続けるかを選ぶ |
+| 6 | `summary`・`sink` | 集計し、出力先を trait で差し替える |
+| 7 | `query` | 絞り込み・数え上げ・頻出メッセージをイテレータで書く |
+| 8 | `cli`・`app`・`output` | 引数解析、JSON出力、統合テスト |
+| 9 | `batch` | 複数ファイルをスレッドで並行に読む |
+| 10 | `fetch` | 待ち時間に上限を付けた非同期の読み込み |
+
+各回の `starter` は、前回の完成例に、その回で書く関数を `todo!` として加えたものです。前回の自分の解答から始めても構いません。その場合は、その回の `src` のmoduleと `tests/requirements.rs` を自分のpackageへコピーします。配布する `starter` は、前回の課題が終わっていなくても今回の内容に取り組めるようにするためのものです。
+
+今回の完成例は [solutions/reference/src/line.rs](../solutions/reference/src/line.rs) にあります。四つの関数の役割は次のとおりです。
 
 | 関数 | 受け取るもの | 返すもの | この関数で確かめること |
 | --- | --- | --- | --- |
-| `split_record` | `&str` | `Option<(&str, &str)>` | 入力の一部を返す。複製しない。省略規則 |
-| `mark_in_place` | `&mut String` | なし | 所有権を取らずに変更する。長さが変わるので `&mut String` |
-| `longer` | `&'a str` を二つ | `&'a str` | 寿命注釈で、二つの入力と戻り値の関係を書く |
+| `split_line` | `&str` | `Option<LineView<'_>>` | 入力の一部を返す。複製しない。省略規則 |
+| `content_lines` | `&str` | `Vec<&str>` | `Vec` は新しく作るが、要素は入力を借りる |
+| `longest_message` | `&[LineView<'a>]` | `Option<&'a str>` | スライスの借用と、要素が指す本文の寿命を書き分ける |
+| `normalize_level` | `&mut String` | なし | 所有権を取らずに変更する。長さが変わるので `&mut String` |
 
-`split_record` でよくある誤りは、戻り値を `Option<(String, String)>` にして `to_owned()` で複製してしまうことです。テストは通りますが、呼び出しごとに二回の複製が起き、関数の型からも「入力の一部を返す」という意味が消えます。
+`split_line` でよくある誤りは、`LineView` のフィールドを `String` にして `to_owned()` で複製してしまうことです。テストの多くは通りますが、呼び出しごとに二回の複製が起き、型からも「入力の一部を返す」という意味が消えます。テスト `split_borrows_from_input` は、返された `&str` が入力の範囲内を指しているかをポインタで確かめ、この誤りを見つけます。
 
-`mark_in_place` でよくある誤りは、引数を `record: String` にして新しい `String` を返す形にすることです。これは第2回の書き方で、間違いではありません。ただし今回の契約は「呼び出し元が持ち続ける値をその場で変更する」です。
+`normalize_level` でよくある誤りは、引数を `level: String` にして新しい `String` を返す形にすることです。これは第2回の書き方で、間違いではありません。ただし今回の契約は「呼び出し元が持ち続ける値をその場で変更する」です。`&mut str` を受け取る形にすると、大文字化で長さが変わる場合を扱えません。
 
-`longer` でよくある誤りは、`'a` を片方の引数にだけ付けることです。たとえば `fn longer<'a>(left: &'a str, right: &str) -> &'a str` は、`right` を返す分岐で E0621 になります。
+`longest_message` でよくある誤りは、寿命注釈を省略することです。第10節のとおり、省略すると戻り値がスライスの借用に結び付き、事後課題のテスト `longest_outlives_views` がコンパイルできなくなります。
 
-実行の入口 [main.rs](../solutions/reference/src/main.rs) は、`split_record` の結果を表示し終えてから `mark_in_place` を呼んでいます。この順番を入れ替えると、第3節の E0502 になります。
+実行の入口 [main.rs](../solutions/reference/src/main.rs) は、固定の本文を `content_lines` と `split_line` で切り分け、レベルを `normalize_level` でそろえて表示します。`LineView` のレベルは借用なので、書き換える前に `to_string()` で所有する `String` を作っています。
 
 ```sh
 cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/demo/Cargo.toml
@@ -583,7 +640,7 @@ cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/
 | [borrow_rules](../examples/demo/src/bin/borrow_rules.rs) | 2〜4 | 共有参照、最後の使用、可変参照を順に作る |
 | [reborrow](../examples/demo/src/bin/reborrow.rs) | 4 | `&mut` を渡した後も使える理由 |
 | [slices](../examples/demo/src/bin/slices.rs) | 6〜7 | `&str` と `&[T]`、バイト数と文字数 |
-| [record_view](../examples/demo/src/bin/record_view.rs) | 10 | 参照を持つ構造体と、所有する構造体 |
+| [record_view](../examples/demo/src/bin/record_view.rs) | 10 | `logsum` の `LineView` を使い、参照を持つ構造体と所有する値を比べる |
 
 ## 13. テストは何を確かめているか
 
@@ -591,26 +648,26 @@ cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `ascii` | 最初の区切りで分ける | 区切りを探さない | 授業内 |
-| `japanese` | 日本語の内容を保持する | バイト位置を固定で切る | 授業内 |
-| `missing` | 区切りなしは `None` | `unwrap` でパニックする | 授業内 |
-| `empty_fields` | 左右どちらが空でも `None` | 片側だけ検査する | 授業内 |
-| `extra_delimiter` | 後続の `|` はメッセージに残す | `split` で全部分ける | 授業内 |
-| `in_place` | 元の `String` が変わる | 新しい値を作って捨てる | 授業内 |
-| `longer_left` | 左が長ければ左 | 常に右を返す | 事後課題 |
-| `longer_right` | 右が長ければ右 | 常に左を返す | 事後課題 |
-| `tie` | 同じ長さなら左 | `>` と `>=` の取り違え | 事後課題 |
-| `longer_empty` | 両方空でも返せる | 空文字列を特別扱いして失敗する | 事後課題 |
+| `split_ascii` | 最初の区切りで分ける | 区切りを探さない | 授業内 |
+| `split_japanese_and_trim` | 日本語を保持し、前後の空白を除く | バイト位置を固定で切る。`trim` を忘れる | 授業内 |
+| `split_rejects_missing_or_empty` | 区切りなし・空の側は `None` | `unwrap` でパニックする。片側だけ検査する | 授業内 |
+| `split_keeps_later_separators` | 後続の `|` はメッセージに残す | `split` で全部分ける | 授業内 |
+| `split_borrows_from_input` | 戻り値が入力の範囲を指す | `to_owned` で複製する | 授業内 |
+| `content_lines_skip_blank_and_comments` | 空行と `#` 行を除く | 空白だけの行を残す | 授業内 |
+| `longest_prefers_first_on_tie` | 同じ長さなら先の方 | `>` と `>=` の取り違え | 事後課題 |
+| `longest_outlives_views` | スライスを捨てても結果が使える | 寿命注釈を省略する | 事後課題 |
+| `longest_of_empty` | 空なら `None` | 先頭要素を `unwrap` する | 事後課題 |
+| `normalize_in_place` | 元の `String` が変わる | 新しい値を作って捨てる | 事後課題 |
 
-テストが確かめるのは戻り値です。「複製していないこと」はテストでは確かめられません。それを保証しているのは、`&str` を返すという関数の型です。型で守れることは型で、値で確かめることはテストで、と役割を分けています。
+`longest_outlives_views` は、誤った実装だと実行時に失敗するのではなく、コンパイルが通りません。寿命の誤りは、テストを実行する前に型で見つかります。型で守れることは型で、値で確かめることはテストで、と役割を分けています。
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。テスト名を指定して一つずつ実装してください。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` の `requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。テスト名を指定して一つずつ実装してください。
 
 ```sh
 cd lectures/03-borrowing-and-lifetimes/exercises/starter
-cargo test --locked ascii
+cargo test --locked split_ascii
 ```
 
 診断例は七つあります。実行する前に、どの行で何番のエラーになるかを予測して書き、その後で確かめます。各ファイルの先頭のコメントに答えが書いてあるので、予測を書くまでは開かないでください。
@@ -622,7 +679,7 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は `longer` の実装と、独自テストの追加です。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は `longest_message` と `normalize_level` の実装と、独自テストの追加です。詳細は [事後課題](../assignments/homework.md) にあります。
 
 設計課題では、シグネチャも学習者が決めます。「ログ全体の `&str` を受け取り、`ERROR` の行だけを返す関数」を二通り書いてください。一つは参照を返す版、もう一つは所有する値を返す版です。それぞれのシグネチャ、テスト、そしてどちらを採用するかの理由を、[設計課題の説明](../exercises/README.md#設計課題) に沿って提出します。
 
@@ -636,7 +693,7 @@ done
 
 今回扱わなかったものもあります。高階ライフタイム（`for<'a>`）、自己参照する構造体、`'static` 境界の詳しい意味は、発展編の内容です。
 
-次回は、型によってデータと状態を表します。今回の `split_record` は `Option<(&str, &str)>` という汎用の型を返していました。これを `Record` という名前の付いた型にすると、何が読みやすくなり、何を型で防げるようになるかを考えます。
+次回は、型によってデータと状態を表します。今回の `LineView` はレベルを `&str` のまま持っていたので、`"INFO"` も `"info"` も `"TRACE"` も同じ型の値でした。これを `Level` という列挙型にすると、何が読みやすくなり、何を型で防げるようになるかを考えます。
 
 ## 一次資料
 

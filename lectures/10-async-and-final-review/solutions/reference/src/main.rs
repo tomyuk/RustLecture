@@ -1,20 +1,16 @@
-use lecture10_reference::*;
-use std::time::Duration;
+//! logsum のエントリポイント。引数を解析し、ライブラリの `app::run` に渡すだけにする。
 
-fn main() {
-    // ランタイムを入口で一つ作る。current_thread は、このスレッド一本で全タスクを回す。
-    // enable_time は sleep や timeout のためのタイマーを有効にする。
-    // #[tokio::main] を使うと、この数行がマクロで生成される（第4節）。
-    tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .expect("runtime")
-        // block_on：普通の関数（main）から、Future を最後まで動かして結果を受け取る入口。
-        .block_on(async {
-            let pair = collect_pair().await.expect("fixed tasks");
-            println!("pair={pair:?}");
-            // 20ms かかる処理に 1ms の期限を付ける。期限切れで Err になる。
-            let result = bounded_value(Duration::from_millis(20), Duration::from_millis(1)).await;
-            println!("timed_out={}", result.is_err());
-        });
+use std::io::{self, Write};
+
+use clap::Parser;
+use logsum::{app, cli::Args};
+
+fn main() -> anyhow::Result<()> {
+    // 引数が不正なら、clap が使い方を表示して終了コード2で終わる。
+    let args = Args::parse();
+    let mut out = io::stdout().lock();
+    app::run(&args, &mut out)?;
+    // バッファに残った出力の失敗も見逃さないよう、明示的に flush する。
+    out.flush()?;
+    Ok(())
 }

@@ -36,6 +36,6 @@ python3 lectures/03-borrowing-and-lifetimes/scripts/verify-materials.py
 
 ## 制約
 
-複雑な寿命境界、高階ライフタイム、自己参照構造は扱わない。longerはバイト長の比較で、人に見える文字数の比較ではない。
+複雑な寿命境界、高階ライフタイム、自己参照構造は扱わない。longest_messageはバイト長の比較で、人に見える文字数の比較ではない。
 
 実受講者による理解度と所要時間、他OSでの動作、PPTX/PDF化、LMS登録は未確認・未実施。図の存在やテスト成功を、学習効果の実証とは扱わない。

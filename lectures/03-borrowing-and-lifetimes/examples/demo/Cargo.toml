@@ -1,11 +1,15 @@
 [package]
-name="lecture03-demo"
-version="0.1.0"
-edition="2024"
-publish=false
-default-run="lecture03-demo"
+name = "lecture03-demo"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+default-run = "lecture03-demo"
 
 [workspace]
+
+[dependencies]
+logsum = { path = "../../solutions/reference" }
 
 [lints.rust]
 unsafe_code = "forbid"

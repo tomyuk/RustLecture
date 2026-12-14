@@ -1,0 +1,77 @@
+//! コマンドライン引数の定義。`clap` の derive で、構造体から解析器と `--help` を生成する。
+
+use std::path::PathBuf;
+
+use clap::{Parser, ValueEnum};
+
+use crate::model::Level;
+use crate::parse::Policy;
+
+/// `LEVEL|message` 形式のログを検証・抽出・集計する。
+#[derive(Debug, Clone, Parser)]
+#[command(name = "logsum", version)]
+pub struct Args {
+    /// 読み込むログファイル。複数指定すると合算する。
+    #[arg(required = true)]
+    pub paths: Vec<PathBuf>,
+
+    /// 不正な行を読み飛ばして続ける（既定は最初の不正な行で止める）。
+    #[arg(long)]
+    pub skip: bool,
+
+    /// 頻出メッセージの対象にする最低レベル。
+    #[arg(long, value_enum, default_value_t = LevelArg::Warn)]
+    pub min_level: LevelArg,
+
+    /// 頻出メッセージを何件表示するか。0なら表示しない。
+    #[arg(long, default_value_t = 3)]
+    pub top: usize,
+
+    /// 出力形式。
+    #[arg(long, value_enum, default_value_t = Format::Text)]
+    pub format: Format,
+}
+
+impl Args {
+    /// `--skip` の有無を `Policy` に直す。
+    pub fn policy(&self) -> Policy {
+        if self.skip {
+            Policy::Skip
+        } else {
+            Policy::Stop
+        }
+    }
+}
+
+/// コマンドラインで指定するレベル。
+///
+/// `model::Level` に直接 `ValueEnum` を付けず、CLI用の型を分けている。
+/// こうするとライブラリの中心の型が、引数解析の都合（表記や既定値）に引きずられない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum LevelArg {
+    /// INFO 以上。
+    Info,
+    /// WARN 以上。
+    Warn,
+    /// ERROR のみ。
+    Error,
+}
+
+impl From<LevelArg> for Level {
+    fn from(arg: LevelArg) -> Self {
+        match arg {
+            LevelArg::Info => Level::Info,
+            LevelArg::Warn => Level::Warn,
+            LevelArg::Error => Level::Error,
+        }
+    }
+}
+
+/// 出力形式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Format {
+    /// 人が読む形式。
+    Text,
+    /// 他のプログラムが読む形式。
+    Json,
+}

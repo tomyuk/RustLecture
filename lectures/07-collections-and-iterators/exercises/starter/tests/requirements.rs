@@ -1,62 +1,83 @@
-use lecture07_starter::*;
+//! 第7回の要求。授業内6件、事後課題4件（`--ignored` で実行）。
 
-fn sample() -> Vec<Record> {
-    vec![
-        Record::new(Level::Info, "a".into()),
-        Record::new(Level::Warn, "b".into()),
-        Record::new(Level::Error, "秘密".into()),
-    ]
+use logsum::model::{Level, Record};
+use logsum::parse::{Policy, parse_text};
+use logsum::query::{at_least, count_by, redact, top_messages};
+
+fn records() -> Vec<Record> {
+    let text =
+        "INFO|起動\nWARN|再試行\nERROR|接続失敗\nWARN|再試行\nERROR|接続失敗\nERROR|容量不足\n";
+    parse_text(text, Policy::Stop).unwrap().records
 }
+
 #[test]
-fn threshold() {
-    let data = sample();
-    assert_eq!(select(&data, Level::Warn).len(), 2);
-    assert_eq!(data.len(), 3);
+fn at_least_keeps_order() {
+    let records = records();
+    let levels: Vec<_> = at_least(&records, Level::Error)
+        .map(|r| r.message.as_str())
+        .collect();
+    assert_eq!(levels, vec!["接続失敗", "接続失敗", "容量不足"]);
 }
+
 #[test]
-fn empty_select() {
-    assert!(select(&[], Level::Info).is_empty());
+fn at_least_info_returns_all() {
+    let records = records();
+    assert_eq!(at_least(&records, Level::Info).count(), records.len());
 }
+
 #[test]
-fn include_equal() {
-    let data = sample();
-    assert_eq!(select(&data, Level::Error)[0].level, Level::Error);
+fn count_by_level() {
+    let counts = count_by(&records(), |r| r.level);
+    assert_eq!(counts[&Level::Error], 3);
+    assert_eq!(counts.get(&Level::Info), Some(&1));
 }
+
 #[test]
-fn loop_counts() {
-    assert_eq!(count_loop(&sample()).get(&Level::Info), Some(&1));
+fn count_by_any_key() {
+    let counts = count_by(&records(), |r| r.message.chars().count());
+    assert_eq!(counts[&4], 3);
 }
+
 #[test]
-fn equivalent() {
-    assert_eq!(count_loop(&sample()), count_iter(&sample()));
+fn top_messages_sorted_by_count_then_text() {
+    let records = records();
+    assert_eq!(
+        top_messages(&records, 2),
+        vec![("再試行", 2), ("接続失敗", 2)]
+    );
 }
+
 #[test]
-fn repeated_level() {
-    let data = vec![Record::new(Level::Warn, "x".into()); 3];
-    assert_eq!(count_iter(&data).get(&Level::Warn), Some(&3));
+fn redact_in_place() {
+    let mut records = records();
+    assert_eq!(redact(&mut records, "接続"), 2);
+    assert_eq!(records[2].message, "***失敗");
 }
+
 #[test]
 #[ignore = "事後課題: --ignoredで実行"]
-fn redact_errors() {
-    let mut data = sample();
-    redact(&mut data);
-    assert_eq!(data[2].message, "[redacted]");
-    assert_eq!(data[0].message, "a");
+fn top_messages_with_large_n() {
+    assert_eq!(top_messages(&records(), 10).len(), 4);
 }
+
 #[test]
 #[ignore = "事後課題: --ignoredで実行"]
-fn owned_messages() {
-    assert_eq!(into_messages(sample()), ["a", "b", "秘密"]);
+fn top_messages_of_empty() {
+    assert!(top_messages(&[], 3).is_empty());
 }
+
 #[test]
 #[ignore = "事後課題: --ignoredで実行"]
-fn empty_counts() {
-    assert!(count_iter(&[]).is_empty());
+fn redact_empty_word_changes_nothing() {
+    let mut records = records();
+    assert_eq!(redact(&mut records, ""), 0);
+    assert_eq!(records, self::records());
 }
+
 #[test]
 #[ignore = "事後課題: --ignoredで実行"]
-fn empty_transform() {
-    let mut data = Vec::new();
-    redact(&mut data);
-    assert!(into_messages(data).is_empty());
+fn at_least_is_lazy() {
+    let records = records();
+    let mut iter = at_least(&records, Level::Warn);
+    assert_eq!(iter.next().map(|r| r.level), Some(Level::Warn));
 }

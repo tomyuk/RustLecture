@@ -1,4 +1,4 @@
 {
   "arguments": [],
-  "stdout": "level=INFO message=起動しました\nINFO|起動しました [checked]\n"
+  "stdout": "INFO: 起動しました\nWARN: 再試行します\nERROR: 設定ファイル config.toml が見つかりません\n最長: 設定ファイル config.toml が見つかりません\n"
 }

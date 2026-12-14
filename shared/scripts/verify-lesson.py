@@ -2,7 +2,7 @@
 """Verify a lesson's initial distribution, including expected test failures.
 
 Usage: python3 shared/scripts/verify-lesson.py 3 [--report path]
-Runs offline: fetch the pinned dependencies first when using a fresh machine.
+Runs offline: fetch the pinned dependencies first (`cargo fetch --locked` in each package) on a fresh machine.
 
 Checks, in order:
 - packages: fmt / check / test / clippy for demo, starter (expected Red) and reference;
@@ -27,6 +27,11 @@ STYLE=['ではありません','とは限りません','確認します','区別
 # Defensive-negation and imperative markers per 1,000 characters. Lessons 1-2 (written earlier) measure about 2.0;
 # revised lessons 3-13 aim at 1.0 or below. Exceeding it only produces a warning.
 STYLE_LIMIT=1.0
+# Expected result of `cargo test` in each starter's tests/requirements.rs. Lessons 3-10 grow one CLI (logsum):
+# a starter is the previous lesson's reference plus this lesson's functions left as todo!(), so tests of earlier
+# lessons pass and only this lesson's in-class tests fail. In lessons 4 and 8 one in-class test checks behaviour
+# that the distributed code already has (the derived ordering of Level; clap's usage error).
+STARTER_RED={4:'1 passed; 5 failed; 4 ignored',8:'1 passed; 5 failed; 4 ignored'}
 def run(command,cwd=BASE,timeout=180):return subprocess.run(command,cwd=cwd,text=True,capture_output=True,timeout=timeout)
 def main():
     p=argparse.ArgumentParser();p.add_argument('lesson',type=int);p.add_argument('--report',type=Path);args=p.parse_args();n=args.lesson
@@ -38,7 +43,7 @@ def main():
     for folder in ['examples/demo','exercises/starter','solutions/reference']:
         for cmd in [['cargo','fmt','--all','--','--check'],['cargo','check','--offline','--locked','--all-targets'],['cargo','test','--offline','--locked'],['cargo','clippy','--offline','--locked','--all-targets','--','-D','warnings']]:
             r=run(cmd,root/folder);out=r.stdout+r.stderr;red=folder=='exercises/starter' and cmd[1]=='test'
-            pattern='1 passed; 5 failed; 4 ignored' if n==8 else '0 passed; 6 failed; 4 ignored'
+            pattern=STARTER_RED.get(n,'0 passed; 6 failed; 4 ignored')
             passed=r.returncode==101 and pattern in out if red else r.returncode==0
             record(folder+':'+cmd[1],passed,out if not passed else ('Expected initial failure: '+pattern if red else ''))
     example=json.loads((root/'examples/expected-output.json').read_text())
@@ -52,7 +57,7 @@ def main():
         record('demo bin:'+source.stem,r.returncode==0,r.stdout+r.stderr if r.returncode else '')
     with tempfile.TemporaryDirectory(prefix=f'lecture{n:02}-checks-') as tmp:
         scratch=Path(tmp)
-        if n in [8,9]:
+        if 5<=n<=10:
             cmd=['cargo','run','--quiet','--offline','--locked','--manifest-path',str(root/'solutions/reference/Cargo.toml'),'--',str(scratch/'absent.log')]
             r=run(cmd);record('CLI missing input exit1',r.returncode==1 and not r.stdout and bool(r.stderr))
         expected=json.loads((root/'examples/diagnostics/expected.json').read_text())

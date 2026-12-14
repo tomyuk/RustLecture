@@ -1,104 +1,104 @@
-//! 統合テスト：クレートの外から、公開 API と CLI（実行ファイル）を確かめる。
-use lecture08_starter::*;
+//! 第8回の要求：完成したバイナリを外から実行して確かめる統合テスト。
+//! 授業内6件、事後課題4件（`--ignored` で実行）。
 
-#[test]
-fn text_summary() {
-    assert_eq!(summarize_text("INFO|a\nERROR|b").unwrap().error, 1);
-}
-#[test]
-fn empty_text() {
-    assert_eq!(summarize_text("").unwrap().info, 0);
-}
-#[test]
-fn parse_failure() {
-    assert_eq!(summarize_text("x").unwrap_err().line, 1);
-}
-fn command() -> std::process::Command {
-    std::process::Command::new(env!("CARGO_BIN_EXE_lecture08-starter"))
-}
-#[test]
-fn cli_success() {
-    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/sample.log");
-    let out = command().arg(file).output().unwrap();
-    assert!(out.status.success());
-    assert_eq!(out.stdout, b"INFO=1 WARN=1 ERROR=1\n");
-    assert!(out.stderr.is_empty());
-}
-#[test]
-fn cli_bad_input() {
-    let dir = TempDir::new();
-    let path = dir.0.join("bad");
-    std::fs::write(&path, "BAD|x").unwrap();
-    let out = command().arg(path).output().unwrap();
-    assert_eq!(out.status.code(), Some(1));
-    assert!(out.stdout.is_empty());
-    assert!(String::from_utf8(out.stderr).unwrap().contains("line 1"));
-}
-#[test]
-fn cli_usage() {
-    let out = command().output().unwrap();
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-}
-#[test]
-#[ignore = "事後課題: --ignoredで実行"]
-fn missing_file() {
-    let dir = TempDir::new();
-    let out = command().arg(dir.0.join("missing")).output().unwrap();
-    assert_eq!(out.status.code(), Some(1));
-}
-#[test]
-#[ignore = "事後課題: --ignoredで実行"]
-fn too_many_args() {
-    let out = command().args(["one", "two"]).output().unwrap();
-    assert_eq!(out.status.code(), Some(2));
-}
-#[test]
-#[ignore = "事後課題: --ignoredで実行"]
-fn writer_failure() {
-    struct Broken;
-    impl std::io::Write for Broken {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("blocked"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/sample.log");
-    assert!(matches!(run_path(&path, &mut Broken), Err(AppError::Io(_))));
-}
-#[test]
-#[ignore = "事後課題: --ignoredで実行"]
-fn empty_file() {
-    let dir = TempDir::new();
-    let path = dir.0.join("empty");
-    std::fs::write(&path, "").unwrap();
-    let out = command().arg(path).output().unwrap();
-    assert!(out.status.success());
-    assert_eq!(out.stdout, b"INFO=0 WARN=0 ERROR=0\n");
+use std::path::Path;
+use std::process::{Command, Output};
+
+/// テスト対象のバイナリ。Cargo が統合テストのビルド時にパスを環境変数で渡す。
+fn logsum(args: &[&str]) -> Output {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    Command::new(env!("CARGO_BIN_EXE_logsum"))
+        .args(args)
+        .current_dir(fixtures)
+        .output()
+        .expect("logsum を起動できること")
 }
 
-struct TempDir(std::path::PathBuf);
-impl TempDir {
-    fn new() -> Self {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rustlecture-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
-    }
+fn stdout(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).unwrap()
 }
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
+
+#[test]
+fn text_report() {
+    let output = logsum(&["app.log"]);
+    assert!(output.status.success());
+    assert_eq!(
+        stdout(&output),
+        "files=1 INFO=1 WARN=2 ERROR=3 rejected=0\n   2 再試行します\n   2 接続できません\n   1 容量が不足しています\n"
+    );
+}
+
+#[test]
+fn top_and_min_level() {
+    let output = logsum(&["app.log", "--top", "1", "--min-level", "error"]);
+    assert_eq!(
+        stdout(&output),
+        "files=1 INFO=1 WARN=2 ERROR=3 rejected=0\n   2 接続できません\n"
+    );
+}
+
+#[test]
+fn json_report() {
+    let output = logsum(&["app.log", "--top", "1", "--format", "json"]);
+    assert_eq!(
+        stdout(&output),
+        "{\"files\":1,\"info\":1,\"warn\":2,\"error\":3,\"rejected\":0,\"top\":[{\"message\":\"再試行します\",\"count\":2}]}\n"
+    );
+}
+
+#[test]
+fn broken_line_stops_with_exit_1() {
+    let output = logsum(&["broken.log"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("2行目"));
+}
+
+#[test]
+fn skip_continues() {
+    let output = logsum(&["broken.log", "--skip", "--top", "0"]);
+    assert_eq!(
+        stdout(&output),
+        "files=1 INFO=1 WARN=0 ERROR=1 rejected=1\n"
+    );
+}
+
+#[test]
+fn usage_error_exit_2() {
+    let output = logsum(&[]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn multiple_files_are_merged() {
+    let output = logsum(&["app.log", "broken.log", "--skip", "--top", "0"]);
+    assert_eq!(
+        stdout(&output),
+        "files=2 INFO=2 WARN=2 ERROR=4 rejected=1\n"
+    );
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn missing_file_names_path() {
+    let output = logsum(&["absent.log"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("absent.log"));
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn unknown_format_is_usage_error() {
+    assert_eq!(
+        logsum(&["app.log", "--format", "xml"]).status.code(),
+        Some(2)
+    );
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn version_flag() {
+    let output = logsum(&["--version"]);
+    assert!(stdout(&output).starts_with("logsum 0.8"));
 }

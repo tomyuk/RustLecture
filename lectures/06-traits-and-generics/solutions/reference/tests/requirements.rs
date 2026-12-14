@@ -1,109 +1,99 @@
-use lecture06_reference::*;
+//! 第6回の要求。授業内6件、事後課題4件（`--ignored` で実行）。
 
-fn sample() -> Vec<Record> {
-    vec![
-        Record::new(Level::Info, "a".into()),
-        Record::new(Level::Error, "b".into()),
-    ]
+use std::io;
+
+use logsum::parse::{Policy, parse_text};
+use logsum::sink::{MemorySink, Sink, TextSink, publish, publish_dyn};
+use logsum::summary::Summary;
+
+fn sample() -> Summary {
+    let parsed = parse_text("INFO|a\nWARN|b\nERROR|c\nERROR|d\nbroken\n", Policy::Skip).unwrap();
+    Summary::from_parsed(&parsed)
 }
+
 #[test]
-fn empty_summary() {
-    assert_eq!(summarize(&[]).render(), "INFO=0 WARN=0 ERROR=0\n");
+fn summary_counts_levels() {
+    let summary = sample();
+    assert_eq!((summary.info, summary.warn, summary.error), (1, 1, 2));
+    assert_eq!(summary.rejected, 1);
 }
+
 #[test]
-fn memory_output() {
+fn summary_display() {
+    assert_eq!(sample().to_string(), "INFO=1 WARN=1 ERROR=2 rejected=1");
+}
+
+#[test]
+fn memory_sink_records_publish() {
     let mut sink = MemorySink::default();
+    // MemorySink の Error は Infallible なので、この let は else なしで書ける。
+    let Ok(()) = publish(&sample(), &mut sink);
+    assert_eq!(sink.written, vec![sample()]);
+}
+
+#[test]
+fn text_sink_writes_one_line() {
+    let mut sink = TextSink(Vec::new());
     publish(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.values, ["INFO=1 WARN=0 ERROR=1\n"]);
-}
-#[test]
-fn repeated_output() {
-    let mut sink = MemorySink::default();
-    publish(&[], &mut sink).unwrap();
-    publish(&[], &mut sink).unwrap();
-    assert_eq!(sink.values.len(), 2);
-}
-#[test]
-fn writer_output() {
-    let mut sink = WriterSink(Vec::new());
-    publish(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.0, b"INFO=1 WARN=0 ERROR=1\n");
-}
-#[test]
-fn error_propagates() {
-    struct Broken;
-    impl std::io::Write for Broken {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("blocked"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    assert!(publish(&[], &mut WriterSink(Broken)).is_err());
-}
-#[test]
-fn count_warn() {
-    assert_eq!(summarize(&[Record::new(Level::Warn, "x".into())]).warn, 1);
-}
-#[test]
-fn dynamic_sink() {
-    let mut sink = WriterSink(Vec::new());
-    publish_dyn(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.0, b"INFO=1 WARN=0 ERROR=1\n");
-}
-#[test]
-fn boxed_sink() {
-    let mut sink: Box<dyn SummarySink<Error = std::io::Error>> = Box::new(WriterSink(Vec::new()));
-    assert!(publish_dyn(&[], sink.as_mut()).is_ok());
-}
-#[test]
-fn real_file() {
-    let dir = TempDir::new();
-    let path = dir.0.join("out");
-    let mut sink = WriterSink(std::fs::File::create(&path).unwrap());
-    publish(&sample(), &mut sink).unwrap();
-    drop(sink);
     assert_eq!(
-        std::fs::read_to_string(path).unwrap(),
-        "INFO=1 WARN=0 ERROR=1\n"
+        String::from_utf8(sink.0).unwrap(),
+        "INFO=1 WARN=1 ERROR=2 rejected=1\n"
     );
 }
+
 #[test]
-fn changed_format_sink() {
-    struct Counts(Vec<usize>);
-    impl SummarySink for Counts {
-        type Error = std::convert::Infallible;
-        fn emit(&mut self, s: &Summary) -> Result<(), Self::Error> {
-            self.0.push(s.info + s.warn + s.error);
-            Ok(())
-        }
-    }
-    let mut sink = Counts(vec![]);
-    publish(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.0, [2]);
+fn empty_summary_is_still_published() {
+    let mut sink = MemorySink::default();
+    let Ok(()) = publish(&Summary::default(), &mut sink);
+    assert_eq!(sink.written.len(), 1);
 }
 
-struct TempDir(std::path::PathBuf);
-impl TempDir {
-    fn new() -> Self {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rustlecture-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
+#[test]
+fn total_counts_accepted_only() {
+    assert_eq!(sample().total(), 4);
+}
+
+/// 書き込みに必ず失敗する出力先。エラーが呼び出し元へ届くかを確かめる。
+struct BrokenSink;
+
+impl Sink for BrokenSink {
+    type Error = io::Error;
+    fn write_summary(&mut self, _: &Summary) -> io::Result<()> {
+        Err(io::Error::other("disk full"))
     }
 }
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn sink_errors_reach_caller() {
+    assert_eq!(
+        publish(&sample(), &mut BrokenSink).unwrap_err().to_string(),
+        "disk full"
+    );
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn dyn_sink_selected_at_runtime() {
+    let mut text = TextSink(Vec::new());
+    let sinks: [&mut dyn Sink<Error = io::Error>; 1] = [&mut text];
+    for sink in sinks {
+        publish_dyn(&sample(), sink).unwrap();
     }
+    assert!(!text.0.is_empty());
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn dyn_sink_propagates_error() {
+    assert!(publish_dyn(&sample(), &mut BrokenSink).is_err());
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn default_summary_is_zero() {
+    assert_eq!(
+        Summary::default().to_string(),
+        "INFO=0 WARN=0 ERROR=0 rejected=0"
+    );
 }

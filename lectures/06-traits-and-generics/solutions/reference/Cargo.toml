@@ -1,10 +1,15 @@
 [package]
-name="lecture06-reference"
-version="0.1.0"
-edition="2024"
-publish=false
+name = "logsum"
+version = "0.6.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
 
 [workspace]
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[dependencies]
+anyhow = "=1.0.105"
+thiserror = "=2.0.21"

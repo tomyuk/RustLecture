@@ -1,25 +1,31 @@
 # 第3回 授業内演習
 
-ログの一行を所有したまま、区切りの左右を参照として取り出す。加工したいときだけ可変参照を渡す。
+共通CLI `logsum` の最初のmodule `line` を作る。ログの一行を所有したまま、区切りの左右を参照として取り出す。加工したいときだけ可変参照を渡す。
 
 ## 実装の契約
 
-### split_record
+今回は `logsum` の最初の回なので、前回からの持ち越しはない。対象は `src/line.rs` の四つの関数で、`src/main.rs` はそれらを呼んで表示するだけの入口になっている。
 
-split_onceで最初の | だけを分け、両側の空を調べる。戻す二つは入力の一部への参照で、to_ownedやcloneで複製しない。INFOかどうかの妥当性検証は第5回へ残す。
+### split_line
 
-### mark_in_place
+split_onceで最初の | だけを分け、左右を trim してから空を調べる。返す `LineView` の二つのフィールドは入力の一部への参照で、to_ownedやcloneで複製しない。レベルが正しい表記かどうかの検証は第4回へ残す。
 
-&mut Stringを受け取ることで呼び出し元が所有し続ける文字列へ追加する。push_strは長さを変えるので、&mut strへの置換は適切ではない。
+### content_lines
 
-### longer
+lines で行に分け、trim したうえで空行と `#` で始まる行を除く。`Vec` は新しく作るが、要素は入力を借りる `&str` のまま。
 
-二つの引数と戻り値に同じ寿命パラメータを書く。選ぶ条件はlenの大小であり、参照元の値を関数内で新しく作らない。
+### longest_message
+
+スライスの借用と、要素が指す本文の寿命を書き分ける。戻り値に `'a` を付け、同じ長さなら先に現れた方を返す。空なら `None`。
+
+### normalize_level
+
+&mut Stringを受け取り、呼び出し元が所有し続ける文字列を大文字にそろえる。長さが変わりうるので、&mut strへの置換は適切ではない。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
 5. examples/diagnostics/ の7つの診断例について、拒否される行と理由を先に予測し、実行後に照合する。
