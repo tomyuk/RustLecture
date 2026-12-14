@@ -2,401 +2,827 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md) / [最終成果物の発表](../assignments/final-review.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「待ち時間のある処理をどう構成し、完成した設計をどう評価するか。」です。通信の代わりに非同期タイマーで待つ処理を使い、二つの待機の同時進行、タイムアウト、キャンセル、ブロッキング処理を確認する。
+第9回では、複数のファイルをスレッドで同時に読みました。スレッドは一本ごとにOSの資源を使うので、数十本なら問題ありませんが、数千の接続の応答を待つような場面には向きません。待っている間のスレッドは、何もせずに資源を抱えているだけだからです。今回の前半の問いは「待ち時間のある処理をどう構成するか」です。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+答えの一つが非同期処理です。`async fn` は、途中で「ここで待つ」と宣言して実行を譲れる関数です。譲られた実行は、別の処理を進めるのに使われます。少ないスレッドで多くの待ちをさばけるのはこのためです。PythonのasyncioやJavaScriptの `async`/`await` に慣れていれば、書き方はすぐに読めます。違うのは、Rustの `async fn` は呼んだだけでは何も動かないこと、そして動かす仕組み（ランタイム）を言語が内蔵しておらず、ライブラリとして選ぶことです。この講座では Tokio を使います。
 
-### 授業の配分
+後半は、最終成果物の発表と相互レビューです。第1回から積み上げてきた、所有と借用、型による状態の表現、失敗の扱い、抽象化、並行処理の判断を、自分のコードで説明します。
+
+この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例のうち `standalone` と印を付けたものは、標準ライブラリだけで単独に実行できます。Tokio を使う例は、動作例のプログラムから抜き出したものです。
 
 | 時間 | 内容 |
 | --- | --- |
-| 0〜20分 | 非同期処理の考え方と実行ランタイム |
+| 0〜20分 | 非同期処理の考え方、Future とランタイム |
 | 20〜45分 | 演習：待ち時間を持つ処理の同時実行とタイムアウト |
-| 45〜65分 | キャンセル、ブロッキング処理、エラーの扱い |
+| 45〜65分 | キャンセル、`Send + 'static`、ブロッキング処理 |
 | 65〜110分 | 最終成果物の発表と相互レビュー |
 | 110〜120分 | 理解の確認と今後の学習課題の整理 |
 
-## 1. 待機の重なりと、計算の並列実行
+この回を終えると、次のことができるようになります。
 
-第9回では別スレッドでファイル処理を動かしました。今回は、待っている間に他の処理を進める非同期の構成を学びます。CPUを長時間使い続ける計算が、asyncを付けただけで複数コアへ分かれるわけではありません。
+- `async fn` を呼ぶと Future ができ、ランタイムが `poll` して初めて動くことを説明できる。
+- 順に `await` する場合と、タスクを起動して待ちを重ねる場合の違いを、時間で説明できる。
+- `tokio::spawn` が `Send + 'static` を要求する理由を、第9回の `thread::spawn` と対応付けて説明できる。
+- タイムアウトとキャンセルが Future の `drop` であり、外へ済ませた作用は巻き戻らないことを説明できる。
+- 自分の成果物で非同期化が必要かどうかを判断し、その理由を説明できる。
 
-最終課題のファイル集計を無理に非同期化する必要はありません。教材では通信環境へ依存しないタイマーを使い、待機の仕組みそのものを観察します。実サービスへのHTTP取得や認証情報は不要です。
+## 1. 待つ処理と、計算する処理
 
-## 2. async fnを呼ぶとFutureができる
+並行処理が欲しくなる理由は、大きく二つあります。
 
-async fnの呼び出し結果は、処理が完了した値ではなくFutureです。Futureは、その計算がどの状態にあるかを進めるための値です。通常、作っただけでは本体は進みません。実行する側がpollを行い、準備ができていなければ待機し、再開できるときに進めます。
+| 性質 | 例 | 時間の使われ方 | 向いている方式 |
+| --- | --- | --- | --- |
+| 待ちが長い（I/O待ち） | ネットワークの応答、タイマー、多数のソケット | CPUはほとんど使わず、外の応答を待つ | 非同期（`async`/`await`） |
+| 計算が長い（CPU処理） | 大きなファイルの解析、圧縮、集計 | CPUを使い続ける | スレッド（第9回）、rayon |
 
-awaitは、そのFutureの結果が必要だという構成を表します。待機が必要なら現在のタスクは実行の機会を譲れますが、すべてのawaitが必ず中断するわけではありません。既に結果ができている場合には続けて進むこともあります。
+非同期処理が得意なのは前者です。千の接続が応答を待っているとき、千本のスレッドを作る代わりに、一本のスレッドが「応答が来た接続」だけを順に処理します。逆に、計算が長い処理を `async fn` にしても速くはなりません。計算している間は譲る点（`.await`）がないので、同じスレッドのほかのタスクが止まります。
+
+よくある誤解は、`async` を付ければ処理が並列に（複数のCPUで同時に）動くと思い込むことです。`async` が与えるのは「待っている間に実行を譲る」能力だけです。複数のCPUを使うかどうかは、ランタイムの設定で決まります。この講座の演習は、スレッド一本で動く `current_thread` のランタイムを使います。
+
+## 2. `async fn` を呼ぶと Future ができる
+
+`async fn` の戻り値の型は、書いた型そのものではありません。`async fn value() -> u32` を呼ぶと、「いずれ `u32` を返す Future」という値が返ります。本体はまだ一行も動いていません。
+
+<!-- standalone -->
+```rust
+use std::future::Future;
+
+async fn value() -> u32 {
+    println!("  本体が動いた");
+    7
+}
+
+// Future を受け取るだけで、動かさない関数
+fn describe<F: Future<Output = u32>>(_future: &F) -> &'static str {
+    "Future<Output = u32>"
+}
+
+fn main() {
+    let future = value(); // ここでは何も表示されない
+    println!("value() の戻り値は {}", describe(&future));
+    println!("Future の大きさ: {} bytes", std::mem::size_of_val(&future));
+    drop(future); // 一度も動かさずに捨てた。「本体が動いた」は表示されない
+}
+```
+
+`let n: u32 = value();` と書くと、`u32` を期待したところに Future があるので E0308 になります（[rejected.rs](../examples/diagnostics/rejected.rs)）。値を取り出すには `.await` を付けますが、`.await` は `async fn` や `async` ブロックの中でしか書けません。普通の関数の中で書くと E0728 です（[await_outside_async.rs](../examples/diagnostics/await_outside_async.rs)）。
+
+PythonのコルーチンもRustと同じく、呼んだだけでは動きません。一方、JavaScriptの `async` 関数は呼んだ時点で最初の `await` まで実行され、JavaのCompletableFutureは作った時点で別スレッドで動き始めます。
+
+<!-- compare -->
+```python
+import asyncio
+
+
+async def value() -> int:
+    print("  本体が動いた")
+    return 7
+
+
+coro = value()  # まだ動かない
+print("コルーチンを作った:", type(coro).__name__)
+print("結果:", asyncio.run(coro))  # イベントループが動かして初めて実行される
+```
+
+<!-- compare -->
+```java
+import java.util.concurrent.*;
+
+class Main {
+    public static void main(String[] args) throws Exception {
+        CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> {
+            System.out.println("  本体が動いた（作った時点で別スレッドが動き始める）");
+            return 7;
+        });
+        System.out.println("結果: " + future.get());
+    }
+}
+```
+
+Rustの Future が遅延評価なのは、第7回のイテレータと同じ設計です。組み立てるだけなら費用がかからず、いつ、どこで動かすかを呼び出し側が決められます。テストの `future_is_lazy` は、Future を作った時点では時間が進まないことを確かめています。
+
+## 3. Future と poll：ランタイムは何をしているか
+
+Future は、標準ライブラリの trait です。
+
+```rust
+pub trait Future {
+    type Output;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output>;
+}
+```
+
+ランタイムは Future の `poll` を呼びます。Future は、終わっていれば `Poll::Ready(値)` を、まだなら `Poll::Pending` を返します。`Pending` を返すとき、Future は `cx` に入っている Waker を、「準備ができたら起こしてほしい」と待ち合わせ先（タイマーやソケット）に預けます。起こされたら、ランタイムはもう一度 `poll` します。
 
 ![Futureを作ることと、実行することは違う。async fnを呼ぶ：まだ結果ではなくFutureを作る。ランタイムが実行：pollし、待機なら他の処理へ譲る。awaitの結果：完了した値または失敗を受け取る](figures/future-runtime.png)
 
-図：Futureを作ることと、実行することは違う。
+図1：`async fn` の呼び出しは Future を作るだけ。ランタイムが `poll` を繰り返して、完了した値を取り出す。
 
-## 3. ランタイムを入口で作る
-
-標準のfn mainはasyncではありません。本教材ではTokioのBuilderでcurrent_threadランタイムを作り、enable_timeでタイマーを有効にし、block_onへasyncブロックを渡します。内部のFutureはランタイムに実行してもらいます。
-
-よく使われる属性マクロで入口を短く書く方法もありますが、本回はランタイムを作る部分を見える形にしています。依存はTokio 1.54.1を固定し、rt、time、test-utilの機能を指定します。最初の依存取得にはネット接続が必要な場合がありますが、教材の実行中に外部サービスへ通信しません。
-
-## 4. 二つのFutureを順にawaitする場合との差
-
-先に一つ目のwait_valueをawaitし、終わってから二つ目を作ってawaitすれば、待機時間は基本的に積み重なります。本例のcollect_pairは先に二つのタスクをJoinSetへ登録するため、両方が実行機会を得て待機を重ねられます。
-
-JoinSetの結果は完了順です。値に0または1のインデックスを付け、配列の対応する位置へ保存してから返すので、出力の組は常に(3,5)になります。タスクの完了順と利用者へ約束する結果順を分ける点は第9回と共通します。
-
-![二つの待機を先に登録して重ねる。タスク0：待機10ms：値3とインデックス0を返す。タスク1：待機20ms：値5とインデックス1を返す。JoinSetで受信：完了順を、結果の位置へ戻す](figures/overlap-waits.png)
-
-図：二つの待機を先に登録して重ねる。
-
-## 5. 単一スレッドでも待機を同時に進められる
-
-current_threadでは、非同期タスクを進める主な実行スレッドは一つです。タイマーで待つタスクが実行機会を譲るので、その間に別のタスクを進められます。「同時に開始した」と「同じ瞬間にCPU上で計算した」を混同しないでください。
-
-長い計算やブロッキングI/Oをそのスレッドへ直接置くと、他のタスクへ実行の機会が渡りにくくなります。非同期関数の形だけでは、その内側がブロッキングでないことは保証されません。何を待っているかをコードで確認します。
-
-## 6. timeoutは協調的な処理の境界
-
-timeoutは期限内に結果が得られなければElapsedを返すFutureを作ります。期限を過ぎたら任意のCPU計算を強制的に停止する割り込み機構ではありません。Futureが長時間実行機会を譲らなければ、期限の検査自体も遅れることがあります。
-
-境界の瞬間に成功か失敗かを競わせるテストは、実時間のスケジューリングへ依存しやすくなります。本課題では待機10秒と期限1秒、待機1秒と期限10秒のように明確に分け、Tokioの仮想時刻で意味を確認します。
-
-## 7. キャンセルは、何を落としたかで違う
-
-本例でtimeoutが所有するwait_valueのFutureを落とすと、そのFutureが保持するローカルな値は破棄されます。ただし外部へ送信済みの要求や、既に書いたファイルを自動で取り消す意味ではありません。再試行が必要なら、途中までの作用と二重実行の扱いを考えます。
-
-JoinHandleを落とすだけでは、spawnしたタスクの停止を待ったことになりません。JoinSetは保持するタスクの管理をまとめ、集合を落とした際には未完了タスクをabortしますが、その後の終了確認や資源の扱いも文脈に応じて必要です。timeout、タスクの中断、ロールバックを同じ語で済ませないでください。
-
-## 8. ブロッキング処理と仮想時刻のテスト
-
-blocking_sumは計算をspawn_blockingへ渡します。これはasyncの実行スレッドを占有しにくくする入口ですが、無制限のCPU並列計算に最適なワーカープールを設計したわけではありません。既に開始したブロッキング処理は、通常、abortだけで即座に止まりません。
-
-テスト用ランタイムはstart_pausedで時刻を止め、タイマーだけが待機しているときに進めます。実際に10秒を待たずに期限の振る舞いを確認できます。ただしこのテストは実ネットワークの遅延やOSスケジューリング、実時間の性能測定の代わりにはなりません。
-
-![期限、停止、取り消しを区別する。timeoutがElapsed：結果が期限内に得られなかった。所有するFutureをdrop：そのFutureのローカル状態を破棄。外部へ済んだ作用：自動ロールバックとは限らない](figures/cancellation-boundary.png)
-
-図：期限、停止、取り消しを区別する。
-
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：Futureの型を値の型と区別する
+最も小さなランタイムは、標準ライブラリだけで書けます。`poll` して、`Pending` ならスレッドを眠らせ、起こされたらまた `poll` する、という繰り返しです。
 
 <!-- standalone -->
 ```rust
 use std::future::Future;
-async fn value() -> u32 { 7 }
-fn needs_future<F: Future<Output = u32>>(_future: F) {}
-fn main() { needs_future(value()); }
-```
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread::{self, Thread};
 
-value()の結果はFutureなので、u32を要求する変数へ直接入れられません。この例ではFutureの型であることだけをコンパイラで確認し、実行していません。非同期の処理が実際に完了するテストとは別の確認です。
-
-#### 確認例2：非同期関数でも所有権は関係する
-
-<!-- standalone -->
-```rust
-use std::future::Future;
-fn make(text: String) -> impl Future<Output = usize> { async move { text.len() } }
-fn main() { let text = String::from("記録"); let future = make(text); drop(future); }
-```
-
-Futureは、後で必要になる値を保持することがあります。async moveへ入ったStringは、Futureを実行しないまま落としても、そこに保持された値として破棄されます。外部で既に行った作用を取り消す意味ではなく、所有している状態の後始末の話です。
-
-#### 確認例3：成功の結果とJoinErrorを分ける
-
-<!-- standalone -->
-```rust
-fn classify(result: Result<u32, &str>) -> &'static str {
-    match result { Ok(_) => "task returned", Err(_) => "task failed" }
-}
-fn main() { assert_eq!(classify(Ok(7)), "task returned"); assert_eq!(classify(Err("panic")), "task failed"); }
-```
-
-この小例は分類の形だけを示します。実際のJoinSetはtokio::task::JoinErrorを返し、timeoutはElapsedを返します。同じErrという見た目でも、どの処理がどの種類の失敗を返したかを区別します。ネットワークの失敗までここで再現したわけではありません。
-
-#### 確認例4：広い合計型へ、加算する前に変換する
-
-<!-- standalone -->
-```rust
-fn sum(values: Vec<u32>) -> u64 { values.into_iter().map(u64::from).sum() }
-fn main() { assert_eq!(sum(vec![u32::MAX, u32::MAX]), 8_589_934_590); }
-```
-
-blocking_sumの中でも、u32のまま合計してから変換せず、各入力をu64へ変えてから加算します。第1回の固定幅整数の議論が、別スレッドの処理にもそのまま残っています。u64だから無制限入力の合計まで絶対に収まるという保証ではありません。
-
-## 9. 今回のAPIを一つずつ読む
-
-| API | 契約と実装上の要点 |
-| --- | --- |
-| `wait_value` | tokio::time::sleepをawaitしてからvalueを返す。std::thread::sleepでは現在の実行スレッドを止めてしまう。 |
-| `collect_pair` | JoinSetへ二つの待機処理を登録する。完了した順に受け取っても、インデックスで出力順を元へ戻す。JoinErrorは?で呼び出し元へ返す。 |
-| `bounded_value` | timeoutへ期限とwait_valueのFutureを渡してawaitする。Elapsedを正常値7に置き換えて隠さない。 |
-| `blocking_sum` | 所有するVecをspawn_blockingのクロージャへmoveし、u64へ変換して合計する。JoinHandleをawaitしてJoinErrorも返す。 |
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-use std::time::Duration;
-use tokio::time::{error::Elapsed, sleep, timeout};
-pub async fn wait_value(value: u32, delay: Duration) -> u32 {
-    sleep(delay).await;
-    value
-}
-pub async fn collect_pair() -> Result<(u32, u32), tokio::task::JoinError> {
-    let mut tasks = tokio::task::JoinSet::new();
-    tasks.spawn(async { (0, wait_value(3, Duration::from_millis(10)).await) });
-    tasks.spawn(async { (1, wait_value(5, Duration::from_millis(20)).await) });
-    let mut values = [0; 2];
-    while let Some(result) = tasks.join_next().await {
-        let (index, value) = result?;
-        values[index] = value;
+// Waker の中身：起こされたら、眠っているスレッドを起こす
+struct Unpark(Thread);
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
     }
-    Ok((values[0], values[1]))
 }
-pub async fn bounded_value(delay: Duration, limit: Duration) -> Result<u32, Elapsed> {
-    timeout(limit, wait_value(7, delay)).await
+
+// 最小のランタイム：Future を最後まで動かして結果を返す
+fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future); // poll には Pin<&mut F> が要る
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    let mut polls = 0;
+    loop {
+        polls += 1;
+        if let Poll::Ready(value) = future.as_mut().poll(&mut cx) {
+            println!("  poll した回数: {polls}");
+            return value;
+        }
+        thread::park(); // Pending なら、wake されるまで眠る
+    }
 }
-pub async fn blocking_sum(values: Vec<u32>) -> Result<u64, tokio::task::JoinError> {
-    tokio::task::spawn_blocking(move || values.into_iter().map(u64::from).sum()).await
+
+async fn add(a: u32, b: u32) -> u32 {
+    a + b
+}
+
+fn main() {
+    let sum = block_on(async { add(2, 3).await + add(4, 5).await });
+    println!("sum = {sum}");
 }
 ```
 
-### 実装を追う順序
+`async` の本体には待つ処理がないので、一回の `poll` で終わります。`.await` で待つ処理があると、その時点で `Pending` が返り、本体の残りは次の `poll` に持ち越されます。コンパイラは `async fn` の本体を、「どの `.await` まで進んだか」と「そこで保持している変数」を持つ状態機械（第4回の `enum` のようなもの）に変換します。Future の大きさは、その状態機械の大きさです。
 
-#### wait_value
+自分自身を `.await` する再帰の `async fn` が E0733 になるのは、この状態機械が自分自身を含むことになり、大きさが決まらないからです（[recursive_async.rs](../examples/diagnostics/recursive_async.rs)）。
 
-tokio::time::sleepをawaitしてからvalueを返す。std::thread::sleepでは現在の実行スレッドを止めてしまう。
+再帰を書きたいときは、再帰呼び出しの Future を `Box::pin` でヒープに置きます。箱へのポインタの大きさは決まっているので、状態機械の大きさも決まります。
 
-#### collect_pair
+<!-- standalone -->
+```rust
+use std::future::Future;
+use std::pin::{Pin, pin};
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
 
-JoinSetへ二つの待機処理を登録する。完了した順に受け取っても、インデックスで出力順を元へ戻す。JoinErrorは?で呼び出し元へ返す。
+struct Noop;
+impl Wake for Noop {
+    fn wake(self: Arc<Self>) {}
+}
 
-#### bounded_value
+// 待つ処理を含まない Future だけを動かす、最も単純な実行器
+fn run<F: Future>(future: F) -> F::Output {
+    let waker = Waker::from(Arc::new(Noop));
+    let mut cx = Context::from_waker(&waker);
+    let mut future = pin!(future);
+    loop {
+        if let Poll::Ready(v) = future.as_mut().poll(&mut cx) {
+            return v;
+        }
+    }
+}
 
-timeoutへ期限とwait_valueのFutureを渡してawaitする。Elapsedを正常値7に置き換えて隠さない。
+// 戻り値の型を明示し、再帰呼び出しを Box::pin で包む
+fn depth(n: u32) -> Pin<Box<dyn Future<Output = u32>>> {
+    Box::pin(async move { if n == 0 { 0 } else { depth(n - 1).await + 1 } })
+}
 
-#### blocking_sum
+fn main() {
+    println!("depth(5) = {}", run(depth(5)));
+    // 多くの場合、再帰はループで書き直せる。そのほうが箱も要らない
+    let looped = run(async {
+        let mut n = 0;
+        for _ in 0..5 {
+            n += 1;
+        }
+        n
+    });
+    println!("loop = {looped}");
+}
+```
 
-所有するVecをspawn_blockingのクロージャへmoveし、u64へ変換して合計する。JoinHandleをawaitしてJoinErrorも返す。
+`Pin` は、「この値はもうメモリ上で動かさない」という約束を表す型です。状態機械は、自分の中の変数への参照を持つことがあるので、`poll` を始めた後で移動されると参照が壊れます。`pin!` マクロや `Box::pin` で固定してから `poll` します。普段の `async`/`.await` ではランタイムが扱うので、自分で書くことはまれです。
 
-## 10. 動作例を入口から実行する
+Tokio は、この `block_on` に、タイマー、ソケットの監視、多数のタスクの順番待ちの管理を加えたものです。
 
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
+## 4. ランタイムを入口で一つ作る
+
+配布コードの `main` は、Tokio のランタイムを明示的に組み立てています。
 
 ```rust
-use lecture10_reference::*;
 fn main() {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_time()
+    tokio::runtime::Builder::new_current_thread() // このスレッド一本で全タスクを回す
+        .enable_time()                            // sleep と timeout のタイマーを使う
         .build()
         .expect("runtime")
-        .block_on(async {
+        .block_on(async {                         // 普通の関数から Future を最後まで動かす
             let pair = collect_pair().await.expect("fixed tasks");
             println!("pair={pair:?}");
-            let result = bounded_value(
-                std::time::Duration::from_millis(20),
-                std::time::Duration::from_millis(1),
-            )
-            .await;
-            println!("timed_out={}", result.is_err());
         });
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+Tokio のサンプルでよく見る `#[tokio::main]` は、この数行を生成するマクロです。`async fn main()` に付けると、マルチスレッドのランタイムを作って `block_on` する `main` に書き換わります。この講座の `Cargo.toml` は Tokio の機能を `rt`・`time`・`test-util` だけに絞っていて、マクロの機能（`macros`）とマルチスレッドの機能（`rt-multi-thread`）を有効にしていないので、`Builder` を直接使っています。何が組み立てられているかが見える、という利点もあります。
 
-```sh
-cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml
-```
+ランタイムは入口で一つだけ作ります。`async fn` の中でさらにランタイムを作って `block_on` すると、Tokio はパニックします。ライブラリの関数は `async fn` として公開し、どのランタイムで動かすかは利用者（`main`）に任せます。
 
-ランタイムを作るmainと、async関数の本体を区別します。仮想時刻のテストは通常の実行とは別の設定です。表示された待機の結果から、そのまま実時間の性能を断定しないでください。
+## 5. 順に待つか、重ねて待つか
 
-## 11. テストは何を確かめているか
-
-| テスト名 | 期待する振る舞い | 段階 |
-| --- | --- | --- |
-| `wait_returns` | 待機後に値を返す | 授業内 |
-| `pair_values` | 二つの結果を順序付きで返す | 授業内 |
-| `overlap_waits` | 仮想時刻で待機が重なる | 授業内 |
-| `times_out` | 期限超過をErrにする | 授業内 |
-| `within_limit` | 期限内の値7 | 授業内 |
-| `future_is_lazy` | Future作成だけでは実行しない | 授業内 |
-| `blocking_values` | 別実行での合計 | 事後課題 |
-| `blocking_empty` | 空列の合計0 | 事後課題 |
-| `wide_sum` | u32を超える合計をu64で扱う | 事後課題 |
-| `cancelled_future_drops_local_state` | timeout時にローカル状態をdrop | 事後課題 |
-
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
-
-### 実際のテストコード
-
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+二つの待ちを順に `.await` すると、待ち時間は足し算になります。先に二つとも起動しておけば、待ちが重なり、長いほうの時間で済みます。
 
 ```rust
-use lecture10_reference::*;
+// 順に await：一つ目が終わってから二つ目を始める（合計 30ms）
+let a = wait_value(3, Duration::from_millis(10)).await;
+let b = wait_value(5, Duration::from_millis(20)).await;
 
-use std::time::Duration;
-#[test]
-fn wait_returns() {
-    run(async {
-        assert_eq!(wait_value(9, Duration::from_secs(1)).await, 9);
-    });
+// spawn で先に二つとも起動してから待つ（約 20ms）
+let first = tokio::spawn(wait_value(3, Duration::from_millis(10)));
+let second = tokio::spawn(wait_value(5, Duration::from_millis(20)));
+let (a, b) = (first.await.unwrap(), second.await.unwrap());
+```
+
+動作例の [overlap](../examples/demo/src/bin/overlap.rs) を実行すると、`sequential: 3+5 in 30ms`、`spawned: 3+5 in 20ms` と表示されます。この時間は仮想時刻で、実際には待っていません（第10節）。
+
+![二つの待機を先に登録して重ねる。タスク0：待機10ms：値3とインデックス0を返す。タスク1：待機20ms：値5とインデックス1を返す。JoinSetで受信：完了順を、結果の位置へ戻す](figures/overlap-waits.png)
+
+図2：配布コードの `collect_pair`。二つのタスクを先に起動し、終わった順に受け取って、添字で入力の順に戻す。
+
+配布コードの `collect_pair` は、`JoinSet` を使っています。`JoinSet` は起動したタスクの集まりで、`join_next` で終わった順に結果を取り出せます。終わる順は入力の順とは限らないので、各タスクの結果に添字を付けて、受け取った側で並べ直します。第9回のチャネルで結果を集めたときと同じ考え方です。
+
+タスクを起動せずに、一つのタスクの中で複数の Future を同時に進める方法もあります。標準ライブラリだけで、二つの Future を交互に `poll` する関数を書くと、仕組みが見えます。
+
+<!-- standalone -->
+```rust
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread::{self, Thread};
+
+struct Unpark(Thread);
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
 }
-#[test]
-fn pair_values() {
-    run(async {
-        assert_eq!(collect_pair().await.unwrap(), (3, 5));
-    });
+
+fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    loop {
+        if let Poll::Ready(v) = future.as_mut().poll(&mut cx) {
+            return v;
+        }
+        thread::park();
+    }
 }
-#[test]
-fn overlap_waits() {
-    run(async {
-        let start = tokio::time::Instant::now();
-        collect_pair().await.unwrap();
-        assert!(start.elapsed() >= Duration::from_millis(20));
-        assert!(start.elapsed() < Duration::from_millis(30));
-    });
+
+// n 回だけ Pending を返してから終わる Future。返すたびに自分で wake を予約する
+async fn steps(name: &str, n: u32) -> u32 {
+    for i in 1..=n {
+        let mut yielded = false;
+        poll_fn(|cx| {
+            if yielded {
+                Poll::Ready(())
+            } else {
+                yielded = true;
+                cx.waker().wake_by_ref(); // すぐにまた poll してもらう
+                Poll::Pending
+            }
+        })
+        .await;
+        println!("  {name}: step {i}");
+    }
+    n
 }
-#[test]
-fn times_out() {
-    run(async {
-        assert!(
-            bounded_value(Duration::from_secs(10), Duration::from_secs(1))
-                .await
-                .is_err()
-        );
-    });
-}
-#[test]
-fn within_limit() {
-    run(async {
-        assert_eq!(
-            bounded_value(Duration::from_secs(1), Duration::from_secs(10))
-                .await
-                .unwrap(),
-            7
-        );
-    });
-}
-#[test]
-fn future_is_lazy() {
-    run(async {
-        let start = tokio::time::Instant::now();
-        let future = wait_value(1, Duration::from_secs(1));
-        assert_eq!(start.elapsed(), Duration::ZERO);
-        assert_eq!(future.await, 1);
-    });
-}
-#[test]
-fn blocking_values() {
-    run(async {
-        assert_eq!(blocking_sum(vec![1, 2, 3]).await.unwrap(), 6);
-    });
-}
-#[test]
-fn blocking_empty() {
-    run(async {
-        assert_eq!(blocking_sum(vec![]).await.unwrap(), 0);
-    });
-}
-#[test]
-fn wide_sum() {
-    run(async {
-        assert_eq!(
-            blocking_sum(vec![u32::MAX, u32::MAX]).await.unwrap(),
-            8_589_934_590
-        );
-    });
-}
-#[test]
-fn cancelled_future_drops_local_state() {
-    run(async {
-        use std::sync::{
-            Arc,
-            atomic::{AtomicUsize, Ordering},
-        };
-        struct Probe(Arc<AtomicUsize>);
-        impl Drop for Probe {
-            fn drop(&mut self) {
-                self.0.fetch_add(1, Ordering::SeqCst);
+
+// 二つの Future を交互に poll する。両方が終わったら結果を組で返す
+async fn join2<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
+    let (mut a, mut b) = (pin!(a), pin!(b));
+    let (mut ra, mut rb) = (None, None);
+    poll_fn(|cx| {
+        if ra.is_none() {
+            if let Poll::Ready(v) = a.as_mut().poll(cx) {
+                ra = Some(v);
             }
         }
-        let count = Arc::new(AtomicUsize::new(0));
-        let count2 = Arc::clone(&count);
-        let future = async move {
-            let _probe = Probe(count2);
-            tokio::time::sleep(Duration::from_secs(10)).await;
-        };
-        assert!(
-            tokio::time::timeout(Duration::from_secs(1), future)
-                .await
-                .is_err()
-        );
-        assert_eq!(count.load(Ordering::SeqCst), 1);
-    });
+        if rb.is_none() {
+            if let Poll::Ready(v) = b.as_mut().poll(cx) {
+                rb = Some(v);
+            }
+        }
+        if ra.is_some() && rb.is_some() {
+            Poll::Ready((ra.take().unwrap(), rb.take().unwrap()))
+        } else {
+            Poll::Pending
+        }
+    })
+    .await
 }
 
+fn main() {
+    let (x, y) = block_on(join2(steps("A", 2), steps("B", 3)));
+    println!("x={x} y={y}"); // A と B の step が交互に表示される
+}
+```
+
+スレッドは一本しかないのに、A と B が交互に進みます。`Pending` を返して譲るたびに、もう一方が `poll` されるからです。Tokio の `tokio::join!` マクロや、futures クレートの `join` は、これを一般化したものです。
+
+## 6. `tokio::spawn` と `Send + 'static`
+
+`tokio::spawn` に渡す Future には、`Send + 'static` という条件が付きます。第9回の `thread::spawn` と同じ条件で、理由も同じです。
+
+- `'static`：起動したタスクは、起動した関数が終わった後も動き続けるかもしれない。だからローカル変数を借用できない。
+- `Send`：マルチスレッドのランタイムは、タスクを途中で別のスレッドに移して `poll` することがある。
+
+ローカル変数を借用する `async` ブロックを `'static` を要求する関数に渡すと、E0373 になります（[borrowed_future.rs](../examples/diagnostics/borrowed_future.rs)）。`thread::spawn` と同じく、`async move` で所有権を渡すか、`Arc` で共有します。
+
+<!-- standalone -->
+```rust
+use std::future::Future;
+use std::sync::Arc;
+
+// tokio::spawn と同じ条件を要求するだけの関数
+fn spawn_like<F: Future + Send + 'static>(future: F) -> F {
+    future
+}
+
+fn main() {
+    let lines = Arc::new(vec!["INFO|a".to_string(), "ERROR|b".to_string()]);
+    let for_task = Arc::clone(&lines); // タスク用の所有者を一つ増やす
+    let future = spawn_like(async move {
+        // async move：for_task の所有権を Future の中へ移す
+        for_task.iter().filter(|l| l.starts_with("ERROR")).count()
+    });
+    drop(future); // ここでは動かさない。条件を満たすことだけを確かめる
+    println!("元の所有者も使える: {} lines", lines.len());
+}
+```
+
+`Send` については、`async` ならではの注意点があります。`.await` をまたいで保持している変数は、Future の中に保存されます。`Rc` や `std::sync::MutexGuard` のような `Send` でない値を `.await` の向こうまで持っていると、Future 全体が `Send` でなくなります。コンパイラは「future cannot be sent between threads safely」というエラーを出し、どの変数がどの `.await` をまたいでいるかを示します。直し方は、`Arc` に替えるか、`.await` の前にスコープを閉じて値を落とすことです。
+
+<!-- standalone -->
+```rust
+use std::future::Future;
+use std::rc::Rc;
+
+fn spawn_like<F: Future + Send + 'static>(future: F) -> F {
+    future
+}
+
+async fn tick() {}
+
+fn main() {
+    let future = spawn_like(async {
+        let length = {
+            // Rc はこのブロックの中だけで使い、.await の前に落とす
+            let name = Rc::new(String::from("job"));
+            name.len()
+        };
+        tick().await; // ここをまたいで保持しているのは usize だけなので、Future は Send
+        length
+    });
+    drop(future);
+    println!("Rc を .await の前に落とせば、Send の条件を満たす");
+}
+```
+
+どうしても `Send` でない値を使いたいときは、`LocalSet` の上で `spawn_local` を使うと、同じスレッドの中だけで動くタスクとして起動できます。動作例の [spawn_send](../examples/demo/src/bin/spawn_send.rs) は、`Arc` と `tokio::spawn`、`Rc` と `spawn_local` を並べています。
+
+## 7. タイムアウトとキャンセル
+
+`tokio::time::timeout(期限, Future)` は、期限までに Future が終わらなければ `Err(Elapsed)` を返します。期限が来たとき、`timeout` は中の Future を `drop` します。Rustの非同期処理における「キャンセル」とは、この `drop` のことです。
+
+![期限、停止、取り消しを区別する。timeoutがElapsed：結果が期限内に得られなかった。所有するFutureをdrop：そのFutureのローカル状態を破棄。外部へ済んだ作用：自動ロールバックとは限らない](figures/cancellation-boundary.png)
+
+図3：タイムアウトで捨てられるのは Future の中の状態だけ。外へ済ませた作用は残る。
+
+`drop` された Future は、最後に止まった `.await` から先へ二度と進みません。その時点で保持していたローカルな値は `Drop` で片付けられます。テストの `cancelled_future_drops_local_state` は、`Drop` を実装した値を Future の中に置き、タイムアウトの後でそれが片付けられたことを確かめています。
+
+<!-- standalone -->
+```rust
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+
+struct Noop;
+impl Wake for Noop {
+    fn wake(self: Arc<Self>) {}
+}
+
+struct Probe(&'static str);
+impl Drop for Probe {
+    fn drop(&mut self) {
+        println!("  drop: {}", self.0); // Future が捨てられると、中の値も片付けられる
+    }
+}
+
+// 永遠に終わらない Future
+async fn forever() {
+    let _probe = Probe("Future の中のローカル変数");
+    poll_fn(|_| Poll::<()>::Pending).await;
+    println!("ここには来ない");
+}
+
+fn main() {
+    let waker = Waker::from(Arc::new(Noop));
+    let mut cx = Context::from_waker(&waker);
+    {
+        let mut future = pin!(forever());
+        for _ in 0..3 {
+            // 期限の代わりに、三回 poll したら諦める
+            assert!(future.as_mut().poll(&mut cx).is_pending());
+        }
+        println!("諦めて捨てる");
+    } // ここで future が drop される＝キャンセル
+    println!("キャンセル後");
+}
+```
+
+キャンセルは巻き戻しではありません。キャンセルされる前に外へ書き出したもの（ファイルへの書き込み、ネットワークへの送信、共有の `Vec` への追加）はそのまま残ります。動作例の [cancel](../examples/demo/src/bin/cancel.rs) は、三件を受信する処理を二件目の後で打ち切り、Future の中の `Vec` は失われ、外の記録は残ることを示します。
+
+途中でキャンセルされても、データを失ったり不整合を残したりしない Future を「キャンセル安全（cancel safe）」と呼びます。複数の Future のうち最初に終わったものを採用する `tokio::select!` マクロでは、負けた側の Future がその場で `drop` されるので、ループの中で `select!` を使うときは、各分岐の Future がキャンセル安全かどうかを確かめます。Tokio の文書は、各関数がキャンセル安全かどうかを明記しています。
+
+`spawn` したタスクは、`JoinHandle` を `drop` しても止まりません（第9回のスレッドと同じです）。外から止めるには `JoinHandle::abort` を呼びます。止められたタスクの `JoinHandle` を `await` すると、`is_cancelled()` が真の `JoinError` が返ります。
+
+## 8. ブロッキング処理を混ぜない
+
+`async fn` の中で、`std::thread::sleep` や、時間のかかる計算や、同期のファイル読み込みを行うと、その間スレッドは譲られずに止まります。`current_thread` のランタイムでは、ほかのすべてのタスクが止まります。
+
+譲る点のない計算がほかのタスクを止める様子は、第5節の `join2` で確かめられます。片方が `.await` せずに計算だけをすると、もう片方はその計算が終わるまで一度も `poll` されません。
+
+<!-- standalone -->
+```rust
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+
+struct Noop;
+impl Wake for Noop {
+    fn wake(self: Arc<Self>) {}
+}
+
+fn run<F: Future>(future: F) -> F::Output {
+    let waker = Waker::from(Arc::new(Noop));
+    let mut cx = Context::from_waker(&waker);
+    let mut future = pin!(future);
+    loop {
+        if let Poll::Ready(v) = future.as_mut().poll(&mut cx) {
+            return v;
+        }
+    }
+}
+
+// 一回だけ譲る
+async fn yield_once() {
+    let mut done = false;
+    poll_fn(|_| if done { Poll::Ready(()) } else { done = true; Poll::Pending }).await;
+}
+
+fn main() {
+    let order = std::cell::RefCell::new(Vec::new());
+    run(async {
+        let busy = async {
+            let mut x: u64 = 0;
+            for i in 0..1_000_000 {
+                x = x.wrapping_add(i); // .await がないので、途中で譲らない
+            }
+            order.borrow_mut().push("busy 終了");
+            x
+        };
+        let polite = async {
+            order.borrow_mut().push("polite 開始");
+            yield_once().await;
+            order.borrow_mut().push("polite 終了");
+        };
+        let mut busy = pin!(busy);
+        let mut polite = pin!(polite);
+        let (mut busy_done, mut polite_done) = (false, false);
+        // busy を先に poll する。busy が終わるまで polite は始まらない。
+        // 終わった Future をもう一度 poll してはいけないので、終わったかどうかを覚えておく
+        poll_fn(|cx| {
+            if !busy_done {
+                busy_done = busy.as_mut().poll(cx).is_ready();
+            }
+            if !polite_done {
+                polite_done = polite.as_mut().poll(cx).is_ready();
+            }
+            if busy_done && polite_done { Poll::Ready(()) } else { Poll::Pending }
+        })
+        .await;
+    });
+    println!("{:?}", order.into_inner());
+}
+```
+
+| 処理 | `async fn` の中で | 代わりに |
+| --- | --- | --- |
+| 一定時間待つ | `std::thread::sleep` は不可 | `tokio::time::sleep(..).await` |
+| 重い計算 | そのまま書くとほかのタスクを止める | `tokio::task::spawn_blocking` |
+| 同期のファイル読み込み | 短いなら許容、長いなら止める | `tokio::fs`、または `spawn_blocking` |
+| `std::sync::Mutex` | `.await` をまたいで持たなければ可 | またぐなら `tokio::sync::Mutex` |
+
+配布コードの `blocking_sum` は、合計の計算を `spawn_blocking` で専用のスレッドに渡しています。
+
+```rust
+pub async fn blocking_sum(values: Vec<u32>) -> Result<u64, tokio::task::JoinError> {
+    // values は move で別スレッドへ渡す（spawn_blocking も 'static を要求する）
+    tokio::task::spawn_blocking(move || values.into_iter().map(u64::from).sum()).await
+}
+```
+
+`u64::from` で一つずつ広げてから足しているのは、`u32` のまま足すと `u32::MAX` を二つ足した時点であふれるからです。テストの `wide_sum` はこれを見つけます。
+
+計算が十分に短いなら、`spawn_blocking` は要りません。スレッドの受け渡しにも費用がかかるからです。どのくらいから分けるかは測って決めるもので、この講座では測っていません。
+
+## 9. trait の中の `async fn` と、async クロージャ
+
+Rust 1.75 から、trait の中に `async fn` を書けます。第6回の出力先の trait を、非同期の入力に応用すると次のようになります。
+
+<!-- standalone -->
+```rust
+use std::future::Future;
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread::{self, Thread};
+
+struct Unpark(Thread);
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    loop {
+        if let Poll::Ready(v) = future.as_mut().poll(&mut cx) {
+            return v;
+        }
+        thread::park();
+    }
+}
+
+// 行を一つずつ返す入力。実装によっては待ちが入る
+trait LineSource {
+    async fn next_line(&mut self) -> Option<String>;
+}
+
+struct Memory(Vec<&'static str>);
+
+impl LineSource for Memory {
+    async fn next_line(&mut self) -> Option<String> {
+        self.0.pop().map(str::to_string)
+    }
+}
+
+// ジェネリクスで受け取る。async fn を含む trait は dyn にできない
+async fn count_errors<S: LineSource>(source: &mut S) -> usize {
+    let mut n = 0;
+    while let Some(line) = source.next_line().await {
+        n += usize::from(line.starts_with("ERROR"));
+    }
+    n
+}
+
+fn main() {
+    let mut source = Memory(vec!["INFO|a", "ERROR|b", "ERROR|c"]);
+    println!("errors = {}", block_on(count_errors(&mut source)));
+}
+```
+
+`async fn` を含む trait は、第6回の意味で dyn 互換ではありません。`async fn` の戻り値の Future の型が実装ごとに違い、vtable に一つの型として載せられないからです。`dyn` で使いたいときは、戻り値を `Pin<Box<dyn Future<Output = ..> + Send + '_>>` にする書き方や、async-trait クレートを使います。公開する trait に `async fn` を書くと、戻り値の Future が `Send` かどうかを利用者が指定できない、という Lint の警告も出ます。
+
+Rust 1.85 からは、async クロージャ（`async |x| { .. }`）も書けます。呼ぶと Future を返すクロージャで、第7回の `Fn` 系と同じく `AsyncFn`・`AsyncFnMut`・`AsyncFnOnce` という trait を実装します。
+
+<!-- standalone -->
+```rust
+use std::future::Future;
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread::{self, Thread};
+
+struct Unpark(Thread);
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    loop {
+        if let Poll::Ready(v) = future.as_mut().poll(&mut cx) {
+            return v;
+        }
+        thread::park();
+    }
+}
+
+// async クロージャを受け取る関数。AsyncFn は Fn の非同期版
+async fn apply_all(values: &[u32], f: impl AsyncFn(u32) -> u32) -> Vec<u32> {
+    let mut out = Vec::new();
+    for &v in values {
+        out.push(f(v).await);
+    }
+    out
+}
+
+fn main() {
+    let offset = 100; // クロージャが借用で捕まえる
+    let result = block_on(apply_all(&[1, 2, 3], async |n| n + offset));
+    println!("{result:?}");
+}
+```
+
+動作例の [async_trait](../examples/demo/src/bin/async_trait.rs) は、Tokio の `sleep` を使う遅い入力と、メモリ上の入力の二つの実装を同じ関数で数えます。
+
+## 10. 時間に依存するテストを決定的にする
+
+`sleep` や `timeout` を使うコードを、本物の時計でテストすると、遅く、しかも負荷によって結果が揺れます。配布コードのテストは、Tokio の仮想時刻を使っています。
+
+```rust
 fn run<F: std::future::Future>(future: F) -> F::Output {
     tokio::runtime::Builder::new_current_thread()
         .enable_time()
-        .start_paused(true)
+        .start_paused(true) // 時計を止めた状態で始める（test-util 機能）
         .build()
         .expect("test runtime")
         .block_on(future)
 }
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+時計が止まっていると、すべてのタスクが待ちに入った時点で、ランタイムは次に起きるべき時刻まで時計を一気に進めます。`timeout(1秒, 10秒の sleep)` は、実際には一瞬で `Err(Elapsed)` になります。`overlap_waits` テストが「20ms 以上 30ms 未満」という狭い範囲を確かめられるのは、時刻が決定的だからです。
 
-## 12. 意図的なコンパイル失敗を読む
+PythonではunittestのIsolatedAsyncioTestCaseやpytest-asyncio、Javaでは仮想時間のスケジューラを持つリアクティブなライブラリが、同じ目的で使われます。
 
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
+## 11. Rubyとの比較
 
-```rust,compile_fail,E0308
-async fn value()->u32{7} fn main(){let n:u32=value();println!("{n}");}
+Rubyには言語としての `async`/`await` はありませんが、`Thread` と `Queue`、Ruby 3 の Fiber スケジューラで同じ問題に取り組みます。タイムアウトは標準ライブラリの `Timeout` で書けます。
+
+<!-- compare -->
+```ruby
+require "timeout"
+
+def wait_value(value, seconds)
+  sleep seconds
+  value
+end
+
+started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+threads = [[3, 0.01], [5, 0.02]].map { |v, s| Thread.new { wait_value(v, s) } }
+pair = threads.map(&:value)
+elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+puts "pair=#{pair.inspect} overlapped=#{elapsed < 0.03}"
+
+begin
+  Timeout.timeout(0.001) { wait_value(7, 0.02) }
+rescue Timeout::Error
+  puts "timed_out=true"
+end
 ```
 
-期待する診断はE0308です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
+Rubyの `Timeout.timeout` は、別のスレッドから対象のスレッドに例外を割り込ませる仕組みで、割り込まれる位置を選べません。Rustのキャンセルは、Future が `.await` で止まっている位置でしか起こらないので、キャンセルされうる場所がコードの上に見えます。
 
-第10回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+## 12. 配布コードを読む
+
+完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+
+| 関数 | 何を待つか | 戻り値 | この回の論点 |
+| --- | --- | --- | --- |
+| `wait_value` | `sleep` | `u32` | `async fn` は Future を返す。`sleep` は譲る |
+| `collect_pair` | 二つのタスク | `Result<(u32, u32), JoinError>` | 起動してから待つ、完了順と入力順 |
+| `bounded_value` | 期限付きの待ち | `Result<u32, Elapsed>` | タイムアウトは Future の `drop` |
+| `blocking_sum` | 別スレッドの計算 | `Result<u64, JoinError>` | `spawn_blocking`、`move`、桁あふれ |
+
+`collect_pair` でよくある誤りは、`wait_value(3, ..).await` と `wait_value(5, ..).await` を順に書くことです。値は正しいので `pair_values` は通りますが、30ms かかるので `overlap_waits` が失敗します。
+
+`bounded_value` でよくある誤りは、`wait_value` を先に `.await` してから `timeout` に渡そうとすることです。`.await` した時点で待ちが終わっているので、期限の意味がなくなります。`timeout` には、まだ動かしていない Future を渡します。
+
+`blocking_sum` でよくある誤りは、`spawn_blocking` の中で `values.iter().sum::<u32>()` と書くことです。`wide_sum` で桁があふれ、デバッグビルドではパニックします。
+
+```sh
+cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml --bin overlap
+```
+
+動作例には、本文の節に対応する実行プログラムが四つあります。
+
+| プログラム | 対応する節 | 内容 |
+| --- | --- | --- |
+| [overlap](../examples/demo/src/bin/overlap.rs) | 2、5 | 順に待つ場合と重ねる場合の時間、Future の遅延評価 |
+| [spawn_send](../examples/demo/src/bin/spawn_send.rs) | 6 | `tokio::spawn` と `Arc`、`spawn_local` と `Rc` |
+| [cancel](../examples/demo/src/bin/cancel.rs) | 7 | タイムアウトで失われる状態と残る作用、`abort` |
+| [async_trait](../examples/demo/src/bin/async_trait.rs) | 9 | trait の中の `async fn`、async クロージャ |
+
+## 13. テストは何を確かめているか
+
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、すべて仮想時刻のランタイムで動きます。
+
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `wait_returns` | 待った後に値を返す | 値の取り違え | 授業内 |
+| `pair_values` | `(3, 5)` を入力の順で返す | 完了順のまま並べる | 授業内 |
+| `overlap_waits` | 20ms 以上 30ms 未満 | 順に `await` する | 授業内 |
+| `times_out` | 期限切れで `Err` | 期限を無視する | 授業内 |
+| `within_limit` | 期限内なら `Ok(7)` | 常に失敗にする | 授業内 |
+| `future_is_lazy` | Future を作っただけでは時間が進まない | 作った時点で待つ | 授業内 |
+| `blocking_values` | `[1, 2, 3]` の合計が6 | 合計を計算しない | 事後課題 |
+| `blocking_empty` | 空なら0 | 空でパニックする | 事後課題 |
+| `wide_sum` | `u32::MAX` 二つで 8589934590 | `u32` のまま足してあふれる | 事後課題 |
+| `cancelled_future_drops_local_state` | タイムアウトで中の値が片付けられる | （キャンセルの意味を説明するためのテスト） | 事後課題 |
+
+最後のテストは、配布コードの関数を呼んでいません。Tokio の `timeout` そのものの性質を確かめ、第7節の「キャンセルは `drop`」をコードで示すためのものです。
+
+## 14. 演習と事後課題
+
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+
+```sh
+cd lectures/10-async-and-final-review/exercises/starter
+cargo test --locked overlap_waits
+```
+
+診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
+
+| ファイル | 規則 |
+| --- | --- |
+| [rejected.rs](../examples/diagnostics/rejected.rs) | `async fn` の戻り値は値ではなく Future |
+| [await_outside_async.rs](../examples/diagnostics/await_outside_async.rs) | `.await` は `async` の中でだけ |
+| [borrowed_future.rs](../examples/diagnostics/borrowed_future.rs) | `'static` を要求する関数に、借用する Future は渡せない |
+| [recursive_async.rs](../examples/diagnostics/recursive_async.rs) | 再帰する `async fn` は箱に入れる |
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は `blocking_sum` の実装と、キャンセルのテストの意味の説明、そして最終成果物のレビューで受けた指摘を一つ直すことです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+## 15. 総合レビュー：最終成果物を説明する
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+授業の後半は、最終成果物の発表と相互レビューです。進め方と時間配分は [最終成果物の発表と相互レビュー](../assignments/final-review.md) に、必須の要件は [評価基準](../../../docs/assessment.md) にあります。作業の起点は [project/log-summary](../../../project/README.md) です。
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+発表では、動くことを見せるだけでなく、各回で学んだ判断を自分のコードで説明します。
 
-事後課題：blocking_sumをspawn_blockingで実装し、空入力とu32範囲を超える合計を確認する。キャンセルでローカルな状態が破棄されるテストの意味を説明する。最終成果物のレビューで一つ改善し、変更前後の契約と検証結果を提出する。
+| 回 | 説明すること | 確かめ方 |
+| --- | --- | --- |
+| 2〜3 | どの値を所有し、どこで借用しているか。複製している場所とその理由 | `clone` の箇所を挙げる |
+| 4 | 型で防いでいる矛盾。状態を `enum` にした箇所 | 作れない値の例を挙げる |
+| 5 | 空入力、不正な形式、ファイル不在、出力の失敗をどう区別しているか | 終了コードと標準エラーを見せる |
+| 6〜7 | 抽象化（trait、クロージャ）が、実際の変更の要求に対応しているか | 差し替えた実装を見せる |
+| 8 | 公開APIと内部の区別、テストの三層 | `cargo test` の出力 |
+| 9〜10 | 並行化・非同期化したか、しなかったか、その理由 | 逐次版と結果が一致すること |
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+非同期化は必須ではありません。ローカルのファイルを一つ読んで集計するCLIは、待ちがほとんどないので、非同期にしても得るものは少ないでしょう。「しなかった理由」を説明できれば、それも一つの設計判断です。逆に非同期化した場合は、どの待ちが重なるようになったのかを示します。
 
-## 14. 説明できることと、次の課題
+レビューする側は、「良かった」という感想だけでなく、要件と観察した動作に基づいて指摘します。まだ測っていない性能や、作っていない機能を、完成したものとして扱わないようにします。指摘を受けた側は、すべてを採用する必要はありません。元の設計の意図と比べて、採用するかどうかを判断し、その理由を残します。
 
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
+## 16. まとめと今後
 
-今回の制約：ネットワークの実通信、実時間の速度測定、強制的なCPU停止は確認していない。非同期化は最終成果物の必須条件ではない。
+今回の要点は三つです。
 
-次へつながる問いは「完成した設計の継続的な改善を扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+- `async fn` を呼ぶと Future ができる。ランタイムが `poll` して初めて動き、`.await` は「ここで譲る」印。
+- 待ちを重ねるには、タスクを先に起動してから待つ。`tokio::spawn` は `thread::spawn` と同じく `Send + 'static` を要求する。
+- タイムアウトとキャンセルは Future の `drop`。中の状態は片付けられるが、外へ済ませた作用は戻らない。
+
+今回扱わなかったものもあります。`Pin` と自己参照の詳しい規則、`Stream`、`tokio::sync` のチャネルとロック、マルチスレッドのランタイムでの作業の盗み合い（work stealing）、ネットワークの入出力は、発展編の内容です。
+
+第1回から第10回で、Rustで小さなCLIを設計し、検証し、説明するための道具がそろいました。第11回からは、ここで作った契約を基準に、AIと協働して仕様を書き、検証し、レビューする方法を扱います。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://tokio.rs/tokio/tutorial)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 17. Fundamentals of Asynchronous Programming](https://doc.rust-lang.org/book/ch17-00-async-await.html)：Future、`async`/`.await`、ランタイムの役割。
+- [Asynchronous Programming in Rust（Async Book）](https://rust-lang.github.io/async-book/)：Future の内部、`Pin`、実行器の仕組み。
+- [std::future::Future](https://doc.rust-lang.org/std/future/trait.Future.html)：`poll` の契約。
+- [std::task::Wake](https://doc.rust-lang.org/std/task/trait.Wake.html)：第3節の最小のランタイムの元になった例。
+- [Tokio Tutorial](https://tokio.rs/tokio/tutorial)：ランタイム、`spawn`、`select!`、キャンセル。
+- [tokio::time::timeout](https://docs.rs/tokio/1.54.1/tokio/time/fn.timeout.html) と [tokio::task::spawn_blocking](https://docs.rs/tokio/1.54.1/tokio/task/fn.spawn_blocking.html)：配布コードで使った関数。
+- [Announcing Rust 1.75.0（async fn in traits）](https://blog.rust-lang.org/2023/12/28/Rust-1.75.0/)：trait の中の `async fn`。

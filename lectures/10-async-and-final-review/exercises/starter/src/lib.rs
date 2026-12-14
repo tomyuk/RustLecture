@@ -1,3 +1,8 @@
+//! 第10回の題材：待ち時間のある処理を、Tokio のランタイムの上で組み立てる。
+//!
+//! どの関数も `async fn` で、呼んだ時点では何も動かない（Future を返すだけ）。
+//! 実際に動かすのは、呼び出し元がランタイムで `.await` したとき。
+
 #![allow(unused_imports)] // 未実装関数用の配布済みimport
 use std::time::Duration;
 use tokio::time::{error::Elapsed, sleep, timeout};

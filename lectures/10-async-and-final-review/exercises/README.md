@@ -26,7 +26,7 @@ timeoutへ期限とwait_valueのFutureを渡してawaitする。Elapsedを正常
 2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
-5. diagnostics/rejected.rsの可否を先に予測し、実行後に照合する。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
 6. 独自の境界ケースを一つ考え、検出する誤りを書く。
 
 スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。

@@ -1,3 +1,6 @@
 {
-  "rejected.rs": "E0308"
+  "rejected.rs": "E0308",
+  "await_outside_async.rs": "E0728",
+  "borrowed_future.rs": "E0373",
+  "recursive_async.rs": "E0733"
 }
