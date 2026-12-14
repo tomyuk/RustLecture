@@ -1,7 +1,7 @@
 {
   "lesson": 7,
   "passed": true,
-  "checks": 57,
+  "checks": 58,
   "warnings": [],
   "results": [
     {
@@ -75,6 +75,10 @@
     },
     {
       "name": "demo bin:maps",
+      "passed": true
+    },
+    {
+      "name": "CLI missing input exit1",
       "passed": true
     },
     {
@@ -215,7 +219,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "84 local references"
+      "detail": "83 local references"
     },
     {
       "name": "PNG:pipeline.png",

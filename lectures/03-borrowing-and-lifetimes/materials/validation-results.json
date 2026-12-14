@@ -1,7 +1,7 @@
 {
   "lesson": 3,
   "passed": true,
-  "checks": 64,
+  "checks": 65,
   "warnings": [],
   "results": [
     {
@@ -191,6 +191,10 @@
     },
     {
       "name": "standalone example 15",
+      "passed": true
+    },
+    {
+      "name": "standalone example 16",
       "passed": true
     },
     {

@@ -1,7 +1,7 @@
 {
   "lesson": 4,
   "passed": true,
-  "checks": 56,
+  "checks": 59,
   "warnings": [],
   "results": [
     {
@@ -31,7 +31,7 @@
     {
       "name": "exercises/starter:test",
       "passed": true,
-      "detail": "Expected initial failure: 0 passed; 6 failed; 4 ignored"
+      "detail": "Expected initial failure: 1 passed; 5 failed; 4 ignored"
     },
     {
       "name": "exercises/starter:clippy",
@@ -166,6 +166,10 @@
       "passed": true
     },
     {
+      "name": "standalone example 15",
+      "passed": true
+    },
+    {
       "name": "compare example 1 (python)",
       "passed": true
     },
@@ -211,7 +215,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "84 local references"
+      "detail": "85 local references"
     },
     {
       "name": "PNG:state-data.png",
@@ -227,6 +231,14 @@
     },
     {
       "name": "at least 3 diagrams",
+      "passed": true
+    },
+    {
+      "name": "design acceptance compiles and is red on starter",
+      "passed": true
+    },
+    {
+      "name": "design acceptance formatted",
       "passed": true
     },
     {

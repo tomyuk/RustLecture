@@ -1,7 +1,7 @@
 {
   "lesson": 9,
   "passed": true,
-  "checks": 58,
+  "checks": 62,
   "warnings": [],
   "results": [
     {
@@ -63,6 +63,10 @@
     },
     {
       "name": "demo bin:atomic_rwlock",
+      "passed": true
+    },
+    {
+      "name": "demo bin:rayon_paths",
       "passed": true
     },
     {
@@ -182,7 +186,11 @@
       "passed": true
     },
     {
-      "name": "compare example 3 (ruby)",
+      "name": "compare example 3 (python)",
+      "passed": true
+    },
+    {
+      "name": "compare example 4 (ruby)",
       "passed": true
     },
     {
@@ -196,7 +204,7 @@
     {
       "name": "primary references (>=3)",
       "passed": true,
-      "detail": "7 links"
+      "detail": "8 links"
     },
     {
       "name": "example code blocks in textbook (>=15)",
@@ -205,7 +213,7 @@
     {
       "name": "demo binaries (>=3)",
       "passed": true,
-      "detail": "4 binaries"
+      "detail": "5 binaries"
     },
     {
       "name": "diagnostics (>=3)",
@@ -219,7 +227,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "85 local references"
+      "detail": "87 local references"
     },
     {
       "name": "PNG:shared-or-channel.png",
@@ -235,6 +243,14 @@
     },
     {
       "name": "at least 3 diagrams",
+      "passed": true
+    },
+    {
+      "name": "design acceptance compiles and is red on starter",
+      "passed": true
+    },
+    {
+      "name": "design acceptance formatted",
       "passed": true
     },
     {

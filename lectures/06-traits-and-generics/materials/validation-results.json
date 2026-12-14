@@ -1,7 +1,7 @@
 {
   "lesson": 6,
   "passed": true,
-  "checks": 60,
+  "checks": 63,
   "warnings": [],
   "results": [
     {
@@ -75,6 +75,10 @@
     },
     {
       "name": "demo bin:std_traits",
+      "passed": true
+    },
+    {
+      "name": "CLI missing input exit1",
       "passed": true
     },
     {
@@ -227,7 +231,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "86 local references"
+      "detail": "88 local references"
     },
     {
       "name": "PNG:sink-boundary.png",
@@ -243,6 +247,14 @@
     },
     {
       "name": "at least 3 diagrams",
+      "passed": true
+    },
+    {
+      "name": "design acceptance compiles and is red on starter",
+      "passed": true
+    },
+    {
+      "name": "design acceptance formatted",
       "passed": true
     },
     {

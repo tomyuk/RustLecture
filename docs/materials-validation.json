@@ -1,46 +1,46 @@
 {
   "passed": true,
-  "lesson_checks": 460,
+  "lesson_checks": 480,
   "lessons": [
     {
       "lesson": 3,
       "passed": true,
-      "checks": 64
+      "checks": 65
     },
     {
       "lesson": 4,
       "passed": true,
-      "checks": 56
+      "checks": 59
     },
     {
       "lesson": 5,
       "passed": true,
-      "checks": 56
+      "checks": 59
     },
     {
       "lesson": 6,
       "passed": true,
-      "checks": 60
+      "checks": 63
     },
     {
       "lesson": 7,
       "passed": true,
-      "checks": 57
+      "checks": 58
     },
     {
       "lesson": 8,
       "passed": true,
-      "checks": 57
+      "checks": 59
     },
     {
       "lesson": 9,
       "passed": true,
-      "checks": 58
+      "checks": 62
     },
     {
       "lesson": 10,
       "passed": true,
-      "checks": 52
+      "checks": 55
     }
   ],
   "final_project": [

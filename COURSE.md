@@ -67,8 +67,6 @@ Python・Ruby・Javaなどでの開発経験者向けRust講座。全13回、各
 
 docs/mdes-workflow.md、docs/mdes-alignment-audit.md、docs/materials-validation.md、docs/mdes/、各回の mdes.md と validation.md、shared/scripts/ は、教材の作成と検証の記録で、受講に必要ない。MDES と T-RDE の用語は第11〜13回の本文で説明している。
 
-この講座はKMCS-macosの実装とは独立した教材として管理する。
-
 ## MDESへの対応
 
 第1〜10回をRust基礎編、第11〜13回をAI協働・MDES実践編とする。全回の`mdes.md`でManifest–Design–Evolve–Sustainをたどる。

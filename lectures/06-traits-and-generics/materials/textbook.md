@@ -478,6 +478,7 @@ Rustの標準ライブラリは、多くの機能を trait で提供していま
 | `Default` | `T::default()`、`..Default::default()` | できる | 引数なしコンストラクタ |
 | `From` / `Into` | `T::from(x)`、`x.into()`、`?` での変換 | できない | 変換用コンストラクタ |
 | `FromStr` | `s.parse::<T>()` | できない | `valueOf(String)` |
+| `AsRef<T>` | `x.as_ref()` で `&T` を借りる | できない | `os.PathLike` / インターフェース型の引数 |
 | `Iterator` | `for`、`map`、`filter` などの全メソッド | できない | `__iter__` / `Iterator` |
 | `Drop` | スコープ終了時の後始末 | できない | `with`・`__exit__` / try-with-resources |
 
@@ -550,6 +551,52 @@ fn main() {
     assert_eq!(a, b);
     println!("{:?}", " Net ".parse::<Tag>()); // Ok(Tag("net"))
     println!("{:?}", "  ".parse::<Tag>()); // Err("空のタグ: \"  \"")
+}
+```
+
+### 9.1 引数を受け取る側で `AsRef` と `Into` を使う
+
+`From` と `FromStr` は「型を作る側」の trait でした。関数の引数で使うと、呼び出す側の書き方が広がります。
+
+`AsRef<Path>` を境界にすると、`&str`、`String`、`PathBuf` のどれを渡しても、関数の中では `&Path` として借りられます。所有権は受け取らないので、呼び出した側の値はそのまま残ります。`impl Into<String>` を境界にすると、`&str` でも `String` でも受け取れ、関数の中で一度だけ所有する `String` に変換します。`String` を渡した場合は複製せずにそのまま移動します。
+
+使い分けの目安は、中で借りるだけなら `AsRef`、値を構造体に保存するなど所有が必要なら `Into` です。よくある誤解は、`Into` を使えば変換の費用が消えると思い込むことです。`&str` を渡せば確保と複製は起きます。費用が消えるのは、すでに `String` を持っている呼び出し側だけです。
+
+<!-- standalone -->
+```rust
+use std::path::{Path, PathBuf};
+
+// 借りるだけ：&str、String、PathBuf のどれでも受け取れる
+fn extension_of(path: impl AsRef<Path>) -> String {
+    let path: &Path = path.as_ref();
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("(なし)")
+        .to_string()
+}
+
+struct Label {
+    text: String,
+}
+
+impl Label {
+    // 所有が必要：&str なら変換し、String ならそのまま移動する
+    fn new(text: impl Into<String>) -> Self {
+        Label { text: text.into() }
+    }
+}
+
+fn main() {
+    let owned = String::from("app.log");
+    let buf = PathBuf::from("/var/log/syslog");
+    println!("{}", extension_of("data.csv")); // csv
+    println!("{}", extension_of(&owned)); // log
+    println!("{}", extension_of(&buf)); // (なし)
+    println!("{owned} はまだ使える");
+
+    let a = Label::new("disk");
+    let b = Label::new(String::from("net"));
+    println!("{} {}", a.text, b.text);
 }
 ```
 
