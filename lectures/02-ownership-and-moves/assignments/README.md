@@ -1,5 +1,5 @@
-# assignments
+# 第2回 課題
 
-第2回「所有権とムーブ」の教材置き場。事前・事後課題の詳細、提出要件、評価の補足を配置する。
-
-現時点では配置先のみを用意しており、教材本文・コードは未作成。学習内容と課題要件は[シラバス](../syllabus.md)を参照する。
+- [preparation.md](preparation.md)：第1回の振り返りと実行環境の確認。
+- [homework.md](homework.md)：二つの独立した文字列を返す実装と、ムーブ・Copy・Cloneの説明。
+- [submission-template.md](submission-template.md)：実行結果、所有権図、設計理由の提出用。

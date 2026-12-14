@@ -2,7 +2,7 @@
 
 > Author: Tomoyuki Kano
 > 作成日: 2026-12-13
-> 状態: 構成案・教材整備前
+> 状態: 評価方法案。全13回の教材と最終課題の作業起点を整備済み。
 
 ## 最終課題
 
@@ -25,6 +25,7 @@
 - 実行方法・入力形式・失敗時の動作・既知の制約を記したREADME。
 - テスト、整形、静的検査の結果。
 - 設計メモと、レビュー後の修正理由。
+- AI協働編ではManifest、ADR、固定契約、コマンドと対象版、六観点T-RDE、Sustainと次Manifest。外部AI未利用でも提出可能。実Git運用を省略した場合は未実施と記す。
 
 ## 評価配分
 
@@ -46,8 +47,18 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-現時点では教材用のCargoプロジェクトは未作成であり、これらは後続の教材・成果物に適用する手順である。
+各回のCargoプロジェクトは独立しているため、それぞれのCargo.tomlがあるディレクトリで実行する。講座ルートにはCargo.tomlを置いていない。演習starterの初期状態は未実装でテストが失敗するため、完成例と同じ合格条件では扱わない。詳細は[第1回の検証記録](../lectures/01-rust-and-cargo/materials/validation.md)と[第2回の検証記録](../lectures/02-ownership-and-moves/materials/validation.md)を参照する。
 
 コードの短さや高度な構文の使用数は評価対象にせず、意図を説明でき、安全に変更できる実装になっているかを重視する。
 
 合格点、提出方法、発表人数に応じた時間配分は開講時に確定する。
+
+## 最終課題の作業起点と発表
+
+[project/log-summary](../project/README.md)に動作するCLIの作業起点を用意した。[第10回のレビュー手順](../lectures/10-async-and-final-review/assignments/final-review.md)を参照する。完成例のコピーを提出するだけでなく、自分の要求と追加した検証、設計上の判断を説明する。
+
+## AI協働編とMDES
+
+第11〜13回では要求の保存、固定契約、独立した検証、T-RDE、作業PR/Release PR、Sustainを評価する。実装が動くことだけで合格とせず、元の契約、判断理由、実行証跡、未解決事項を説明できることを確認する。実受講者の到達度は未測定。
+
+[全体監査](mdes-alignment-audit.md)と[実施手順](mdes-workflow.md)、`shared/scripts/verify-ai-course.py`を参照。ホストでの検証成功はactや外部レビューの成功を意味しない。

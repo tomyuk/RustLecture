@@ -1,0 +1,7 @@
+{
+  "arguments": [
+    "shared/data/sample.log",
+    "shared/data/sample.log"
+  ],
+  "stdout": "records=8\n"
+}

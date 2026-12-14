@@ -1,0 +1,149 @@
+{
+  "mode": "fast",
+  "execution_surface": "local host",
+  "passed": true,
+  "commands": [
+    {
+      "name": "artifacts and own-code policy",
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "shared/scripts/check-course-artifacts.py"
+      ],
+      "cwd": ".",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 11 fmt",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "cwd": "lectures/11-ai-specification-and-delegation/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 11 test",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked"
+      ],
+      "cwd": "lectures/11-ai-specification-and-delegation/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 11 clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "cwd": "lectures/11-ai-specification-and-delegation/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 12 fmt",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "cwd": "lectures/12-ai-verification-and-debugging/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 12 test",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked"
+      ],
+      "cwd": "lectures/12-ai-verification-and-debugging/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 12 clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "cwd": "lectures/12-ai-verification-and-debugging/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 13 fmt",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "cwd": "lectures/13-ai-review-and-mdes-sustain/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 13 test",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked"
+      ],
+      "cwd": "lectures/13-ai-review-and-mdes-sustain/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 13 clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--locked",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "cwd": "lectures/13-ai-review-and-mdes-sustain/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    }
+  ],
+  "complete_mdes_operational_gate": false,
+  "not_certified": [
+    "Issue/PR existence and review",
+    "dedicated branch ancestry",
+    "local act execution on this host",
+    "GitHub branch protection",
+    "release"
+  ],
+  "security_note": "Own-code unsafe policy only in this script. Refreshed advisory audit is a separate workflow step."
+}

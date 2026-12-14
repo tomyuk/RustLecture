@@ -1,0 +1,586 @@
+{
+  "mode": "full",
+  "execution_surface": "local host",
+  "passed": true,
+  "commands": [
+    {
+      "name": "artifacts and own-code policy",
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "shared/scripts/check-course-artifacts.py"
+      ],
+      "cwd": ".",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 1 original verification",
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/Users/tomyuk/Projects/RustLecture/lectures/01-rust-and-cargo/scripts/verify-materials.py"
+      ],
+      "cwd": ".",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lesson 2 original verification",
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/Users/tomyuk/Projects/RustLecture/lectures/02-ownership-and-moves/scripts/verify-materials.py"
+      ],
+      "cwd": ".",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "lessons 3-10 and final-project",
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "shared/scripts/verify-course.py"
+      ],
+      "cwd": ".",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "AI lessons and fixed regressions",
+      "command": [
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "shared/scripts/verify-ai-course.py"
+      ],
+      "cwd": ".",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 1 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/01-rust-and-cargo/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 1 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/01-rust-and-cargo/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 1 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/01-rust-and-cargo/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 1 examples",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/01-rust-and-cargo/examples",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 2 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/02-ownership-and-moves/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 2 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/02-ownership-and-moves/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 2 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/02-ownership-and-moves/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 3 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/03-borrowing-and-lifetimes/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 3 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/03-borrowing-and-lifetimes/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 3 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/03-borrowing-and-lifetimes/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 4 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/04-types-and-state-modeling/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 4 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/04-types-and-state-modeling/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 4 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/04-types-and-state-modeling/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 5 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/05-error-handling/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 5 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/05-error-handling/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 5 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/05-error-handling/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 6 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/06-traits-and-generics/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 6 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/06-traits-and-generics/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 6 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/06-traits-and-generics/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 7 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/07-collections-and-iterators/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 7 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/07-collections-and-iterators/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 7 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/07-collections-and-iterators/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 8 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/08-project-structure-and-quality/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 8 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/08-project-structure-and-quality/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 8 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/08-project-structure-and-quality/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 9 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/09-concurrency/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 9 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/09-concurrency/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 9 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/09-concurrency/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 10 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/10-async-and-final-review/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 10 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/10-async-and-final-review/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 10 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/10-async-and-final-review/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 11 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/11-ai-specification-and-delegation/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 11 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/11-ai-specification-and-delegation/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 11 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/11-ai-specification-and-delegation/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 12 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/12-ai-verification-and-debugging/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 12 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/12-ai-verification-and-debugging/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 12 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/12-ai-verification-and-debugging/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 13 examples/demo",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/13-ai-review-and-mdes-sustain/examples/demo",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 13 exercises/starter",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/13-ai-review-and-mdes-sustain/exercises/starter",
+      "passed": true,
+      "exit_code": 0
+    },
+    {
+      "name": "build lesson 13 solutions/reference",
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "--all-targets"
+      ],
+      "cwd": "lectures/13-ai-review-and-mdes-sustain/solutions/reference",
+      "passed": true,
+      "exit_code": 0
+    }
+  ],
+  "complete_mdes_operational_gate": false,
+  "not_certified": [
+    "Issue/PR existence and review",
+    "dedicated branch ancestry",
+    "local act execution on this host",
+    "GitHub branch protection",
+    "release"
+  ],
+  "security_note": "Own-code unsafe policy only in this script. Refreshed advisory audit is a separate workflow step."
+}

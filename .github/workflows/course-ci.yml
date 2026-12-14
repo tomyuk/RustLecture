@@ -1,0 +1,41 @@
+name: RustLecture verification
+"on":
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+env:
+  RUSTUP_TOOLCHAIN: 1.95.0
+permissions:
+  contents: read
+concurrency:
+  group: course-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fast:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # verified upstream v4.2.2 snapshot
+        with:
+          persist-credentials: false
+      - name: Prepare fixed Rust toolchain
+        run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt --component clippy
+      - name: Fast host-equivalent checks
+        run: python3 shared/scripts/ci.py --mode fast
+  full:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare fixed Rust toolchain
+        run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt --component clippy
+      - name: Fetch pinned async dependency
+        run: cargo +1.95.0 fetch --locked --manifest-path lectures/10-async-and-final-review/solutions/reference/Cargo.toml
+      - name: Full host-equivalent checks
+        run: python3 shared/scripts/ci.py --mode full
+      - name: Prepare dependency auditor
+        run: cargo install cargo-audit --version 0.22.1 --locked
+      - name: Audit with refreshed advisories
+        run: cargo audit --file lectures/10-async-and-final-review/solutions/reference/Cargo.lock

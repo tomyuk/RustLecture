@@ -1,5 +1,5 @@
-# examples
+# 第4回 動く例と、別に置いた意図的なコンパイル失敗
 
-第4回「型によるデータと状態の表現」の教材置き場。講師が提示する動作例、コンパイル診断の例を配置する。
+[教材案内](../README.md) / [講義本文](../materials/textbook.md)
 
-現時点では配置先のみを用意しており、教材本文・コードは未作成。学習内容と課題要件は[シラバス](../syllabus.md)を参照する。
+demoでcargo run --locked、cargo test --lockedを使う。diagnostics/rejected.rsはE0004で拒否される想定で、通常のビルドから分ける。

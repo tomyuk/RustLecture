@@ -1,17 +1,17 @@
 # RustLecture
 
-Python・Javaなどでの開発経験者向けRust講座。全10回、各120分。
+Python・Javaなどでの開発経験者向けRust講座。全13回、各120分。
 
 構文の習得に加え、所有権・借用・型による状態表現・エラー処理・並行処理を、共通のコマンドラインツールを作りながら学ぶ。
 
 - Author: Tomoyuki Kano
 - 作成日: 2026-12-13
-- 状態: カリキュラム構成案・シラバス・教材配置先を作成済み。教材本文とRustコードは未作成。
+- 状態: 全13回の教材本文・PNG図表・Rustコード・演習・解答・課題を配置済み。実受講者での時間・理解度の検証は未実施。
 
 ## 読む順序
 
 1. [カリキュラム構成案](docs/curriculum.md)：対象、到達目標、講座構成、教え方。
-2. [全10回のシラバス](docs/syllabus.md)：各回の到達目標、授業進行、演習、課題、評価基準。
+2. [全13回のシラバス](docs/syllabus.md)：各回の到達目標、授業進行、演習、課題、評価基準。
 3. [最終課題と評価方法](docs/assessment.md)：必須要件、提出物、配点、品質確認。
 4. 各回のREADMEとシラバス：教材の配置と、その回の授業設計。
 
@@ -29,13 +29,16 @@ Python・Javaなどでの開発経験者向けRust講座。全10回、各120分�
 | 8 | [アプリケーション構成と品質保証](lectures/08-project-structure-and-quality/README.md) | [詳細](lectures/08-project-structure-and-quality/syllabus.md) |
 | 9 | [並行処理と共有状態](lectures/09-concurrency/README.md) | [詳細](lectures/09-concurrency/syllabus.md) |
 | 10 | [非同期処理と総合レビュー](lectures/10-async-and-final-review/README.md) | [詳細](lectures/10-async-and-final-review/syllabus.md) |
+| 11 | [AI協働の要求定義と実装委任](lectures/11-ai-specification-and-delegation/README.md) | [詳細](lectures/11-ai-specification-and-delegation/syllabus.md) |
+| 12 | [AI生成コードの検証とデバッグ](lectures/12-ai-verification-and-debugging/README.md) | [詳細](lectures/12-ai-verification-and-debugging/syllabus.md) |
+| 13 | [AI協働のT-RDE監査とMDESの継続](lectures/13-ai-review-and-mdes-sustain/README.md) | [詳細](lectures/13-ai-review-and-mdes-sustain/syllabus.md) |
 
 ## ディレクトリの役割
 
 | パス | 用途 |
 | --- | --- |
 | docs/ | カリキュラム、全体シラバス、評価方法 |
-| lectures/01-.../ 〜 lectures/10-.../ | 各回のシラバスと教材 |
+| lectures/01-.../ 〜 lectures/13-.../ | 各回のシラバスと教材 |
 | 各回の materials/ | 講義資料・スライド原稿 |
 | 各回の examples/ | 動作例・コンパイル診断の例 |
 | 各回の exercises/ | 演習問題・スターターコード・テスト |
@@ -45,7 +48,7 @@ Python・Javaなどでの開発経験者向けRust講座。全10回、各120分�
 | shared/data/ | 共通の入力データとテスト用データ |
 | shared/templates/ | 教材や課題の共通テンプレート |
 
-各配置先はREADMEで用途と作成状況を示す。空のCargoプロジェクトや未完成のコードは追加していない。
+各配置先はREADMEで用途と作成状況を示す。各回のexercises/starterは受講者が実装するための未完成コードであり、初期状態のテストは意図的に失敗する。
 
 ## 文書の更新
 
@@ -53,9 +56,16 @@ Python・Javaなどでの開発経験者向けRust講座。全10回、各120分�
 
 ## 後続の教材作成で決める事項
 
-- 使用するRustツールチェーンとedition。
-- 共通演習の入力形式、データ、各回のスターターコード。
-- 非同期処理に使用するランタイムと依存クレート。
+- 全13回でedition 2024を採用。検証ツールチェーンは[第1回](lectures/01-rust-and-cargo/materials/validation.md)と[第2回](lectures/02-ownership-and-moves/materials/validation.md)の検証記録を参照する。検証環境はrustc 1.95.0。追加したCIも1.95.0を指定する。開講時に更新する場合は全回を再検証する。
+- 共通ログの入力形式、データ、各回のスターターを整備済み。詳細はshared/data/と各回の課題を参照する。
+- 第10回のランタイムはTokio =1.54.1（rt・time・test-util）に決定。実サービスへの通信は必須にしない。
 - 課題の提出方法、合格点、発表の人数と時間配分。
 
 この講座はKMCS-macosの実装とは独立した教材として管理する。
+
+## MDESへの対応
+
+第1〜10回をRust基礎編、第11〜13回をAI協働・MDES実践編とする。全回の`mdes.md`でManifest–Design–Evolve–Sustainをたどる。
+
+- [MDESの進め方](docs/mdes-workflow.md)
+- [全体適合性監査](docs/mdes-alignment-audit.md)

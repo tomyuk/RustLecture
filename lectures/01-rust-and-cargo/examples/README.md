@@ -1,5 +1,15 @@
-# examples
+# 第1回 コード例
 
-第1回「Rustの全体像と開発の基本」の教材置き場。講師が提示する動作例、コンパイル診断の例を配置する。
+[ハンズオン](../materials/hands-on.md)に操作手順を記載する。
 
-現時点では配置先のみを用意しており、教材本文・コードは未作成。学習内容と課題要件は[シラバス](../syllabus.md)を参照する。
+## 授業で実行するコード
+
+demoは標準ライブラリだけを使う独立したCargoプロジェクト。demo内でcargo run --bin basics、cargo run --bin summary、cargo testを実行する。
+
+## 意図的に失敗する例
+
+diagnostics/immutable.rsはE0384、semicolon.rsとbranch_type.rsはE0308を確認する。通常のCargoビルド対象に含めない。コードをコピーして修正し、元の失敗例は残す。
+
+## 先に作成した本文の例
+
+src/bin/sample_02.rs、sample_03.rsは講義本文の独立したコード例。このディレクトリのCargo.tomlで実行できる。demoとは別packageなので、一度に混ぜてコピーしない。

@@ -1,0 +1,9 @@
+{
+  "sha256": "515053a628ad0612dcc736cde3f604f5f525260b49899f33e7d9722e4710c7c5",
+  "file": "acceptance.rs.in",
+  "status": "frozen course acceptance; student additions go in a separate test file",
+  "red_evidence": "../materials/red-evidence.json",
+  "previous_sha256": "73ba697cfe9b8e25c227e38ee686c2c71d7af7d861390088910104aaca62d11a",
+  "revision_reason": "既存PATH互換性の監査で、未実装の--helpを新たに予約する不要な仕様変更を発見。--min-levelのみ予約し、旧来の--helpというファイルパスを維持。実装を通すための期待値緩和ではなく、元の互換要件へ戻した。",
+  "revision": 3
+}

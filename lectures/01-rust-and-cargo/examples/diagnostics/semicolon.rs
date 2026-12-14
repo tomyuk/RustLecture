@@ -1,0 +1,7 @@
+fn answer() -> i32 {
+    42;
+}
+
+fn main() {
+    println!("{}", answer());
+}

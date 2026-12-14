@@ -1,0 +1,137 @@
+{
+  "passed": true,
+  "scope": "synthetic fixtures, local commands and authored contracts; no live AI, GitHub mutations or release",
+  "checks": 26,
+  "results": [
+    {
+      "name": "lesson 11 package/examples/artifacts",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 no hidden failures",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 frozen digest",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 historical Red observed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 CLI legacy",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 CLI filtered",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 CLI strict-invalid",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 11 CLI usage",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 package/examples/artifacts",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 no hidden failures",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 frozen digest",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 historical Red observed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 CLI legacy",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 CLI filtered",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 CLI strict-invalid",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 12 CLI usage",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 13 package/examples/artifacts",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 13 no hidden failures",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 13 frozen digest",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "lesson 13 historical Red observed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "proposal contract unchanged filter-first",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "synthetic proposal filter-first",
+      "passed": true,
+      "detail": "fixed contract detects violation"
+    },
+    {
+      "name": "proposal contract unchanged panic-on-invalid",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "synthetic proposal panic-on-invalid",
+      "passed": true,
+      "detail": "fixed contract detects violation"
+    },
+    {
+      "name": "proposal contract unchanged extra-clone",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "synthetic proposal extra-clone",
+      "passed": true,
+      "detail": "value tests pass; clone necessity still requires review"
+    }
+  ]
+}

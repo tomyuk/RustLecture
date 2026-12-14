@@ -1,0 +1,164 @@
+{
+  "passed": true,
+  "checks": 39,
+  "reports": [
+    {
+      "name": "examples/demo: fmt",
+      "passed": true
+    },
+    {
+      "name": "examples/demo: check",
+      "passed": true
+    },
+    {
+      "name": "examples/demo: test",
+      "passed": true
+    },
+    {
+      "name": "examples/demo: clippy",
+      "passed": true
+    },
+    {
+      "name": "exercises/starter: fmt",
+      "passed": true
+    },
+    {
+      "name": "exercises/starter: check",
+      "passed": true
+    },
+    {
+      "name": "exercises/starter: test",
+      "passed": true,
+      "detail": "Expected starter failure: 6 failed, 4 ignored."
+    },
+    {
+      "name": "exercises/starter: clippy",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference: fmt",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference: check",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference: test",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference: clippy",
+      "passed": true
+    },
+    {
+      "name": "output: scope",
+      "passed": true
+    },
+    {
+      "name": "output: moves",
+      "passed": true
+    },
+    {
+      "name": "output: function_flow",
+      "passed": true
+    },
+    {
+      "name": "output: copy_clone",
+      "passed": true
+    },
+    {
+      "name": "output: reference",
+      "passed": true
+    },
+    {
+      "name": "diagnostic: argument_move.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic: assignment_move.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic: inner_scope_move.rs",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 1",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 2",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 3",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 4",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 5",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 6",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 7",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 8",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 9",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 10",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 11",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 12",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 13",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 14",
+      "passed": true
+    },
+    {
+      "name": "textbook.md: snippet 15",
+      "passed": true
+    },
+    {
+      "name": "README.md: snippet 1",
+      "passed": true
+    },
+    {
+      "name": "Markdown links",
+      "passed": true
+    },
+    {
+      "name": "Table content and 7 PNG references",
+      "passed": true
+    },
+    {
+      "name": "PNG files",
+      "passed": true,
+      "detail": "11 PNG files: 4 diagrams and 7 tables."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+[package]
+name="lecture10-reference"
+version="0.1.0"
+edition="2024"
+publish=false
+
+[workspace]
+
+[dependencies]
+tokio = { version = "=1.54.1", features = ["rt", "time", "test-util"] }
+
+[lints.rust]
+unsafe_code = "forbid"

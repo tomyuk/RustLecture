@@ -1,0 +1,6 @@
+{
+  "sha256": "72c9e6be2ce9b82516a25a909bed69a16abca699e8ae00cf68a8eadab9817237",
+  "file": "acceptance.rs.in",
+  "status": "frozen course acceptance; student additions go in a separate test file",
+  "red_evidence": "../materials/red-evidence.json"
+}

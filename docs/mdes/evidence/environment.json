@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-13",
+  "branch_creation": "failed: .git reference lock permission denied",
+  "branch": "docs/rust-course",
+  "develop_local": false,
+  "act_command": "act pull_request -W .github/workflows/course-ci.yml -e shared/data/act-pull-request.json -j fast --pull=false",
+  "act_exit_code": 1,
+  "act_stdout": "\u001b7\u001b[?25l\u001b8\u001b[0G\u001b[2K? Please choose the default image you want to use with act:\n  - Large size image: ca. 17GB download + 53.1GB storage, you will need 75GB of free disk space, snapshots of GitHub Hosted Runners without snap and pulled docker images\n  - Medium size image: ~500MB, includes only necessary tools to bootstrap actions and aims to be compatible with most actions\n  - Micro size image: <200MB, contains only NodeJS required to bootstrap actions, doesn't work with all actions\n\nDefault image and other options can be changed manually in /Users/tomyuk/Library/Application Support/act/actrc (please refer to https://nektosact.com/usage/index.html?highlight=configur#configuration-file for additional information about file structure)  [Use arrows to move, type to filter, ? for more help]\n  Large\n> Medium\n  Micro\n\u001b7\u001b[1A\u001b[0G\u001b[1A\u001b[0G\u001b8\u001b[?25h",
+  "act_stderr": "time=\"2026-12-13T18:34:47+09:00\" level=info msg=\"Using docker host 'unix:///var/run/docker.sock', and daemon socket 'unix:///var/run/docker.sock'\"\nlevel=warning msg= ⚠ You are using Apple M-series chip and you have not specified container architecture, you might encounter issues while running act. If so, try running it with '--container-architecture linux/amd64'. ⚠ \n\ntime=\"2026-12-13T18:34:47+09:00\" level=fatal msg=EOF\n",
+  "act_passed": false,
+  "external_issue_pr_release": "not performed",
+  "cached_advisory_freshness": "unknown",
+  "act_explicit_image_exit_code": 1,
+  "act_explicit_image_stdout": "",
+  "act_explicit_image_stderr": "time=\"2026-12-13T18:35:14+09:00\" level=info msg=\"Using docker host 'unix:///var/run/docker.sock', and daemon socket 'unix:///var/run/docker.sock'\"\nError: listen tcp 192.168.33.64:0: bind: operation not permitted\n",
+  "docker_info_exit_code": 1,
+  "docker_info_stderr": "permission denied while trying to connect to the docker API at unix:///Users/tomyuk/.docker/run/docker.sock\n"
+}

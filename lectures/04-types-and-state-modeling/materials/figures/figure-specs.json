@@ -1,0 +1,56 @@
+[
+  [
+    "state-data",
+    "状態ごとに必要なデータを持つ",
+    [
+      [
+        "Pending / Running",
+        "完了件数を持たない"
+      ],
+      [
+        "Done { count }",
+        "0件も正常な完了結果"
+      ],
+      [
+        "Failed { reason }",
+        "失敗理由のStringを持つ"
+      ]
+    ]
+  ],
+  [
+    "match-exhaustive",
+    "状態追加で確認したい場所",
+    [
+      [
+        "enumへ状態を追加",
+        "新しい選択肢が増える"
+      ],
+      [
+        "全状態を明示するmatch",
+        "未対応ならコンパイラが指摘"
+      ],
+      [
+        "_でまとめるmatch",
+        "追加後も意図どおりか人が確認"
+      ]
+    ]
+  ],
+  [
+    "absence-zero",
+    "未完了と0件の完了は違う",
+    [
+      [
+        "Pending",
+        "completed_count → None"
+      ],
+      [
+        "Done { count: 0 }",
+        "completed_count → Some(0)"
+      ],
+      [
+        "Done { count: 7 }",
+        "completed_count → Some(7)"
+      ]
+    ]
+  ]
+]

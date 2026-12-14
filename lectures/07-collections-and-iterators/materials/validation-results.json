@@ -1,0 +1,149 @@
+{
+  "lesson": 7,
+  "passed": true,
+  "checks": 35,
+  "results": [
+    {
+      "name": "examples/demo:fmt",
+      "passed": true
+    },
+    {
+      "name": "examples/demo:check",
+      "passed": true
+    },
+    {
+      "name": "examples/demo:test",
+      "passed": true
+    },
+    {
+      "name": "examples/demo:clippy",
+      "passed": true
+    },
+    {
+      "name": "exercises/starter:fmt",
+      "passed": true
+    },
+    {
+      "name": "exercises/starter:check",
+      "passed": true
+    },
+    {
+      "name": "exercises/starter:test",
+      "passed": true,
+      "detail": "Expected initial failure: 0 passed; 6 failed; 4 ignored"
+    },
+    {
+      "name": "exercises/starter:clippy",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference:fmt",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference:check",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference:test",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference:clippy",
+      "passed": true
+    },
+    {
+      "name": "examples/demo:stdout",
+      "passed": true
+    },
+    {
+      "name": "solutions/reference:stdout",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:rejected.rs",
+      "passed": true
+    },
+    {
+      "name": "standalone example 1",
+      "passed": true
+    },
+    {
+      "name": "standalone example 2",
+      "passed": true
+    },
+    {
+      "name": "standalone example 3",
+      "passed": true
+    },
+    {
+      "name": "standalone example 4",
+      "passed": true
+    },
+    {
+      "name": "textbook source:lib.rs",
+      "passed": true
+    },
+    {
+      "name": "textbook source:main.rs",
+      "passed": true
+    },
+    {
+      "name": "textbook tests match",
+      "passed": true
+    },
+    {
+      "name": "Markdown links",
+      "passed": true,
+      "detail": "71 local references"
+    },
+    {
+      "name": "PNG tables replace all Markdown tables",
+      "passed": true
+    },
+    {
+      "name": "PNG:stable-output.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:iteration-modes.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:pipeline.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-01.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-02.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-03.png",
+      "passed": true
+    },
+    {
+      "name": "3 diagrams and 3 tables",
+      "passed": true
+    },
+    {
+      "name": "table cells:table-01",
+      "passed": true
+    },
+    {
+      "name": "table cells:table-02",
+      "passed": true
+    },
+    {
+      "name": "table cells:table-03",
+      "passed": true
+    },
+    {
+      "name": "18 slide pages",
+      "passed": true
+    }
+  ]
+}
