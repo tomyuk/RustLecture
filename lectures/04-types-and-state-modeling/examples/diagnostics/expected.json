@@ -1,3 +1,6 @@
 {
-  "rejected.rs": "E0004"
+  "rejected.rs": "E0004",
+  "private_field.rs": "E0603",
+  "move_from_borrow.rs": "E0507",
+  "typestate.rs": "E0599"
 }

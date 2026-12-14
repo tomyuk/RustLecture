@@ -2,382 +2,828 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「許されない状態を、型によって作りにくくできるか。」です。ログをRecordとLevelで表し、処理の進行状態をJobStateへまとめる。空の完了結果と未完了を区別する。
+第3回の `split_record` は、ログの一行を `Option<(&str, &str)>` という汎用の型で返しました。動きはしますが、二つの `&str` のどちらが重要度でどちらがメッセージかは、型からは分かりません。今回は、データと状態に名前の付いた型を与えます。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+今回の問いは「許されない状態を、型によって作りにくくできるか」です。集計ジョブには「未開始」「実行中」「完了」「失敗」の状態があり、完了なら件数を、失敗なら理由を持ちます。これをフラグと任意のフィールドで表すと、「実行中なのに件数を持つ」「失敗なのに理由がない」という矛盾した値が作れてしまいます。Rustの `enum` は状態ごとに別のデータを持てるので、矛盾した値をそもそも作れない型を書けます。
 
-### 授業の配分
+Javaの `enum` はデータを持てますが、すべての値が同じフィールドを持ちます。Java 21のシールドインターフェースとレコードの組み合わせ、Kotlinの `sealed class`、TypeScriptの判別共用体が、Rustの `enum` に近いものです。PythonとRubyには直接対応するものがなく、慣習や型ヒントで表します。
+
+この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
 | 時間 | 内容 |
 | --- | --- |
-| 0〜15分 | 借用を使った課題のレビュー |
-| 15〜40分 | struct、impl、関連関数、メソッド |
-| 40〜65分 | enum、Option、match、if let |
-| 65〜105分 | 演習：入力レコードと処理状態のモデル化 |
-| 105〜120分 | 設計比較と網羅性の確認 |
+| 0〜15分 | 第3回の確認：借用を使った文字列解析 |
+| 15〜40分 | `struct`、`impl`、関連関数とメソッド、`derive` |
+| 40〜65分 | データを持つ `enum`、`Option`、`match` と網羅性 |
+| 65〜105分 | 演習：処理状態のモデル化 |
+| 105〜120分 | スマートコンストラクタと型状態パターン、設計の比較 |
 
-## 1. フラグと任意の値を並べると何が起きるか
+この回を終えると、次のことができるようになります。
 
-running、finished、resultという別々の変数で処理状態を表すと、実行中なのに完了結果がある、未完了なのに完了フラグだけtrueなど、意味が矛盾する組合せを作れてしまいます。条件分岐で毎回守る方法もありますが、読み手がすべての更新箇所を確認する負担が大きくなります。
+- `struct` でデータをまとめ、`impl` に関連関数とメソッドを定義できる。
+- `derive` で何が使えるようになるかを説明できる。
+- 状態ごとに必要なデータを持つ `enum` を設計し、`match` で網羅的に扱える。
+- 値の不在を、0や-1のような特別な値ではなく `Option` で表せる。
+- 不正な値を作らせない設計（スマートコンストラクタ、型状態）の考え方を説明できる。
 
-型で状態ごとの必要なデータをまとめると、少なくともその型を使う範囲では作れない組合せを増やせます。ただし型を導入しただけで業務全体の正しさが保証されるわけではありません。
+## 1. フラグと任意のフィールドで状態を表すと
 
-## 2. structは意味のあるデータをまとめる
+まず、型の工夫をしない書き方を見ます。Pythonで集計ジョブの状態を表すと、次のようになりがちです。
 
-Recordはlevelとmessageを持つ構造体です。第1回の位置だけに意味があるタプルから進め、フィールド名で何を持つかを読めるようにします。Record { level, message }は値の構築、record.messageはフィールドへのアクセスです。
+<!-- compare -->
+```python
+from dataclasses import dataclass
 
-本回では学習のためフィールドを公開しています。そのため空のmessageを持つRecordも作れます。「型があるので不正なログを一切作れない」とは言えません。入力の検証は第5回、公開範囲で構築経路を絞る設計は第8回で扱います。
 
-![状態ごとに必要なデータを持つ。Pending / Running：完了件数を持たない。Done { count }：0件も正常な完了結果。Failed { reason }：失敗理由のStringを持つ](figures/state-data.png)
+@dataclass
+class Job:
+    status: str = "pending"  # "pending" / "running" / "done" / "failed"
+    count: int | None = None  # done のときだけ意味がある
+    reason: str | None = None  # failed のときだけ意味がある
 
-図：状態ごとに必要なデータを持つ。
 
-## 3. implと関連関数・メソッド
+ok = Job(status="done", count=3)
+odd = Job(status="running", count=3)  # 実行中なのに件数がある
+typo = Job(status="dnoe", count=3)  # 綴りの誤り
+broken = Job(status="failed")  # 失敗なのに理由がない
+for job in (ok, odd, typo, broken):
+    print(job)
+```
 
-Record::newは関連関数です。引数にselfがなく、Recordという型から呼びます。一方、record.is_error()は既にある値を対象にするメソッドで、&selfで読みます。&selfなので、その呼び出しだけでmessageのStringを奪うことはありません。
+四つとも作れてしまい、実行時にも何も起きません。矛盾は、どこかで `job.count` を `None` のまま足し算したときに、別の場所で例外として現れます。
 
-newという名前に、言語が特別な検証規則を与えているわけではありません。本例のnewは受け取った内容をまとめるだけです。検証付き生成が必要なら、その仕様に応じた引数と戻り値を別途設計します。
+Javaでも、`String status` と `Integer count` のフィールドを持つクラスにすると同じことが起きます。`count` が `null` なのか `0` なのかは、状態を見ないと判断できません。
 
-## 4. enumは状態と、その状態のデータをまとめる
-
-JobStateはPending、Running、Done { count }、Failed { reason }を持ちます。Doneだけが件数を持ち、Failedだけが理由を持ちます。一つの値が同時にRunningとDoneになる表現を避けられます。
-
-enumは整数のラベル集だけではありません。選択肢ごとに異なるデータを持てる点が重要です。Failedの理由を別のグローバル変数へ保存する代わりに、失敗という状態と一緒に運べます。
-
-![状態追加で確認したい場所。enumへ状態を追加：新しい選択肢が増える。全状態を明示するmatch：未対応ならコンパイラが指摘。_でまとめるmatch：追加後も意図どおりか人が確認](figures/match-exhaustive.png)
-
-図：状態追加で確認したい場所。
-
-## 5. matchで必要な場合分けを確認する
-
-matchは上からパターンを照合し、選んだ腕の式を結果にします。Done { count }では件数を取り出し、Done { .. }では中身を使わず形だけを確かめられます。&JobStateを受け取る本例でcountを読むと参照になるので、usizeを返すときに*countで値をコピーします。
-
-全状態を明示してラベルを付けるstate_labelでは、状態を追加したときの未対応をコンパイラに検出してもらえます。一方、_で残りを受ける関数では追加しても診断が出ない場合があります。網羅的な処理と意図的なまとめ方を区別します。
-
-## 6. Optionで不在とゼロを分ける
-
-completed_countがNoneを返すのは、完了件数という結果を持たない状態です。Done { count: 0 }ならSome(0)です。第1回の空入力の最大値と同じく、0を特殊な未完了値として代用すると意味が失われます。
-
-Optionを使っても、呼び出し側がunwrapを無条件に呼べば不在でパニックになり得ます。matchやif letで存在する場合の処理を明示してください。固定の完了例についてテスト内で取り出すことと、外部状態を決め付けることは違います。
-
-## 7. if letは一つの形に注目する
-
-Failedのreasonだけを表示したいならif letが便利です。全状態の処理を書く必要がないときに読みやすくなります。ただし、書かなかった状態を自動で適切に処理する仕組みではありません。完了・失敗とも利用者へ説明すべき入口ならmatchを使う方が明確なことがあります。
-
-借用した状態からreasonを読むのか、状態そのものを消費してStringを取り出すのかも確認します。パターンマッチはデータを取り出すため、所有権の受け渡しにも関係します。
-
-## 8. 型で消せる矛盾と、まだ残る遷移の問題
-
-このenumは、同時に実行中かつ完了というデータの組合せを減らします。しかし、公開された値を自由に代入できるならPendingからDoneへ直接変えることも、DoneからRunningへ戻すこともできます。許される遷移まで型が完全に強制しているわけではありません。
-
-今回の演習では状態の表現を学びます。実運用で遷移規則を守るには、公開メソッドに変更を集める、内部状態を隠す、型状態パターンを使うなど別の設計が必要です。表現の改善と完全な業務保証を混同しないでください。
-
-![未完了と0件の完了は違う。Pending：completed_count → None。Done { count: 0 }：completed_count → Some(0)。Done { count: 7 }：completed_count → Some(7)](figures/absence-zero.png)
-
-図：未完了と0件の完了は違う。
-
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：データ付きenumを参照から読む
+Rustでの答えは、「状態ごとに持つデータが違う」ことをそのまま型に書くことです。
 
 <!-- standalone -->
 ```rust
-enum State { Pending, Done { count: usize } }
-fn count(state: &State) -> Option<usize> {
-    match state { State::Done { count } => Some(*count), State::Pending => None }
+#[derive(Debug)]
+enum JobState {
+    Pending,
+    Running,
+    Done { count: usize },      // 完了のときだけ件数を持つ
+    Failed { reason: String },  // 失敗のときだけ理由を持つ
 }
+
 fn main() {
-    let state = State::Done { count: 0 };
-    assert_eq!(count(&state), Some(0));
-    assert_eq!(count(&State::Pending), None);
+    let states = [
+        JobState::Pending,
+        JobState::Running,
+        JobState::Done { count: 3 },
+        JobState::Failed { reason: "入力不正".into() },
+    ];
+    for s in &states {
+        // 状態ごとに、その状態が持つデータだけを取り出せる
+        match s {
+            JobState::Done { count } => println!("完了 {count}件"),
+            JobState::Failed { reason } => println!("失敗 {reason}"),
+            other => println!("{other:?}"),
+        }
+    }
+    // JobState::Running { count: 3 } とは書けない。Running は件数を持たない
+    // JobState::Failed {} とも書けない。reason は必須
 }
 ```
 
-&Stateを照合しているので、取り出したcountは参照として読めます。usizeはCopyなので*countによって整数の値を戻せます。stateを消費する必要はありません。一方、Stringの理由を値として取り出したい場合は同じ操作でコピーできないため、借用して表示するか、状態を消費するかを選びます。
+`Running` に件数を持たせる書き方は、構文として存在しません。状態の綴りの誤りもコンパイルエラーになります。矛盾した値は、実行時に検査するのではなく、作れないのです。
 
-#### 確認例2：関連関数とメソッドを区別する
+## 2. `struct` と `impl`
+
+データをまとめるのは `struct` です。フィールドに名前を付ける形のほか、名前を付けないタプル構造体、フィールドのないユニット構造体があります。
 
 <!-- standalone -->
 ```rust
-struct Record { message: String }
+// 名前付きフィールド
+struct Record {
+    level: u8,
+    message: String,
+}
+
+// タプル構造体：フィールドに名前がない。.0, .1 で読む
+struct LineNumber(usize);
+
+// ユニット構造体：データを持たない。型の目印として使う
+struct Stdout;
+
 impl Record {
-    fn new(message: String) -> Self { Self { message } }
-    fn bytes(&self) -> usize { self.message.len() }
+    // 関連関数：self を取らない。Record::new(..) と型名で呼ぶ
+    fn new(level: u8, message: &str) -> Self {
+        Self { level, message: message.to_string() } // 変数名とフィールド名が同じなら省略できる
+    }
+
+    // &self：読むだけのメソッド
+    fn is_error(&self) -> bool {
+        self.level >= 2
+    }
+
+    // &mut self：自分を変更するメソッド
+    fn redact(&mut self) {
+        self.message = "[redacted]".to_string();
+    }
+
+    // self：自分を消費するメソッド。呼んだ後、元の値は使えない
+    fn into_message(self) -> String {
+        self.message
+    }
 }
+
 fn main() {
-    let record = Record::new(String::from("記録"));
-    assert_eq!(record.bytes(), 6);
-    assert_eq!(record.message, "記録");
+    let mut record = Record::new(2, "接続失敗");
+    println!("error? {}", record.is_error());
+    record.redact();
+    let line = LineNumber(42);
+    let _sink = Stdout;
+    println!("line {}: {}", line.0, record.into_message());
 }
 ```
 
-Record::newは値を作る入口で、record.bytesは既存の値を読むメソッドです。Selfはこのimplの対象型Recordを表します。メソッドの&selfは借用なので、戻った後もmessageを使えます。newという名前自体には入力検証の特別な規則はありません。
+メソッドの最初の引数の形（`&self`・`&mut self`・`self`）は、第2回と第3回で学んだ所有権と借用の三つの形そのものです。シグネチャを見れば、そのメソッドが値を読むだけか、変えるか、消費するかが分かります。Javaの `this` やPythonの `self` には、この区別がありません。
 
-#### 確認例3：一つの状態だけに注目する
+構造体の値を作るときは、すべてのフィールドを指定します。フィールドを取り出すときは、パターンで分解できます。
 
 <!-- standalone -->
 ```rust
-enum State { Pending, Failed { reason: String } }
+#[derive(Debug, Clone)]
+struct Window {
+    width: u32,
+    height: u32,
+    title: String,
+}
+
 fn main() {
-    let state = State::Failed { reason: String::from("入力不正") };
-    if let State::Failed { reason } = &state { println!("{reason}"); }
-    let other = State::Pending;
-    assert!(matches!(other, State::Pending));
+    let base = Window { width: 800, height: 600, title: "log".into() };
+    // ..base：残りのフィールドを base から取る。title（String）は移動するので clone しておく
+    let wide = Window { width: 1200, ..base.clone() };
+    // パターンで分解する。使わないフィールドは .. で無視する
+    let Window { width, height, .. } = &wide;
+    println!("{width}x{height}");
+    println!("{base:?}");
+    println!("{}", wide.title);
 }
 ```
 
-if letはFailedの場合だけの表示です。Pendingが来ても表示しないことが意図に合っているかを確認します。&stateを照合しているのでreasonは借りて読んでいます。失敗理由を所有する値として別の場所へ移す場合とは違います。
+`Self` は「この `impl` の対象の型」の別名です。`Record` と書いても同じ意味ですが、型の名前を変えたときに書き換える箇所が減ります。
 
-#### 確認例4：完了を作る場所を集める
+## 3. `derive`：よく使う trait を自動で実装する
+
+構造体を定義しただけでは、`==` で比べることも、`{:?}` で表示することもできません。`#[derive(...)]` を付けると、よく使う trait の実装をコンパイラが書きます。
+
+| derive | 使えるようになるもの | 条件 |
+| --- | --- | --- |
+| `Debug` | `{:?}` と `{:#?}` での表示、`assert_eq!` の失敗表示 | フィールドがすべて `Debug` |
+| `Clone` | `.clone()` で明示的に複製 | フィールドがすべて `Clone` |
+| `Copy` | 代入や引数渡しで、移動ではなく複製 | フィールドがすべて `Copy`（`String` や `Vec` があると不可） |
+| `PartialEq` / `Eq` | `==` と `!=` | フィールドがすべて比較可能 |
+| `Hash` | `HashMap` のキー、`HashSet` の要素 | `Eq` と一緒に使う |
+| `PartialOrd` / `Ord` | `<`、`sort()`、`BTreeMap` のキー | 宣言順・フィールド順で比べる |
+| `Default` | `Type::default()` | フィールドがすべて `Default` |
 
 <!-- standalone -->
-```rust
-#[derive(Debug, PartialEq)]
-enum State { Running, Done(usize) }
-fn finish(rows: &[u32]) -> State { State::Done(rows.len()) }
-fn main() {
-    let before = State::Running;
-    let after = finish(&[]);
-    assert!(matches!(before, State::Running));
-    assert_eq!(after, State::Done(0));
-}
-```
-
-完了の件数を作る処理を関数に置くと、その計算をテストできます。ただし公開enumの値を自由に作れる限り、この関数を経ずにDoneを作ることも可能です。補助関数があることと、唯一の生成経路を強制していることを分けて説明してください。
-
-## 9. 今回のAPIを一つずつ読む
-
-| API | 契約と実装上の要点 |
-| --- | --- |
-| `state_label` | 参照で状態を読み、全状態をmatchする。文字列リテラルを返すので所有するStringを作らない。 |
-| `completed_count` | DoneのcountだけSomeで返す。0も正常な完了件数なのでNoneへ置き換えない。 |
-| `finish` | 引数レコード列の長さをDoneのデータにする。Pending等のフラグと件数を別に持たない。 |
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
+enum Level {
     Info,
     Warn,
     Error,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
+
+#[derive(Debug, Clone, PartialEq, Default)]
+struct Stats {
+    lines: usize,
+    ratio: f64, // f64 は Eq を実装しないので、Stats にも Eq は付けられない
 }
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
+
+fn main() {
+    let a = Level::Warn;
+    let b = a; // Copy なので複製される
+    println!("{a:?} {b:?} {}", a == b);
+    println!("{}", Level::Info < Level::Error); // Ord は宣言順
+
+    let s = Stats::default(); // lines: 0, ratio: 0.0
+    let t = Stats { lines: 3, ..s.clone() }; // 残りのフィールドを s から取る
+    println!("{s:?} {t:?} {}", s == t);
+}
+```
+
+`Copy` を付けるかどうかは、意味で決めます。`Level` は小さな値で、複製しても困らないので `Copy` にしています。`Record` は `String` を持つので `Copy` にはできず、複製したいときは `.clone()` と書く必要があります。高くつく複製がコードに見える形で残る、というのが `Clone` と `Copy` を分けている理由です。
+
+`f64` を持つ構造体に `Eq` を付けられないのは、`f64` の `NaN` が自分自身と等しくないからです。`PartialEq` は「等しいかを判定できる」、`Eq` は「さらに、どの値も自分自身と等しい」という約束です。第6回では、このような標準 trait を自分で実装する方法を扱います。
+
+## 4. `enum` は状態ごとに違うデータを持てる
+
+第1節の `JobState` のように、Rustの `enum` の各値（バリアント）は、名前付きフィールド、タプル、データなしのいずれの形でもデータを持てます。
+
+![状態ごとに必要なデータを持つ。Pending / Running：完了件数を持たない。Done { count }：0件も正常な完了結果。Failed { reason }：失敗理由のStringを持つ](figures/state-data.png)
+
+図1：`JobState` の四つの状態と、それぞれが持つデータ。
+
+Java 21では、シールドインターフェースとレコードで同じ構造を書けます。`switch` のパターンマッチも、シールドされた型に対しては網羅性を検査します。
+
+<!-- compare -->
+```java
+class Main {
+    static String label(JobState s) {
+        return switch (s) {
+            case Pending p -> "pending";
+            case Running r -> "running";
+            case Done d -> "done:" + d.count();
+            case Failed f -> "failed:" + f.reason();
+        };
     }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
+
+    public static void main(String[] args) {
+        System.out.println(label(new Done(3)));
+        System.out.println(label(new Failed("入力不正")));
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum JobState {
+sealed interface JobState permits Pending, Running, Done, Failed {}
+record Pending() implements JobState {}
+record Running() implements JobState {}
+record Done(int count) implements JobState {}
+record Failed(String reason) implements JobState {}
+```
+
+型が五つに分かれるJavaと違い、Rustでは一つの `enum` の中にすべての状態が並びます。`enum` の値の大きさは、最も大きいバリアントの大きさに、どのバリアントかを示す小さな札（判別子）を足したものです。ヒープへの割り当ても間接参照もありません。
+
+`enum` にもメソッドを定義できます。
+
+<!-- standalone -->
+```rust
+enum JobState {
     Pending,
     Running,
     Done { count: usize },
     Failed { reason: String },
 }
-pub fn state_label(state: &JobState) -> &'static str {
-    match state {
+
+impl JobState {
+    // 終わった状態か。Done と Failed をまとめて扱う
+    fn is_terminal(&self) -> bool {
+        match self {
+            JobState::Done { .. } | JobState::Failed { .. } => true,
+            JobState::Pending | JobState::Running => false,
+        }
+    }
+}
+
+fn main() {
+    let states = [
+        JobState::Pending,
+        JobState::Running,
+        JobState::Done { count: 0 },
+        JobState::Failed { reason: "x".into() },
+    ];
+    let terminal = states.iter().filter(|s| s.is_terminal()).count();
+    println!("終わった状態: {terminal}");
+    if let JobState::Done { count } = &states[2] {
+        println!("完了件数: {count}");
+    }
+    if let JobState::Failed { reason } = &states[3] {
+        println!("失敗理由: {reason}");
+    }
+}
+```
+
+`|` は「どちらかのパターン」、`{ .. }` は「フィールドは見ない」という意味です。
+
+データを持たない `enum` には、全値の一覧を関連定数として持たせたり、文字列から作る関連関数を付けたりすることがよくあります。
+
+<!-- standalone -->
+```rust
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Level {
+    Info,
+    Warn,
+    Error,
+}
+
+impl Level {
+    // 関連定数：Level::ALL で全値を順に回せる
+    const ALL: [Level; 3] = [Level::Info, Level::Warn, Level::Error];
+
+    // 文字列から作る。知らない文字列なら None
+    fn parse(text: &str) -> Option<Self> {
+        match text {
+            "INFO" => Some(Level::Info),
+            "WARN" => Some(Level::Warn),
+            "ERROR" => Some(Level::Error),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Level::Info => "INFO",
+            Level::Warn => "WARN",
+            Level::Error => "ERROR",
+        }
+    }
+}
+
+fn main() {
+    for level in Level::ALL {
+        // as_str と parse が往復で一致することを確かめる
+        assert_eq!(Level::parse(level.as_str()), Some(level));
+        print!("{} ", level.as_str());
+    }
+    println!("\n{:?}", Level::parse("DEBUG"));
+}
+```
+
+## 5. `match` と網羅性
+
+`match` は、`enum` のすべてのバリアントを扱うことを要求します。一つでも漏れると E0004 になります（[rejected.rs](../examples/diagnostics/rejected.rs)）。
+
+![状態追加で確認したい場所。enumへ状態を追加：新しい選択肢が増える。全状態を明示するmatch：未対応ならコンパイラが指摘。_でまとめるmatch：追加後も意図どおりか人が確認](figures/match-exhaustive.png)
+
+図2：状態を追加したとき、全状態を明示した `match` はコンパイラが知らせてくれる。`_` でまとめた `match` は人が確かめる。
+
+この検査が最も役に立つのは、状態を後から追加したときです。`JobState` に `Cancelled` を足すと、`Cancelled` を扱っていない `match` がすべてコンパイルエラーとして列挙されます。修正すべき箇所の一覧をコンパイラが作ってくれるわけです。
+
+状態を持つ構造体の中で、`&mut self` から状態を次へ進めたいことがあります。`self.state` から古い状態を取り出す（所有権ごと移動する）には、代わりの値を置く必要があります。`std::mem::replace` はそのための関数です。
+
+<!-- standalone -->
+```rust
+#[derive(Debug)]
+enum JobState {
+    Pending,
+    Running { lines: Vec<String> },
+    Done { count: usize },
+}
+
+struct Job {
+    state: JobState,
+}
+
+impl Job {
+    fn feed(&mut self, line: &str) {
+        // Running のときだけ、中の Vec に追加する
+        if let JobState::Running { lines } = &mut self.state {
+            lines.push(line.to_string());
+        }
+    }
+
+    fn finish(&mut self) {
+        // 古い状態を取り出し、代わりに Pending を置く。古い状態の Vec を移動して使える
+        let old = std::mem::replace(&mut self.state, JobState::Pending);
+        self.state = match old {
+            JobState::Running { lines } => JobState::Done { count: lines.len() },
+            other => other, // Running 以外は変えない
+        };
+    }
+}
+
+fn main() {
+    let mut job = Job { state: JobState::Running { lines: Vec::new() } };
+    job.feed("INFO|a");
+    job.feed("ERROR|b");
+    job.finish();
+    if let JobState::Done { count } = job.state {
+        println!("完了: {count}件");
+    }
+}
+```
+
+ただし、`_ => ...` という「その他すべて」の腕があると、新しい状態はそこに吸い込まれ、エラーになりません。
+
+<!-- standalone -->
+```rust
+#[derive(Debug)]
+enum JobState {
+    Pending,
+    Running,
+    Done { count: usize },
+    Cancelled, // 後から追加した状態
+}
+
+// すべてを明示：Cancelled を足したとき、ここはエラーになって気付ける
+fn label(s: &JobState) -> &'static str {
+    match s {
         JobState::Pending => "pending",
         JobState::Running => "running",
+        JobState::Done { count: 0 } => "done (empty)", // リテラルのパターンも書ける
         JobState::Done { .. } => "done",
-        JobState::Failed { .. } => "failed",
+        JobState::Cancelled => "cancelled",
     }
 }
-pub fn completed_count(state: &JobState) -> Option<usize> {
-    match state {
-        JobState::Done { count } => Some(*count),
-        _ => None,
+
+// _ でまとめる：Cancelled を足してもエラーにならない。意図どおりかは人が確かめる
+fn has_result(s: &JobState) -> bool {
+    match s {
+        JobState::Done { .. } => true,
+        _ => false,
     }
 }
-pub fn finish(records: &[Record]) -> JobState {
-    JobState::Done {
-        count: records.len(),
+
+fn main() {
+    for s in [JobState::Pending, JobState::Running, JobState::Done { count: 1 }, JobState::Cancelled] {
+        println!("{s:?}: {} {}", label(&s), has_result(&s));
     }
 }
 ```
 
-### 実装を追う順序
+`_` を使ってよいのは、「`Done` かどうか」のように、問いそのものが一部のバリアントだけに関するときです。状態ごとに振る舞いが変わる処理では、すべてのバリアントを並べます。配布コードの `state_label` は前者、`completed_count` は後者の例です。
 
-#### state_label
+## 6. `Option`：値がないことを型で表す
 
-参照で状態を読み、全状態をmatchする。文字列リテラルを返すので所有するStringを作らない。
-
-#### completed_count
-
-DoneのcountだけSomeで返す。0も正常な完了件数なのでNoneへ置き換えない。
-
-#### finish
-
-引数レコード列の長さをDoneのデータにする。Pending等のフラグと件数を別に持たない。
-
-## 10. 動作例を入口から実行する
-
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
+Rustには `null` がありません。値がないかもしれない場所には `Option<T>` を使います。
 
 ```rust
-use lecture04_reference::*;
-fn main() {
-    let records = vec![Record::new(Level::Info, "起動".into())];
-    let state = finish(&records);
-    println!(
-        "state={} count={:?}",
-        state_label(&state),
-        completed_count(&state)
-    );
+enum Option<T> {
+    None,
+    Some(T),
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+`Option` も普通の `enum` です。`Option<usize>` を受け取った側は、`None` の場合を扱わないと中の `usize` を取り出せません。Javaの `NullPointerException` やPythonの `'NoneType' object has no attribute` に当たる誤りは、コンパイル時に止まります。
+
+特別な値で不在を表す書き方との違いを、完了件数で見ます。
+
+![未完了と0件の完了は違う。Pending：completed_count → None。Done { count: 0 }：completed_count → Some(0)。Done { count: 7 }：completed_count → Some(7)](figures/absence-zero.png)
+
+図3：「まだ数えていない」と「数えたら0件だった」は、`None` と `Some(0)` で区別される。
+
+<!-- standalone -->
+```rust
+// 特別な値で表す：-1 は「未完了」。0件の完了と未完了が別の値になるが、型からは分からない
+fn count_with_sentinel(done: bool, count: i64) -> i64 {
+    if done { count } else { -1 }
+}
+
+// Option で表す：未完了は None。0件の完了は Some(0)
+fn count_with_option(done: bool, count: usize) -> Option<usize> {
+    if done { Some(count) } else { None }
+}
+
+fn main() {
+    let total: i64 = [count_with_sentinel(true, 0), count_with_sentinel(false, 0)].iter().sum();
+    println!("特別な値をうっかり足すと: {total}"); // -1。誤りに気付けない
+
+    let counts = [count_with_option(true, 0), count_with_option(false, 0)];
+    // Option<usize> はそのままでは足せない。None をどう扱うかを書く必要がある
+    let done_total: usize = counts.iter().flatten().sum();
+    let pending = counts.iter().filter(|c| c.is_none()).count();
+    println!("完了分の合計: {done_total}, 未完了: {pending}");
+}
+```
+
+よくある誤解は、`Option` は「`null` に名前を付け替えただけ」だと思い込むことです。違いは、`Option<T>` と `T` が別の型であることです。`T` 型の変数には `None` が入らないので、`Option` でない値については「ないかもしれない」と疑う必要がありません。Javaの `Optional<T>` も同じ発想ですが、`Optional` 型の変数自体が `null` になりえます。
+
+`Option` の値の取り出し方は、第5回の `Result` とほぼ同じです。`match`、`if let`、`unwrap_or`、`map`、`?`（`Option` を返す関数の中で）が使えます。
+
+<!-- standalone -->
+```rust
+struct Config {
+    name: String,
+    workers: Option<usize>, // 設定されていないかもしれない
+}
+
+// Option を返す関数の中では ? が使える。None なら関数から None を返す
+fn first_char_upper(config: &Config) -> Option<char> {
+    let c = config.name.chars().next()?;
+    Some(c.to_ascii_uppercase())
+}
+
+fn main() {
+    let configs = [
+        Config { name: "batch".into(), workers: Some(4) },
+        Config { name: String::new(), workers: None },
+    ];
+    for c in &configs {
+        let workers = c.workers.unwrap_or(1); // なければ既定値 1
+        let label = c.workers.map(|n| format!("{n}並列")).unwrap_or_else(|| "既定".to_string());
+        println!("{workers} {label} {:?}", first_char_upper(c));
+    }
+}
+```
+
+## 7. パターンの書き方
+
+`match` 以外にも、パターンで値を取り出す書き方があります。
+
+| 書き方 | 使いどころ |
+| --- | --- |
+| `match` | すべての場合を扱う |
+| `if let P = v { .. } else { .. }` | 一つの形だけを取り出す |
+| `let P = v else { return .. };` | 形が合わなければ早く抜け、合えば以降で変数を使う |
+| `matches!(v, P)` | 形が合うかだけを `bool` で知る |
+| `if let P = v && 条件 { .. }` | 取り出しと条件をつなぐ（let チェーン、edition 2024） |
+
+<!-- standalone -->
+```rust
+#[derive(Debug)]
+enum JobState {
+    Pending,
+    Done { count: usize },
+    Failed { reason: String },
+}
+
+fn describe(state: &JobState) -> String {
+    // if let：Failed のときだけ取り出す
+    if let JobState::Failed { reason } = state {
+        return format!("失敗: {reason}");
+    }
+    // let-else：Done でなければ早く抜ける。以降は count を普通の変数として使える
+    let JobState::Done { count } = state else {
+        return "未完了".to_string();
+    };
+    format!("完了: {count}件")
+}
+
+fn main() {
+    let states = [
+        JobState::Pending,
+        JobState::Done { count: 0 },
+        JobState::Done { count: 4 },
+        JobState::Failed { reason: "入力不正".into() },
+    ];
+    for s in &states {
+        println!("{}", describe(s));
+    }
+
+    // matches!：ガード（if）付きで、形と条件を同時に見る
+    let nonempty = states.iter().filter(|s| matches!(s, JobState::Done { count } if *count > 0)).count();
+    println!("1件以上の完了: {nonempty}");
+
+    // let チェーン：if let と条件を && でつなぐ
+    if let Some(JobState::Done { count }) = states.get(1)
+        && *count == 0
+    {
+        println!("2番目は0件で完了");
+    }
+}
+```
+
+参照に対してパターンを当てると、中のフィールドは参照として束縛されます。`&JobState` に `JobState::Failed { reason }` を当てると、`reason` は `&String` です。これを「既定の束縛モード」と呼びます。借りているだけの値から所有権を取り出そうとすると、E0507 になります（[move_from_borrow.rs](../examples/diagnostics/move_from_borrow.rs)）。
+
+Rubyでは、Ruby 3から `case`/`in` でパターンマッチが書けます。ただし網羅性の検査はなく、どの腕にも合わなければ実行時に `NoMatchingPatternError` になります。
+
+<!-- compare -->
+```ruby
+def describe(state)
+  case state
+  in { status: :done, count: Integer => n } then "完了: #{n}件"
+  in { status: :failed, reason: String => r } then "失敗: #{r}"
+  in { status: :pending } then "未完了"
+  end
+end
+
+puts describe({ status: :done, count: 3 })
+puts describe({ status: :failed, reason: "入力不正" })
+begin
+  describe({ status: :running })
+rescue NoMatchingPatternError => e
+  puts "実行時に検出: #{e.class}"
+end
+```
+
+## 8. 不正な値を作らせない：スマートコンストラクタ
+
+`enum` で状態の組み合わせを制限しても、「ポート番号は0以外」「メッセージは空でない」のような値の範囲の制約は残ります。これを型で守るには、中身を非公開にした構造体と、検査をしてから値を作る関連関数（スマートコンストラクタ）を組み合わせます。
+
+<!-- standalone -->
+```rust
+mod config {
+    // フィールドが非公開なので、モジュールの外からは Port(..) と直接作れない
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct Port(u16);
+
+    impl Port {
+        // 作る道はここだけ。範囲の検査をここに集める
+        pub fn new(value: u16) -> Option<Port> {
+            if value == 0 { None } else { Some(Port(value)) }
+        }
+
+        pub fn get(self) -> u16 {
+            self.0
+        }
+    }
+}
+
+use config::Port;
+
+// Port を受け取る関数は、0 でないことを検査し直さなくてよい
+fn listen(port: Port) -> String {
+    format!("listening on {}", port.get())
+}
+
+fn main() {
+    match Port::new(8080) {
+        Some(p) => println!("{}", listen(p)),
+        None => println!("不正なポート"),
+    }
+    println!("{:?}", Port::new(0));
+}
+```
+
+モジュールの外で `config::Port(0)` と書くと、E0603 になります（[private_field.rs](../examples/diagnostics/private_field.rs)）。Rustの可視性はモジュール単位なので、同じモジュールの中なら非公開のフィールドにも触れます。モジュールについては第8回で詳しく扱います。
+
+この書き方の利点は、検査が一か所に集まることです。`Port` 型の値を持っていれば、それは検査を通った値です。Javaでもコンストラクタで検査して `private final` フィールドを持たせれば同じことができますが、Rustでは `null` の `Port` もないので、受け取る側の確認がさらに減ります。
+
+失敗の理由を伝えたいなら、`Option` ではなく第5回の `Result` を返します。
+
+## 9. 状態の遷移を型にする：型状態パターン
+
+`JobState` は「今どの状態か」を値で表しました。もう一歩進めると、「どの状態からどの状態へ移れるか」も型で表せます。状態を型引数にして、許される遷移だけをメソッドとして定義する書き方を、型状態（typestate）パターンと呼びます。
+
+<!-- standalone -->
+```rust
+use std::marker::PhantomData;
+
+// 状態を表す空の型
+struct Pending;
+struct Running;
+
+struct Job<S> {
+    name: String,
+    lines: usize,
+    _state: PhantomData<S>, // 大きさ0。S を型引数として使っている目印
+}
+
+impl Job<Pending> {
+    fn new(name: &str) -> Self {
+        Job { name: name.to_string(), lines: 0, _state: PhantomData }
+    }
+    // self を値で受け取る：開始すると、Pending の Job はもう使えない
+    fn start(self) -> Job<Running> {
+        Job { name: self.name, lines: self.lines, _state: PhantomData }
+    }
+}
+
+impl Job<Running> {
+    fn read(mut self, n: usize) -> Self {
+        self.lines += n;
+        self
+    }
+    fn finish(self) -> String {
+        format!("{}: {} lines", self.name, self.lines)
+    }
+}
+
+fn main() {
+    let report = Job::new("集計").start().read(3).read(2).finish();
+    println!("{report}");
+    // Job::new("x").finish(); // E0599：Pending の Job に finish はない
+    // Job::new("x").read(1);  // E0599：開始前には読めない
+}
+```
+
+開始前の `Job` で `finish` を呼ぶと、E0599 になります（[typestate.rs](../examples/diagnostics/typestate.rs)）。実行時に「まだ開始していません」というエラーを返す代わりに、そのような呼び出しをコンパイルできなくしています。`start` が `self` を値で受け取るので、開始した後で古い `Job<Pending>` を使い回すこともできません。
+
+型状態は強力ですが、状態が実行時の入力で決まる場合には使えません。ファイルを読んだ結果によって成功か失敗かが分かれるなら、その結果は `enum` で表すしかありません。動作例の [typestate](../examples/demo/src/bin/typestate.rs) は、型状態で組み立てたジョブの最後に、配布コードの `JobState` を返す形にしています。
+
+## 10. 設計の選び方
+
+ここまでの三つの書き方を並べます。
+
+| 書き方 | 防げる誤り | 防げない誤り | 向いている場面 |
+| --- | --- | --- | --- |
+| フラグと任意のフィールド | なし | 矛盾した組み合わせ、綴りの誤り | 使わない |
+| データを持つ `enum` | 矛盾した組み合わせ、扱い漏れ | 許されない遷移 | 状態が実行時に決まる |
+| 型状態 | 許されない遷移 | （状態が実行時に決まる場合は使えない） | 手順の順序が決まっている API |
+| スマートコンストラクタ | 範囲外の値 | （組み合わせの制約は別に要る） | 値に範囲や形式の制約がある |
+
+`bool` のフラグが増えると、表せる組み合わせは倍々に増えます。そのうち意味のあるものがいくつかを数えると、`enum` にすべき理由が見えます。
+
+<!-- standalone -->
+```rust
+// フラグ二つ：4通りの組み合わせのうち、started=false かつ done=true は意味がない
+struct FlagJob {
+    started: bool,
+    done: bool,
+}
+
+// enum：意味のある3通りだけ
+#[derive(Debug)]
+enum Stage {
+    NotStarted,
+    InProgress,
+    Finished,
+}
+
+fn to_stage(job: &FlagJob) -> Option<Stage> {
+    match (job.started, job.done) {
+        (false, false) => Some(Stage::NotStarted),
+        (true, false) => Some(Stage::InProgress),
+        (true, true) => Some(Stage::Finished),
+        (false, true) => None, // 矛盾した組み合わせ。enum では作れない
+    }
+}
+
+fn main() {
+    for (started, done) in [(false, false), (true, false), (true, true), (false, true)] {
+        let job = FlagJob { started, done };
+        println!("started={started} done={done} -> {:?}", to_stage(&job));
+    }
+}
+```
+
+どの書き方でも、型に書けない制約は残ります。「件数は入力の行数以下」のような関係は、テストで確かめます。型で守ること、テストで確かめること、レビューで見ることを分けて考えるのが、この講座全体を通した方針です。
+
+## 11. 配布コードを読む
+
+完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+
+| 名前 | 種類 | 役割 | この回の論点 |
+| --- | --- | --- | --- |
+| `Level` | `enum`（データなし） | 重要度 | `derive` 一式、`Copy` |
+| `Record` | `struct` | ログの一行 | 関連関数 `new`、メソッド `is_error` |
+| `JobState` | `enum`（データあり） | ジョブの状態 | 状態ごとのデータ |
+| `state_label` | 関数 | 表示用の名前 | すべてのバリアントを明示する `match` |
+| `completed_count` | 関数 | 完了件数 | `Option`、`_` を使ってよい場面 |
+| `finish` | 関数 | 完了状態を作る | 入力を借りて新しい状態を返す |
+
+`completed_count` でよくある誤りは、`Done` 以外のときに `Some(0)` を返すことです。「未完了」と「0件で完了」が区別できなくなります。`count_is_not_zero_sentinel` テストはこれを見つけます。
+
+`state_label` でよくある誤りは、`_ => "unknown"` の腕を足すことです。今はテストが通りますが、状態を追加したときにコンパイラが教えてくれなくなります。
 
 ```sh
 cargo run --locked --manifest-path lectures/04-types-and-state-modeling/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/04-types-and-state-modeling/examples/demo/Cargo.toml --bin typestate
 ```
 
-## 11. テストは何を確かめているか
+動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| テスト名 | 期待する振る舞い | 段階 |
+| プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
-| `pending_label` | Pendingのラベル | 授業内 |
-| `running_label` | Runningのラベル | 授業内 |
-| `count_is_not_zero_sentinel` | NoneとSome(0)の区別 | 授業内 |
-| `finish_empty` | 空列はDone(0) | 授業内 |
-| `finish_records` | 1件の完了 | 授業内 |
-| `done_label` | Doneのラベル | 授業内 |
-| `failed_label` | Failedのラベル | 事後課題 |
-| `failed_has_no_count` | 失敗に完了件数はない | 事後課題 |
-| `failed_reason_preserved` | 失敗理由の保持 | 事後課題 |
-| `nonzero_count` | 0以外の完了件数 | 事後課題 |
+| [derives](../examples/demo/src/bin/derives.rs) | 3 | `Clone`・`Copy`・`PartialEq`・`Hash`・`Ord` の効果 |
+| [patterns](../examples/demo/src/bin/patterns.rs) | 7 | `if let`、`let-else`、`matches!`、let チェーン |
+| [smart_constructor](../examples/demo/src/bin/smart_constructor.rs) | 8 | 非公開フィールドと検査付きの `new` |
+| [typestate](../examples/demo/src/bin/typestate.rs) | 9 | 型引数で状態の遷移を制限する |
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+## 12. テストは何を確かめているか
 
-### 実際のテストコード
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `pending_label` | `Pending` は `"pending"` | 表示名の取り違え | 授業内 |
+| `running_label` | `Running` は `"running"` | 同上 | 授業内 |
+| `count_is_not_zero_sentinel` | 未完了は `None`、0件の完了は `Some(0)` | 0を「なし」の代わりに使う | 授業内 |
+| `finish_empty` | 空の入力で `Done { count: 0 }` | 空を失敗として扱う | 授業内 |
+| `finish_records` | 1件で `Done { count: 1 }` | 件数を数えない | 授業内 |
+| `done_label` | 件数があっても `"done"` | 件数で表示を変える | 授業内 |
+| `failed_label` | `Failed` は `"failed"` | `Failed` を扱わない | 事後課題 |
+| `failed_has_no_count` | `Failed` の件数は `None` | 失敗を0件の完了とみなす | 事後課題 |
+| `failed_reason_preserved` | 理由がそのまま残る | 理由を固定の文字列に置き換える | 事後課題 |
+| `nonzero_count` | `Done { count: 7 }` で `Some(7)` | 件数を常に0や1で返す | 事後課題 |
 
-```rust
-use lecture04_reference::*;
+`count_is_not_zero_sentinel` は、一つのテストで二つの値を確かめています。`None` と `Some(0)` を同時に確かめることで、「`None` を返すべきところで0を返す」誤りと、その逆の誤りの両方を見つけます。
 
-#[test]
-fn pending_label() {
-    assert_eq!(state_label(&JobState::Pending), "pending");
-}
-#[test]
-fn running_label() {
-    assert_eq!(state_label(&JobState::Running), "running");
-}
-#[test]
-fn count_is_not_zero_sentinel() {
-    assert_eq!(completed_count(&JobState::Pending), None);
-    assert_eq!(completed_count(&JobState::Done { count: 0 }), Some(0));
-}
-#[test]
-fn finish_empty() {
-    assert_eq!(finish(&[]), JobState::Done { count: 0 });
-}
-#[test]
-fn finish_records() {
-    assert_eq!(
-        finish(&[Record::new(Level::Info, "起動".into())]),
-        JobState::Done { count: 1 }
-    );
-}
-#[test]
-fn done_label() {
-    assert_eq!(state_label(&JobState::Done { count: 2 }), "done");
-}
-#[test]
-fn failed_label() {
-    assert_eq!(
-        state_label(&JobState::Failed {
-            reason: "入力不正".into()
-        }),
-        "failed"
-    );
-}
-#[test]
-fn failed_has_no_count() {
-    assert_eq!(
-        completed_count(&JobState::Failed { reason: "x".into() }),
-        None
-    );
-}
-#[test]
-fn failed_reason_preserved() {
-    let state = JobState::Failed {
-        reason: "再試行".into(),
-    };
-    if let JobState::Failed { reason } = state {
-        assert_eq!(reason, "再試行")
-    } else {
-        panic!("wrong state")
-    }
-}
-#[test]
-fn nonzero_count() {
-    assert_eq!(completed_count(&JobState::Done { count: 7 }), Some(7));
-}
+## 13. 演習・事後課題・設計課題
+
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+
+```sh
+cd lectures/04-types-and-state-modeling/exercises/starter
+cargo test --locked count_is_not_zero_sentinel
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-## 12. 意図的なコンパイル失敗を読む
-
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
-
-```rust,compile_fail,E0004
-enum State{Pending,Done} fn label(s:State)->&'static str{match s{State::Pending=>"pending"}} fn main(){let _=label(State::Done);}
-```
-
-期待する診断はE0004です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
-
-第4回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+| ファイル | 規則 |
+| --- | --- |
+| [rejected.rs](../examples/diagnostics/rejected.rs) | `match` の扱い漏れ |
+| [move_from_borrow.rs](../examples/diagnostics/move_from_borrow.rs) | 借りた `enum` から所有権を取り出せない |
+| [private_field.rs](../examples/diagnostics/private_field.rs) | 非公開フィールドを持つ型はモジュールの外で直接作れない |
+| [typestate.rs](../examples/diagnostics/typestate.rs) | 許されない状態でのメソッド呼び出し |
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は、`Failed` を扱うテストを通すことと、状態を一つ追加してコンパイラが示した修正箇所を記録することです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+設計課題では、ジョブに「再試行」を加えます。失敗したジョブは最大3回まで再試行でき、3回失敗したら諦める、という仕様を、`JobState` の変更として設計してください。再試行の回数をどのバリアントに持たせるか、上限をどこで守るか（スマートコンストラクタか、遷移の関数か）を決め、理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+## 14. まとめと次回
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+今回の要点は三つです。
 
-事後課題：Failedのラベルと件数の扱いを完成させる。その後Cancelledという状態を自分で追加し、matchの修正箇所と追加テストを記録する。既存4件だけで追加状態の検証が済んだとは扱わない。
+- 状態ごとに必要なデータが違うなら、データを持つ `enum` で表す。矛盾した組み合わせは作れなくなる。
+- 値の不在は `Option` で表す。0や-1のような特別な値は、正常な値と区別できなくなる。
+- `match` はすべてのバリアントを明示すると、状態を追加したときにコンパイラが修正箇所を列挙してくれる。`_` は問いが一部のバリアントだけに関するときに使う。
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+今回扱わなかったものもあります。ジェネリックな `enum` の定義、`#[non_exhaustive]` 属性、`Box` を使った再帰的な `enum`（木構造）は、発展編の内容です。
 
-## 14. 説明できることと、次の課題
-
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
-
-今回の制約：公開フィールドの入力妥当性や、状態間の遷移規則までは強制していない。型状態パターンは発展内容。
-
-次へつながる問いは「エラー処理と入力境界を扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+次回はエラー処理です。今回の `Option` は「値がないかもしれない」を表しました。次回の `Result` は「失敗したかもしれない、その理由はこれ」を表します。`Failed { reason: String }` の `reason` を、文字列ではなく型で表すと何がよくなるかも考えます。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://doc.rust-lang.org/book/ch06-00-enums.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 5. Using Structs to Structure Related Data](https://doc.rust-lang.org/book/ch05-00-structs.html)：`struct`、メソッド、関連関数。
+- [The Rust Programming Language 6. Enums and Pattern Matching](https://doc.rust-lang.org/book/ch06-00-enums.html)：`enum`、`Option`、`match`、`if let`、`let-else`。
+- [The Rust Programming Language 19. Patterns and Matching](https://doc.rust-lang.org/book/ch19-00-patterns.html)：パターンの全構文。
+- [The Rust Reference: Patterns](https://doc.rust-lang.org/reference/patterns.html)：束縛モードと網羅性の正式な定義。
+- [std::option](https://doc.rust-lang.org/std/option/index.html)：`Option` のメソッド一覧。
+- [Rust API Guidelines: Type safety](https://rust-lang.github.io/api-guidelines/type-safety.html)：newtype と、意味のある型を使う指針。
