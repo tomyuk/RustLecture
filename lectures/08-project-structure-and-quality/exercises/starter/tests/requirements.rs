@@ -1,3 +1,4 @@
+//! 統合テスト：クレートの外から、公開 API と CLI（実行ファイル）を確かめる。
 use lecture08_starter::*;
 
 #[test]

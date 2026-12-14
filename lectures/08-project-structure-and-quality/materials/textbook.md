@@ -2,548 +2,758 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「変更と検証を続けられるプロジェクトにするにはどうするか。」です。ログの解析・集計・入出力をモジュールへ分け、コマンドの入口から成功と失敗を確認する。
+第7回までのコードは、一つの `lib.rs` に型と関数を並べていました。小さいうちはそれで困りませんが、解析・集計・入出力・CLIが同じファイルに混ざると、どこを変えるとどこに影響するかが見えにくくなります。今回の問いは「変更と検証を続けられるプロジェクトにするにはどうするか」です。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+前半はコードの置き場所の話です。Rustでは、モジュールで名前の範囲を区切り、`pub` で外から見える名前を選びます。既定ではすべて非公開で、公開するものだけに印を付けます。Pythonのアンダースコアの慣習や、Javaの `public`/`private` と比べると、公開の範囲をより細かく、しかもコンパイラが守る形で決められます。
 
-### 授業の配分
+後半は品質を保つ仕組みの話です。依存関係の版の決め方、三種類のテスト、ドキュメント、整形とLint、そしてそれらを誰の手元でも同じ結果で再現する方法を扱います。Rustでは、これらの多くがCargoという一つの道具にまとまっています。
+
+この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
 | 時間 | 内容 |
 | --- | --- |
-| 0〜15分 | 集計処理のレビュー |
-| 15〜40分 | モジュール、公開範囲、crate、依存関係 |
-| 40〜65分 | テストの配置、ドキュメント、整形、Clippy |
+| 0〜15分 | 第7回の確認：集計処理のレビュー |
+| 15〜40分 | package・crate・module、公開範囲、`use` と再公開、依存関係 |
+| 40〜65分 | 単体テスト・統合テスト・ドキュメントテスト、整形、Clippy |
 | 65〜105分 | 演習：プロジェクトの再構成と統合テスト |
-| 105〜120分 | 品質確認と最終課題の要件確認 |
+| 105〜120分 | 品質確認の手順と、最終課題の要件 |
 
-## 1. ファイル分割の前に、変更理由を分ける
+この回を終えると、次のことができるようになります。
 
-一つのmainへ引数処理、読取、解析、集計、表示を全部書くと、入力形式を変えるだけでも多くの行を読み直す必要が生じます。モジュールは行数を均等にするためでなく、責任と公開範囲を表すために使います。
+- package・crate・module の違いを説明し、ファイルとモジュールの対応を読める。
+- `pub`・`pub(crate)` と再公開で、公開APIと内部実装を分けられる。
+- 依存の版の書き方、`Cargo.lock`、feature の役割を説明できる。
+- 単体テスト・統合テスト・ドキュメントテストを、確かめたい入口に応じて使い分けられる。
+- 整形・Lint・テストを、手順として再現できる形にまとめられる。
 
-本教材はmodel、parser、engine、input、outputへ分けます。modelは意味のある型、parserは形式の検証、engineは件数計算、inputとoutputは外部との境界です。lib.rsはこれらを結ぶ公開入口とエラーの変換を持ちます。
+## 1. package・crate・module
 
-## 2. module、crate、package、workspace
+三つの言葉は、大きいほうから次のように入れ子になっています。
 
-moduleはcrate内部の名前と公開範囲を整理する単位です。crateはコンパイルの単位で、src/lib.rsはライブラリcrate、src/main.rsは実行crateの入口です。packageはCargo.tomlで設定するまとまりで、workspaceは複数packageの管理などに使います。
+| 単位 | 何か | 今回の例 |
+| --- | --- | --- |
+| package | `Cargo.toml` 一つで管理される単位。crate を一つ以上含む | `lecture08-reference` |
+| crate | コンパイルの単位。ライブラリ crate は一つまで、バイナリ crate は複数 | `src/lib.rs`（ライブラリ）、`src/main.rs`（バイナリ） |
+| module | crate の中の名前の区切り。木の形に入れ子になる | `parser`、`engine`、`input`、`output`、`model` |
 
-ファイルが一つ増えるたびに新しいcrateができるわけではありません。本回の独立したpackageには、内部モジュールを持つライブラリと、薄い実行プログラムがあります。講座全体のルートにはCargo.tomlを置いていないため、対象のmanifestを指定します。
+Pythonでは、ファイルが自動的にモジュールになり、ディレクトリと `__init__.py` がパッケージになります。Javaでは、ディレクトリの構造とパッケージ名を一致させ、配布単位は JAR です。Rustでは、ファイルを置いただけではモジュールになりません。親のモジュールに `mod parser;` と書いて、初めて `parser.rs` がモジュールの木に加わります。
+
+この「宣言しないと存在しない」という規則は、最初は手間に見えます。その代わり、`lib.rs` の `mod` 宣言を読めばクレートの構成が分かり、使われていないファイルが紛れ込むこともありません。
+
+## 2. モジュールの木とファイル
+
+モジュールは、ファイルに分けても、一つのファイルの中に書いても同じ意味になります。
+
+<!-- standalone -->
+```rust
+// 一つのファイルの中にモジュールを書く。ファイルに分けた場合と意味は同じ
+mod model {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub enum Level {
+        Info,
+        Error,
+    }
+}
+
+mod parser {
+    // super は親のモジュール（ここではクレートの根）
+    use super::model::Level;
+
+    pub fn parse_level(text: &str) -> Option<Level> {
+        match text {
+            "INFO" => Some(Level::Info),
+            "ERROR" => Some(Level::Error),
+            _ => None,
+        }
+    }
+}
+
+fn main() {
+    // パスで呼ぶ：モジュール名::関数名
+    println!("{:?}", parser::parse_level("ERROR"));
+    println!("{}", parser::parse_level("INFO") == Some(model::Level::Info));
+}
+```
+
+ファイルに分けるときの対応は次のとおりです。
+
+| 宣言を書く場所 | 宣言 | 中身を探すファイル |
+| --- | --- | --- |
+| `src/lib.rs` | `mod parser;` | `src/parser.rs` |
+| `src/lib.rs` | `mod engine;` | `src/engine.rs`（または `src/engine/mod.rs`） |
+| `src/engine.rs` | `mod rules;` | `src/engine/rules.rs` |
+
+配布コードは、五つのモジュールをすべて `src/` 直下のファイルに置いています。
 
 ![入力から出力まで、責任の境界を読む。main / input：引数・読取・終了コード。parser / engine：妥当性検証と集計を分ける。output / Write：結果を出し、失敗も返す](figures/module-boundaries.png)
 
-図：入力から出力まで、責任の境界を読む。
+図1：配布コードのモジュールと、それぞれの責任。
 
-## 3. 公開しないものを決める
+パスの書き方は三つあります。`crate::` はクレートの根から、`super::` は親のモジュールから、`self::` は今のモジュールからたどります。名前だけで呼べるのは、同じモジュールの中の名前と、`use` で取り込んだ名前だけです。兄弟のモジュールの関数を名前だけで呼ぶと E0425 になります（[missing_path.rs](../examples/diagnostics/missing_path.rs)）。
 
-lib.rsのmod parserは、parserモジュールを内部で宣言します。外へ見せたいParseErrorはpub useで再公開し、外側の利用者に内部のファイル構成を意識させずに使える入口を作ります。engine::summarizeはpub(crate)なので、同じcrateの中からだけ使えます。
+## 3. 公開範囲：既定は非公開
 
-pubを増やせば便利になるとは限りません。外部へ公開した名前と型は利用者の依存になります。内部を変更する自由を残したいなら、必要な入口だけを公開します。一方でテストのためだけに内部をすべて公開する方法も避けます。
+Rustでは、関数・型・モジュール・フィールドのすべてが、既定で非公開です。非公開の項目は、それを定義したモジュールと、その子孫のモジュールからだけ見えます。
 
-## 4. CLIは利用者との契約を持つ
+| 書き方 | 見える範囲 |
+| --- | --- |
+| （何も書かない） | 同じモジュールとその子孫 |
+| `pub(super)` | 親のモジュールまで |
+| `pub(crate)` | 同じクレートの中すべて |
+| `pub` | どこからでも（親のモジュールが公開されていれば、クレートの外からも） |
 
-このCLIはパスを一つだけ受け取ります。正常終了は0、読み取り・解析・出力の失敗は1、引数の数の不正は2です。集計結果は標準出力、説明すべき失敗は標準エラーへ書きます。利用者がパイプやスクリプトから扱う場合にも、この区別が役立ちます。
+<!-- standalone -->
+```rust
+mod engine {
+    pub struct Summary {
+        pub info: usize, // フィールドも個別に pub が要る
+        errors: usize,   // 非公開のフィールド
+    }
 
-パスはargs_osで受け取り、OsStringからPathへ渡します。OS上のパスが必ずUTF-8と仮定しないためです。今回はオプション構文を実装しておらず、渡された一つの引数はそのままパスとして扱います。
+    impl Summary {
+        // 非公開のフィールドを読むためのメソッドを公開する
+        pub fn errors(&self) -> usize {
+            self.errors
+        }
+    }
 
-![テストは異なる入口を確認する。公開関数のテスト：文字列入力と集計の契約。CLI統合テスト：終了コード・stdout・stderr。ドキュメントテスト：公開した使い方が動くか](figures/test-layers.png)
+    // クレートの中からは呼べるが、ライブラリの利用者には見えない
+    pub(crate) fn summarize(lines: &[&str]) -> Summary {
+        Summary {
+            info: count(lines, "INFO"),
+            errors: count(lines, "ERROR"),
+        }
+    }
 
-図：テストは異なる入口を確認する。
+    // engine の中だけで使う補助関数
+    fn count(lines: &[&str], prefix: &str) -> usize {
+        lines.iter().filter(|l| l.starts_with(prefix)).count()
+    }
+}
 
-## 5. 純粋な計算のテストと、入口のテスト
+fn main() {
+    let s = engine::summarize(&["INFO|a", "ERROR|b", "ERROR|c"]);
+    println!("info={} errors={}", s.info, s.errors());
+    // engine::count(..) は E0603、s.errors（フィールド）は E0616
+}
+```
 
-summarize_textは文字列だけで呼べるので、空入力や不正形式をファイルなしで確認できます。CLIの統合テストでは、ビルドされた実行ファイルを別プロセスで起動し、終了コード、標準出力、標準エラーを確かめます。片方だけではもう片方の契約を確認しきれません。
+`pub(super)` は、入れ子のモジュールで「親には見せるが、それより外には見せない」ときに使います。
 
-CARGO_BIN_EXE_から始まる環境変数は、Cargoが統合テストのビルド時に提供します。外からcargo runをさらに起動するより、対象の実行物を直接起動して結果を見る形にします。作業ディレクトリに偶然fixtureがあることへ依存しないよう、manifestの位置からパスを作ります。
+<!-- standalone -->
+```rust
+mod engine {
+    pub fn summarize(lines: &[&str]) -> usize {
+        rules::errors(lines) // 子モジュールの pub(super) 関数は、親から呼べる
+    }
 
-## 6. 単体・統合・ドキュメントテスト
+    mod rules {
+        // 親（engine）にだけ見せる。engine の外からは rules も errors も見えない
+        pub(super) fn errors(lines: &[&str]) -> usize {
+            lines.iter().filter(|l| l.starts_with("ERROR")).count()
+        }
+    }
+}
 
-単体テストは内部の小さな処理を確かめ、統合テストは公開APIや実行物の振る舞いを確かめます。ドキュメントテストは公開された使い方のコードをコンパイル・実行し、説明が実装とずれるのを検出します。
+fn main() {
+    println!("{}", engine::summarize(&["ERROR|a", "INFO|b", "ERROR|c"]));
+}
+```
 
-本例のlib.rs先頭にはsummarize_textを呼ぶドキュメント例があります。これは通常のcargo testで別に実行されるため、テスト結果には統合テスト10件とdoc-test1件が別々に出ます。「0 tests」の表示だけを見て、すべて確認できたと判断しないでください。
+非公開の関数を外から呼ぶと E0603（[rejected.rs](../examples/diagnostics/rejected.rs)）、非公開のフィールドを外から読むと E0616 になります（[private_field.rs](../examples/diagnostics/private_field.rs)）。
 
-## 7. 出力の失敗を出口まで扱う
+構造体を `pub` にしても、フィールドは非公開のままです。非公開のフィールドが一つでもあると、外からはその構造体を `Summary { .. }` と直接作れなくなります。第4回のスマートコンストラクタは、この性質を使っていました。
 
-ファイル入力と解析が成功しても、出力先が閉じられているなどで書き込みが失敗することがあります。run_pathは書き込みのResultを返し、mainは明示的にflushの失敗も扱います。stdoutの正常表示だけを成功の条件へしないためです。
+Pythonでは、名前の先頭にアンダースコアを付けて「内部用」と示しますが、あくまで慣習です。
 
-writer_failureのテストは、必ず失敗するWriteを使って本体の伝播を確認します。ただし実際のOSパイプや端末のすべての故障を再現したものではありません。どの境界の失敗を模擬したかを説明します。
+<!-- compare -->
+```python
+class Summary:
+    def __init__(self) -> None:
+        self.info = 0
+        self._errors = 0  # 内部用という慣習。外からも読み書きできる
 
-## 8. 最終課題への品質確認
+    def errors(self) -> int:
+        return self._errors
 
-最終課題では、コードが短いことより、再現できる実行手順と失敗時の振る舞いを評価します。cargo fmtは表記、Clippyは疑わしい書き方、testは具体的な契約を確認します。相互に役割が違います。
 
-本回のCLIは全体読取と固定の集計を行います。新しい形式や集計条件を足すとき、どのモジュールを変更するかを図で示し、公開入口の利用者へ何が変わるかを整理してください。ファイルを分けたことだけで責任が分離されたと採点しません。
+s = Summary()
+s._errors = 99  # 慣習に反するが、実行時には止まらない
+print(s.errors())
+```
+
+Rubyの `private` はメソッドの呼び出し方を制限しますが、`send` を使えば外から呼べます。
+
+<!-- compare -->
+```ruby
+class Engine
+  def summarize(lines) = count(lines, "ERROR")
+
+  private
+
+  def count(lines, prefix) = lines.count { |l| l.start_with?(prefix) }
+end
+
+engine = Engine.new
+p engine.summarize(%w[ERROR|a INFO|b])
+begin
+  engine.count(%w[ERROR|a], "ERROR")
+rescue NoMethodError => e
+  puts "private: #{e.class}"
+end
+p engine.send(:count, %w[ERROR|a], "ERROR") # send なら呼べてしまう
+```
+
+Javaの `private` は言語が守りますが、既定（何も書かない）はパッケージ内に公開される package-private です。Rustの既定は「モジュールの中だけ」なので、Javaより一段狭い範囲から始まります。
+
+<!-- compare -->
+```java
+class Main {
+    public static void main(String[] args) {
+        Engine engine = new Engine();
+        System.out.println(engine.count("INFO")); // 同じパッケージなので呼べる
+    }
+}
+
+class Engine {
+    int count(String level) { // 修飾子なし：同じパッケージに公開される
+        return level.length();
+    }
+}
+```
+
+## 4. `use` と再公開
+
+`use` は、長いパスに短い名前を付けて、今のモジュールに取り込みます。`pub use` は、取り込んだ名前をさらに外へ公開し直します（再公開）。
 
 ![内部の構成と、公開する名前を分ける。内部module：parser / engine / input / output。lib.rsの公開入口：summarize_text / run_path。外部の利用者：内部ファイルへ直接依存しない](figures/public-api.png)
 
-図：内部の構成と、公開する名前を分ける。
-
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：モジュールは同じcrateの中でも隠せる
+図2：内部のモジュールは非公開のまま、`lib.rs` で必要な名前だけを公開する。
 
 <!-- standalone -->
 ```rust
-mod engine { pub(crate) fn count(input: &[u32]) -> usize { input.len() } }
-pub fn summarize(input: &[u32]) -> usize { engine::count(input) }
-fn main() { assert_eq!(summarize(&[1, 2]), 2); }
+mod model {
+    #[derive(Debug)]
+    pub struct Record {
+        pub message: String,
+    }
+}
+
+mod parser {
+    use crate::model::Record; // crate:: はクレートの根から
+
+    pub fn parse(line: &str) -> Record {
+        Record { message: line.to_string() }
+    }
+}
+
+// 再公開：利用者は api::Record と書ける。model という内部の名前を知らなくてよい
+pub mod api {
+    pub use crate::model::Record;
+    pub use crate::parser::parse;
+}
+
+fn main() {
+    let record: api::Record = api::parse("INFO|起動");
+    println!("{}", record.message);
+}
 ```
 
-外に見せたい入口と、crateの内部で使う部品を分けています。engineを公開モジュールへ変えることは、単に別ファイルから呼ぶための必須操作ではありません。外部の利用者へその構成を約束したいかで公開範囲を決めます。
+配布コードの `lib.rs` は、`mod engine;` で非公開のモジュールを読み込み、`pub use engine::Summary;` で型だけを公開しています。利用者は `lecture08_reference::Summary` と書き、`engine` というモジュールの存在を知りません。そのため、後で `engine` を `stats` に改名しても、利用者のコードは変わりません。
 
-#### 確認例2：ReadとWriteの失敗を呼び出し元へ
+`use` のパスが存在しない名前を指していると E0432 になります（[unresolved_import.rs](../examples/diagnostics/unresolved_import.rs)）。ファイルを作ったのに `mod` 宣言を書き忘れた場合も、同じエラーになります。
+
+`use` の書き方にはいくつかの慣習があります。関数は親のモジュールまで取り込んで `parser::parse_text(..)` と呼び、型は型そのものを取り込んで `Record` と書くことが多いです。関数の出どころが呼び出し側で分かり、型の名前は短く保てるからです。
 
 <!-- standalone -->
 ```rust
-use std::io::{Read, Write};
-fn copy_text(input: &mut impl Read, output: &mut impl Write) -> std::io::Result<()> {
+// 複数の名前をまとめて取り込む。self はそのモジュール自身
+use std::collections::{self, HashMap};
+use std::fmt::Write as _; // trait のメソッドだけを使いたいときは、名前を _ にする
+
+fn main() {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    *counts.entry("INFO").or_insert(0) += 1;
+    let ordered: collections::BTreeMap<_, _> = counts.into_iter().collect();
+
     let mut text = String::new();
-    input.read_to_string(&mut text)?;
-    output.write_all(text.as_bytes())
-}
-fn main() {
-    let mut input = "記録".as_bytes();
-    let mut output = Vec::new();
-    copy_text(&mut input, &mut output).unwrap();
-    assert_eq!(output, "記録".as_bytes());
+    write!(text, "{ordered:?}").unwrap(); // fmt::Write の write_str を使う
+    println!("{text}");
 }
 ```
 
-小例は入出力の境界を差し替える考え方を示します。本教材のrun_pathはパスを受け取る入口を持ち、文字列から計算するsummarize_textも別に公開します。利用者に必要な入口を選ぶことと、内部のすべてを汎用化することは同じではありません。
+## 5. ライブラリとCLIを分ける
 
-#### 確認例3：利用者向けの入口で終了を区別する
+一つのpackageに `src/lib.rs` と `src/main.rs` の両方を置くと、ライブラリcrateとバイナリcrateが一つずつできます。バイナリ側からは、ライブラリを外部のクレートと同じように `lecture08_reference::run_path` と呼びます。
+
+この分け方の利点は、判断の中身をすべてライブラリに置けることです。`main` に残るのは、引数を読む、標準出力を確保する、結果を終了コードに変える、という外の世界との接続だけになります。ライブラリの関数は引数と戻り値で確かめられるので、テストが書きやすくなります。
 
 <!-- standalone -->
 ```rust
-fn exit_code(arguments: usize, success: bool) -> u8 {
-    if arguments != 1 { 2 } else if success { 0 } else { 1 }
-}
-fn main() {
-    assert_eq!(exit_code(0, false), 2);
-    assert_eq!(exit_code(1, false), 1);
-    assert_eq!(exit_code(1, true), 0);
-}
-```
+use std::io::{self, Write};
+use std::process::ExitCode;
 
-この純粋な小例だけでは、本物のCLIがその終了コードを返すことまでは確認できません。統合テストで実行ファイルを起動し、stdoutとstderrも合わせて確かめます。内部関数のテストと外からの契約のテストを分ける理由です。
-
-#### 確認例4：テスト専用の内部確認を置く
-
-<!-- standalone -->
-```rust
-fn count(input: &[u32]) -> usize { input.len() }
-#[cfg(test)]
-mod tests { use super::count; #[test] fn empty() { assert_eq!(count(&[]), 0); } }
-fn main() { assert_eq!(count(&[1]), 1); }
-```
-
-同じモジュールに置く単体テストは、非公開の処理も確認できます。外からの統合テストが必要とする公開入口とは役割が違います。テストのためだけに内部関数をpubへ変える前に、どの層から何を確認したいかを決めてください。
-
-## 9. 今回のAPIを一つずつ読む
-
-| API | 契約と実装上の要点 |
-| --- | --- |
-| `summarize_text` | parserへ文字列を渡し、成功したレコードをengineへ渡す。ファイルへ依存しない入口を公開する。 |
-| `run_path` | inputの読取、summarize_text、outputの書込を順に呼ぶ。解析前に成功メッセージを出力しない。 |
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### engine.rsの責任
-
-実ファイル：[src/engine.rs](../solutions/reference/src/engine.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-use crate::{Level, Record};
-#[derive(Debug, PartialEq, Eq)]
-pub struct Summary {
-    pub info: usize,
-    pub warn: usize,
-    pub error: usize,
-}
-pub(crate) fn summarize(records: &[Record]) -> Summary {
-    let mut s = Summary {
-        info: 0,
-        warn: 0,
-        error: 0,
-    };
-    for r in records {
-        match r.level {
-            Level::Info => s.info += 1,
-            Level::Warn => s.warn += 1,
-            Level::Error => s.error += 1,
-        }
-    }
-    s
-}
-```
-
-### input.rsの責任
-
-実ファイル：[src/input.rs](../solutions/reference/src/input.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-pub(crate) fn read(path: &std::path::Path) -> std::io::Result<String> {
-    std::fs::read_to_string(path)
-}
-```
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-//! 公開入口から集計する。
-//!
-//! ```
-//! let summary = lecture08_reference::summarize_text("INFO|ok").unwrap();
-//! assert_eq!(summary.info, 1);
-//! ```
-mod engine;
-mod input;
-mod model;
-mod output;
-mod parser;
-pub use engine::Summary;
-pub use model::{Level, Record};
-pub use parser::ParseError;
-
-use std::{fmt, io, path::Path};
-#[derive(Debug)]
-pub enum AppError {
-    Io(io::Error),
-    Parse(ParseError),
-}
-impl fmt::Display for AppError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io(e) => write!(f, "io: {e}"),
-            Self::Parse(e) => e.fmt(f),
-        }
-    }
-}
-impl std::error::Error for AppError {}
-impl From<io::Error> for AppError {
-    fn from(e: io::Error) -> Self {
-        Self::Io(e)
-    }
-}
-impl From<ParseError> for AppError {
-    fn from(e: ParseError) -> Self {
-        Self::Parse(e)
-    }
+// ライブラリ側：入出力の相手を引数で受け取る。テストでは Vec<u8> を渡せる
+fn run(lines: &[&str], out: &mut dyn Write) -> io::Result<usize> {
+    let errors = lines.iter().filter(|l| l.starts_with("ERROR")).count();
+    writeln!(out, "ERROR={errors}")?;
+    Ok(errors)
 }
 
-pub fn summarize_text(text: &str) -> Result<Summary, ParseError> {
-    Ok(engine::summarize(&parser::parse_text(text)?))
-}
-pub fn run_path(path: &Path, out: &mut dyn io::Write) -> Result<(), AppError> {
-    let text = input::read(path)?;
-    let summary = summarize_text(&text)?;
-    output::write_summary(out, &summary)?;
-    Ok(())
-}
-```
+// main 側：本物の標準出力を渡し、結果を終了コードにするだけ
+fn main() -> ExitCode {
+    let mut buffer = Vec::new();
+    run(&["ERROR|a"], &mut buffer).unwrap(); // テストと同じ形で確かめられる
+    assert_eq!(buffer, b"ERROR=1\n");
 
-### model.rsの責任
-
-実ファイル：[src/model.rs](../solutions/reference/src/model.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
-    Info,
-    Warn,
-    Error,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
-}
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
-    }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
-    }
-}
-```
-
-### output.rsの責任
-
-実ファイル：[src/output.rs](../solutions/reference/src/output.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-pub(crate) fn write_summary(
-    out: &mut dyn std::io::Write,
-    s: &crate::Summary,
-) -> std::io::Result<()> {
-    writeln!(out, "INFO={} WARN={} ERROR={}", s.info, s.warn, s.error)
-}
-```
-
-### parser.rsの責任
-
-実ファイル：[src/parser.rs](../solutions/reference/src/parser.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-use crate::{Level, Record};
-use std::fmt;
-#[derive(Debug, PartialEq, Eq)]
-pub struct ParseError {
-    pub line: usize,
-    pub reason: &'static str,
-}
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.reason)
-    }
-}
-impl std::error::Error for ParseError {}
-pub fn parse_text(text: &str) -> Result<Vec<Record>, ParseError> {
-    text.lines()
-        .enumerate()
-        .map(|(i, line)| {
-            let fail = |reason| ParseError {
-                line: i + 1,
-                reason,
-            };
-            let (level, message) = line
-                .split_once('|')
-                .ok_or_else(|| fail("missing delimiter"))?;
-            let level = match level {
-                "INFO" => Level::Info,
-                "WARN" => Level::Warn,
-                "ERROR" => Level::Error,
-                _ => return Err(fail("unknown level")),
-            };
-            if message.is_empty() {
-                return Err(fail("empty message"));
-            }
-            Ok(Record::new(level, message.to_owned()))
-        })
-        .collect()
-}
-```
-
-### 実装を追う順序
-
-#### summarize_text
-
-parserへ文字列を渡し、成功したレコードをengineへ渡す。ファイルへ依存しない入口を公開する。
-
-#### run_path
-
-inputの読取、summarize_text、outputの書込を順に呼ぶ。解析前に成功メッセージを出力しない。
-
-## 10. 動作例を入口から実行する
-
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
-
-```rust
-use std::io::Write;
-fn main() -> std::process::ExitCode {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 1 {
-        eprintln!("usage: log-summary PATH");
-        return std::process::ExitCode::from(2);
-    }
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
-    match lecture08_reference::run_path(std::path::Path::new(&args[0]), &mut out) {
-        Ok(()) => {
-            if let Err(e) = out.flush() {
-                eprintln!("output: {e}");
-                return std::process::ExitCode::from(1);
-            }
-            std::process::ExitCode::SUCCESS
-        }
+    match run(&["INFO|a", "ERROR|b"], &mut io::stdout()) {
+        Ok(_) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{e}");
-            std::process::ExitCode::from(1)
+            ExitCode::from(1)
         }
     }
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+統合テストから実行ファイルを起動する部分は、標準ライブラリの `std::process::Command` で書きます。次の例は、自分自身ではなく、どの環境にもある `rustc` を起動して、終了コードと標準出力を受け取ります。
+
+<!-- standalone -->
+```rust
+use std::process::Command;
+
+fn main() {
+    // 別のプロセスを起動し、終わるまで待って、出力をまとめて受け取る
+    let out = Command::new("rustc").arg("--version").output().expect("rustc を起動できる");
+    println!("success: {}", out.status.success()); // 終了コード 0 なら true
+    println!("code: {:?}", out.status.code());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    println!("starts with rustc: {}", stdout.starts_with("rustc "));
+    println!("stderr empty: {}", out.stderr.is_empty());
+}
+```
+
+配布コードの統合テストでは、`Command::new(env!("CARGO_BIN_EXE_lecture08-reference"))` として、Cargo がビルドしたこのpackageの実行ファイルを起動しています。
+
+配布コードの `run_path` が出力先を `&mut dyn io::Write` で受け取っているのも、同じ理由です。テストの `writer_failure` は、書き込みに必ず失敗する `Write` を渡して、失敗が `AppError::Io` として返ることを確かめています。
+
+`src/bin/` に置いたファイルは、それぞれ別のバイナリcrateになります。動作例の `examples/demo/src/bin/` にある三つのプログラムがその例で、`cargo run --bin semver` のように名前で選んで実行します。複数のバイナリがあるときは、`Cargo.toml` の `default-run` で `--bin` を省いたときの既定を決めます。
+
+## 6. 依存関係：版の範囲、`Cargo.lock`、feature
+
+外部のクレートは、`Cargo.toml` の `[dependencies]` に名前と版の要求を書いて使います。
+
+```toml
+[package]
+name = "log-summary"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"    # このクレートが必要とする最小の Rust の版
+
+[dependencies]
+clap = "4.5"             # ^4.5 と同じ：4.5.0 以上 5.0.0 未満
+serde = { version = "1", features = ["derive"] }
+```
+
+版の要求は、セマンティックバージョニング（semver）の互換性の約束に基づいて解釈されます。何も付けない書き方は `^` と同じで、「互換性を壊さない範囲の更新は受け入れる」という意味です。
+
+| 要求 | 許す範囲 | 考え方 |
+| --- | --- | --- |
+| `1.2.3`（`^1.2.3`） | `>=1.2.3, <2.0.0` | major が同じなら互換 |
+| `0.4.0`（`^0.4.0`） | `>=0.4.0, <0.5.0` | 0.x では minor の変更を互換性の破壊とみなす |
+| `~1.2.3` | `>=1.2.3, <1.3.0` | patch の更新だけ |
+| `=1.2.3` | `1.2.3` のみ | 固定する |
+
+`^` の規則は、「左から見て最初の0でない桁が変わったら互換性がない」と言い換えられます。
+
+<!-- standalone -->
+```rust
+// ^ の要求 req に対して、版 v が互換かどうか（プレリリース版は扱わない簡略版）
+fn caret_matches(req: (u64, u64, u64), v: (u64, u64, u64)) -> bool {
+    if v < req {
+        return false; // 要求より古い版は不可
+    }
+    match req {
+        (0, 0, patch) => v == (0, 0, patch),  // 0.0.z：その版だけ
+        (0, minor, _) => v.0 == 0 && v.1 == minor, // 0.y.z：minor が同じ
+        (major, _, _) => v.0 == major,         // x.y.z：major が同じ
+    }
+}
+
+fn main() {
+    let req = (1, 2, 3);
+    for v in [(1, 2, 3), (1, 9, 0), (2, 0, 0), (1, 2, 2)] {
+        println!("^1.2.3 と {v:?}: {}", caret_matches(req, v));
+    }
+    println!("^0.4.0 と (0, 5, 0): {}", caret_matches((0, 4, 0), (0, 5, 0)));
+}
+```
+
+動作例の [semver](../examples/demo/src/bin/semver.rs) は、この規則を小さく写したもので、候補の版のどれが要求を満たすかを表示します。この講座のCIでは、非同期ランタイムを `tokio = "=1.54.1"` と固定しています。教材の出力が版の更新で変わらないようにするためです。
+
+要求は範囲なので、そのままでは実行するたびに違う版が選ばれるかもしれません。`Cargo.lock` は、実際に選んだ版を一つずつ記録したファイルです。`--locked` を付けて実行すると、Cargo は `Cargo.lock` と違う版を選ぶ必要が出たときに、勝手に書き換えずに失敗します。アプリケーションでは `Cargo.lock` をリポジトリに含めて、誰の手元でも同じ版で動くようにします。この講座の全package が `Cargo.lock` を持ち、全コマンドに `--locked` を付けているのはこのためです。
+
+feature は、クレートの機能の一部を、使う側が選んで有効にする仕組みです。有効にしたかどうかは `#[cfg(feature = "名前")]` で分岐できます。
+
+<!-- standalone -->
+```rust
+// cfg は「この項目をコンパイルするかどうか」を決める。
+// rustc に --cfg 'feature="verbose"' を渡すと、上の関数が選ばれる（Cargo は --features で渡す）
+#[cfg(feature = "verbose")]
+fn banner() -> &'static str {
+    "詳細モード"
+}
+
+#[cfg(not(feature = "verbose"))]
+fn banner() -> &'static str {
+    "通常モード"
+}
+
+fn main() {
+    println!("{}", banner());
+    // cfg! は bool を返す。両方の分岐がコンパイルされ、値で選ぶ点が #[cfg] と違う
+    if cfg!(debug_assertions) {
+        println!("デバッグビルド");
+    } else {
+        println!("リリースビルド");
+    }
+}
+```
+
+動作例の `Cargo.toml` には `verbose = []` という feature を定義してあり、`cargo run --bin features --features verbose` で切り替えを確かめられます。
+
+依存は便利ですが、一つ足すとその依存先の依存も一緒に入ってきます。`cargo tree` で依存の木を表示し、何がどこから入っているかを確かめられます。依存を足すかどうかは、手で書く量、保守の状況、ライセンス、ビルド時間を比べて決めます。
+
+## 7. テストは三つの入口から
+
+Rustのテストは、置き場所によって三種類あります。
+
+![テストは異なる入口を確認する。公開関数のテスト：文字列入力と集計の契約。CLI統合テスト：終了コード・stdout・stderr。ドキュメントテスト：公開した使い方が動くか](figures/test-layers.png)
+
+図3：三種類のテストは、それぞれ違う入口からクレートを確かめる。
+
+| 種類 | 置き場所 | 見える範囲 | 確かめるもの |
+| --- | --- | --- | --- |
+| 単体テスト | 同じファイルの `#[cfg(test)] mod tests` | 非公開の項目も | 内部の関数の細かい振る舞い |
+| 統合テスト | `tests/*.rs`（一ファイルが一クレート） | 公開APIと実行ファイル | 利用者から見た契約 |
+| ドキュメントテスト | `///` の中のコードブロック | 公開API | 文書に書いた使い方が動くこと |
+
+単体テストは、テスト対象と同じファイルに子モジュールとして置きます。子モジュールなので、親の非公開の関数も呼べます。`#[cfg(test)]` が付いているので、`cargo build` では何もコンパイルされません。
+
+<!-- standalone -->
+```rust
+fn normalize(level: &str) -> String {
+    level.trim().to_ascii_uppercase()
+}
+
+fn main() {
+    println!("{}", normalize(" info "));
+}
+
+// cargo test のときだけコンパイルされる。rustc --test でも同じ
+#[cfg(test)]
+mod tests {
+    use super::*; // 親の非公開の関数も使える
+
+    #[test]
+    fn trims_and_uppercases() {
+        assert_eq!(normalize(" warn\n"), "WARN");
+    }
+
+    #[test]
+    #[should_panic] // パニックすることを期待するテスト
+    fn index_out_of_range() {
+        let v: Vec<u8> = Vec::new();
+        let _ = v[0];
+    }
+}
+```
+
+統合テストは `tests/` に置き、クレートの外から公開APIだけを使います。配布コードの [requirements.rs](../solutions/reference/tests/requirements.rs) がそれで、さらに `env!("CARGO_BIN_EXE_lecture08-reference")` で実行ファイルのパスを得て、CLIを別のプロセスとして起動しています。終了コード、標準出力、標準エラーの三つを確かめられるのは、この形だけです。
+
+ドキュメントテストは、`///` や `//!` の中に書いたコードブロックです。`cargo test` が一つずつ別のプログラムとしてコンパイルして実行します。文書の例が古くなって動かなくなる、という問題を防げます。配布コードの `summarize_text` の文書にある例は、そのままテストとして実行されます。
+
+Pythonの pytest や doctest、Javaの JUnit に相当する道具が、Rustでは言語とCargoに最初から入っています。テストのための追加のパッケージは要りません。
+
+## 8. コマンドライン引数
+
+配布コードのCLIは、引数がちょうど一つであることだけを確かめる単純なものです。オプションが増えると、手で書く解析は長くなります。
+
+<!-- standalone -->
+```rust
+#[derive(Debug, PartialEq)]
+struct Options {
+    json: bool,
+    path: String,
+}
+
+fn parse_args(args: &[&str]) -> Result<Options, String> {
+    let mut json = false;
+    let mut path = None;
+    for arg in args {
+        match *arg {
+            "--json" => json = true,
+            "-h" | "--help" => return Err("usage: log-summary [--json] PATH".into()),
+            flag if flag.starts_with('-') => return Err(format!("知らないオプション: {flag}")),
+            value if path.is_none() => path = Some(value.to_string()),
+            extra => return Err(format!("余分な引数: {extra}")),
+        }
+    }
+    let path = path.ok_or("PATH が要る")?;
+    Ok(Options { json, path })
+}
+
+fn main() {
+    println!("{:?}", parse_args(&["--json", "sample.log"]));
+    println!("{:?}", parse_args(&["sample.log", "extra"]));
+    println!("{:?}", parse_args(&["--verbose"]));
+}
+```
+
+実務では、この部分を clap というクレートで書くことが多いでしょう。構造体に `#[derive(clap::Parser)]` を付け、フィールドに属性を書くと、解析・`--help` の表示・誤りの報告が生成されます。Pythonの `argparse` やJavaの picocli に相当します。この講座の演習では外部クレートを使わないので、名前と役割の紹介にとどめます。動作例の [args](../examples/demo/src/bin/args.rs) は、手で書いた解析で `--json` と `--text` を受け付ける例です。
+
+終了コードは、成功が0、入力や出力の失敗が1、使い方の誤りが2、と分けています。シェルスクリプトやCIは、この数字で失敗の種類を判断します。
+
+## 9. ドキュメント
+
+`///` で始まるコメントは、直後の項目のドキュメントになります。`//!` は、それを含むモジュールやクレート自身のドキュメントです。どちらもMarkdownで書き、`cargo doc --open` でHTMLとして読めます。
+
+<!-- standalone -->
+```rust
+//! 単独で動く例。クレートの説明は //! で書く。
+
+/// 重要度を表す文字列を正規化する。
+///
+/// 前後の空白を取り、大文字にする。空の入力は `None`。
+///
+/// # 例
+///
+/// ~~~
+/// assert_eq!(normalize(" info "), Some("INFO".to_string()));
+/// ~~~
+pub fn normalize(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() { None } else { Some(trimmed.to_ascii_uppercase()) }
+}
+
+fn main() {
+    println!("{:?} {:?}", normalize(" warn"), normalize("  "));
+}
+```
+
+文書の中のコード例は、` ``` ` でも `~~~` でも囲めます（Markdownの二種類のコードブロック）。上の例は、本文のMarkdownの中に入れ子にするために `~~~` を使っています。
+
+文書と並んで、APIの使い方をコンパイラに伝える属性もあります。`#[must_use]` を付けた関数の戻り値を捨てると、警告が出ます。
+
+<!-- standalone -->
+```rust
+/// 集計結果。捨てられると意味がないので must_use を付ける。
+#[must_use = "集計結果を使わないなら、呼ぶ意味がない"]
+fn count_errors(lines: &[&str]) -> usize {
+    lines.iter().filter(|l| l.starts_with("ERROR")).count()
+}
+
+fn main() {
+    // count_errors(&["ERROR|a"]); // この行は「unused return value」の警告になる
+    let n = count_errors(&["ERROR|a", "INFO|b"]);
+    println!("{n}");
+}
+```
+
+`Result` 型そのものに `#[must_use]` が付いているので、失敗しうる関数の戻り値を捨てると警告が出ます。第5回で見た性質は、この属性によるものです。
+
+公開APIの文書には、何をするか、失敗するとき何を返すか（`# Errors`）、パニックするのはどんなときか（`# Panics`）、使い方の例（`# Examples`）を書くのが慣習です。
+
+配布コードの `Cargo.toml` には `[lints.rust]` に `missing_docs = "warn"` を設定してあります。公開した項目に文書がないと警告になり、Clippy を `-D warnings` で動かすCIでは失敗します。統合テストのファイルの先頭に `//!` の一行があるのは、テストのクレートもこの対象になるからです。
+
+## 10. 整形とLint
+
+`cargo fmt` はコードを標準の書式に整えます。書式の議論をなくし、差分を読みやすくするための道具なので、設定はほとんど変えずに使います。CIでは `cargo fmt --check` で、整形されていないコードを失敗にします。
+
+`cargo clippy` は、コンパイラより踏み込んだ検査（Lint）を行います。誤りの疑いがある書き方、もっと簡潔に書ける書き方、遅い書き方を指摘します。この講座の改稿でも、`unwrap_or_else(|_| 0)` を `unwrap_or(0)` にせよ、という指摘を受けて直した箇所があります。
+
+Lintの水準は、`Cargo.toml` の `[lints]` 表でpackageごとに決められます。
+
+```toml
+[lints.rust]
+unsafe_code = "forbid"   # unsafe を書けない。この講座の全 package の設定
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "warn"     # 例：unwrap を使った箇所を警告する
+```
+
+個別の箇所でLintを抑えるときは、`#[allow(..)]` より `#[expect(..)]` を使います。`expect` は「ここで警告が出るはずだ」という宣言で、後でコードが変わって警告が出なくなると、今度は `expect` 自体が警告になります。抑制が理由を失ったまま残るのを防げます。
+
+<!-- standalone -->
+```rust
+// 配布用の未完成コードなど、警告が出ると分かっている場所に理由を添えて付ける
+#[expect(dead_code, reason = "第8回の演習で使う予定の関数")]
+fn not_yet_used() {}
+
+fn main() {
+    println!("expect は、警告が消えたら自分が警告になる");
+}
+```
+
+この講座の `starter` が `#[allow(unused_variables)]` を使っているのは、学習者が実装した後に抑制が要らなくなるからです。`expect` にすると、実装した時点で警告が出て、抑制を外すよう促されます。どちらを選ぶかは、抑制を残してよいかどうかで決めます。
+
+## 11. 品質確認を手順にする
+
+ここまでの道具を、誰が実行しても同じ結果になる手順にまとめます。
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo doc --locked --no-deps
+```
+
+`--all-targets` は、ライブラリとバイナリだけでなく、テストや例もClippyの対象にします。`-D warnings` は警告を失敗として扱います。Rust の版も固定しないと、新しい版で増えた Lint によって、昨日通った CI が今日失敗することがあります。この講座の CI は Rust 1.95.0 に固定し、[ci.py](../../../shared/scripts/ci.py) で全回の package に上の手順を当てています。
+
+`rust-version` は、そのクレートが動く最小の Rust の版を宣言するものです。それより古い Rust でビルドしようとすると、Cargo が分かりやすいエラーを出します。edition 2024 は Rust 1.85 以上が必要なので、配布コードには `rust-version = "1.85"` を書いてあります。
+
+## 12. 配布コードを読む
+
+完成例は [solutions/reference/src/](../solutions/reference/src/lib.rs) にあります。
+
+| ファイル | 公開範囲 | 役割 | 依存するもの |
+| --- | --- | --- | --- |
+| `lib.rs` | 公開入口 | 再公開、`AppError`、`summarize_text`、`run_path` | 全モジュール |
+| `model.rs` | 型を `pub use` で公開 | `Level`、`Record` | なし |
+| `parser.rs` | `ParseError` だけ公開 | テキストを `Record` の列に | `model` |
+| `engine.rs` | `Summary` だけ公開 | 件数を数える | `model` |
+| `input.rs` | 非公開（`pub(crate)`） | ファイルを読む | 標準ライブラリ |
+| `output.rs` | 非公開（`pub(crate)`） | 結果を書く | `engine` の `Summary` |
+| `main.rs` | バイナリ | 引数と終了コード | ライブラリの公開API |
+
+依存の向きが一方向になっていることに注目します。`model` はどこにも依存せず、`parser` と `engine` は `model` だけに依存し、入出力は端に置かれています。解析の規則を変えるなら `parser.rs` だけ、表示形式を変えるなら `output.rs` だけを見ればよい、という構成です。
+
+依存の向きを保つために、trait を使って向きを逆にすることもできます。集計の側が「入力から行をもらう」という trait を定義し、ファイルを読む側がそれを実装すれば、集計はファイルの存在を知らずに済みます。
+
+<!-- standalone -->
+```rust
+mod engine {
+    // engine が「必要な操作」を定義する。入力の実装は知らない
+    pub trait LineSource {
+        fn lines(&self) -> Vec<String>;
+    }
+
+    pub fn count_errors(source: &dyn LineSource) -> usize {
+        source.lines().iter().filter(|l| l.starts_with("ERROR")).count()
+    }
+}
+
+mod input {
+    use crate::engine::LineSource; // input が engine に依存する（逆向きにはならない）
+
+    pub struct Fixed(pub Vec<&'static str>);
+
+    impl LineSource for Fixed {
+        fn lines(&self) -> Vec<String> {
+            self.0.iter().map(|s| s.to_string()).collect()
+        }
+    }
+}
+
+fn main() {
+    let source = input::Fixed(vec!["ERROR|a", "INFO|b", "ERROR|c"]);
+    println!("{}", engine::count_errors(&source));
+}
+```
+
+第6回の `SummarySink` は、出力の側でこれと同じことをしていました。配布コードの `input.rs` は小さいので trait にしていませんが、テストでファイルを使わずに入力を差し替えたくなったら、この形に変えます。
+
+`run_path` でよくある誤りは、`summarize_text` を使わずに `parser` と `engine` を直接呼ぶことです。動きは同じですが、公開入口が二つの経路を持つことになり、片方だけ直す誤りが起きやすくなります。
+
+`main.rs` でよくある誤りは、`out.flush()` の結果を無視することです。標準出力がパイプで、受け手が先に終了していると、`flush` で初めて書き込みの失敗が分かることがあります。
 
 ```sh
 cargo run --locked --manifest-path lectures/08-project-structure-and-quality/examples/demo/Cargo.toml -- shared/data/sample.log
+cargo run --locked --manifest-path lectures/08-project-structure-and-quality/examples/demo/Cargo.toml --bin semver
 ```
 
-第8回の実行には入力パスが一つ必要です。上の例は共通のサンプルを指定しています。パスを省略した場合の使用法の表示と終了2も、統合テストで別に確認します。
+動作例には、本文の節に対応する実行プログラムが三つあります。
 
-## 11. テストは何を確かめているか
-
-| テスト名 | 期待する振る舞い | 段階 |
+| プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
-| `text_summary` | 文字列からの集計 | 授業内 |
-| `empty_text` | 空文字列の集計 | 授業内 |
-| `parse_failure` | 不正行の位置 | 授業内 |
-| `cli_success` | CLIの正常出力と終了0 | 授業内 |
-| `cli_bad_input` | 不正入力の終了1とstderr | 授業内 |
-| `cli_usage` | 引数不足の終了2 | 授業内 |
-| `missing_file` | ファイル不在の終了1 | 事後課題 |
-| `too_many_args` | 引数過多の終了2 | 事後課題 |
-| `writer_failure` | Writer失敗の伝播 | 事後課題 |
-| `empty_file` | 空ファイルの0件出力 | 事後課題 |
+| [semver](../examples/demo/src/bin/semver.rs) | 6 | `^`・`~`・`=` が許す版の範囲 |
+| [features](../examples/demo/src/bin/features.rs) | 6 | `#[cfg(feature)]`、`cfg!`、`CARGO_PKG_*` |
+| [args](../examples/demo/src/bin/args.rs) | 8 | 手書きの引数解析と終了コード |
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+## 13. テストは何を確かめているか
 
-### 実際のテストコード
+統合テスト [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。加えて、`parser.rs` に単体テストが2件、`lib.rs` にドキュメントテストが2件あります。
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `text_summary` | 公開関数で集計できる | 集計を呼ばない | 授業内 |
+| `empty_text` | 空のテキストは全部0 | 空を失敗にする | 授業内 |
+| `parse_failure` | 不正な行の番号が返る | 解析の失敗を捨てる | 授業内 |
+| `cli_success` | 終了コード0、標準出力に一行、標準エラーは空 | 結果を標準エラーに書く | 授業内 |
+| `cli_bad_input` | 終了コード1、標準出力は空、標準エラーに行番号 | 部分的な結果を出力する | 授業内 |
+| `cli_usage` | 引数なしで終了コード2 | 使い方の誤りを1にする | 授業内 |
+| `missing_file` | ファイルなしで終了コード1 | パニックする（終了コード101） | 事後課題 |
+| `too_many_args` | 引数二つで終了コード2 | 余分な引数を無視する | 事後課題 |
+| `writer_failure` | 書き込みの失敗が `AppError::Io` | 書き込みの結果を捨てる | 事後課題 |
+| `empty_file` | 空のファイルで全部0を出力 | 空のファイルを失敗にする | 事後課題 |
 
-```rust
-use lecture08_reference::*;
+`starter` の初期状態では `cli_usage` だけが成功します。引数の数の検査は `main.rs` に配布済みで、`run_path` を呼ぶ前に終わるからです。この1件の成功を、未実装の部分の完成と取り違えないように注意します。
 
-#[test]
-fn text_summary() {
-    assert_eq!(summarize_text("INFO|a\nERROR|b").unwrap().error, 1);
-}
-#[test]
-fn empty_text() {
-    assert_eq!(summarize_text("").unwrap().info, 0);
-}
-#[test]
-fn parse_failure() {
-    assert_eq!(summarize_text("x").unwrap_err().line, 1);
-}
-fn command() -> std::process::Command {
-    std::process::Command::new(env!("CARGO_BIN_EXE_lecture08-reference"))
-}
-#[test]
-fn cli_success() {
-    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/sample.log");
-    let out = command().arg(file).output().unwrap();
-    assert!(out.status.success());
-    assert_eq!(out.stdout, b"INFO=1 WARN=1 ERROR=1\n");
-    assert!(out.stderr.is_empty());
-}
-#[test]
-fn cli_bad_input() {
-    let dir = TempDir::new();
-    let path = dir.0.join("bad");
-    std::fs::write(&path, "BAD|x").unwrap();
-    let out = command().arg(path).output().unwrap();
-    assert_eq!(out.status.code(), Some(1));
-    assert!(out.stdout.is_empty());
-    assert!(String::from_utf8(out.stderr).unwrap().contains("line 1"));
-}
-#[test]
-fn cli_usage() {
-    let out = command().output().unwrap();
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-}
-#[test]
-fn missing_file() {
-    let dir = TempDir::new();
-    let out = command().arg(dir.0.join("missing")).output().unwrap();
-    assert_eq!(out.status.code(), Some(1));
-}
-#[test]
-fn too_many_args() {
-    let out = command().args(["one", "two"]).output().unwrap();
-    assert_eq!(out.status.code(), Some(2));
-}
-#[test]
-fn writer_failure() {
-    struct Broken;
-    impl std::io::Write for Broken {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("blocked"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/sample.log");
-    assert!(matches!(run_path(&path, &mut Broken), Err(AppError::Io(_))));
-}
-#[test]
-fn empty_file() {
-    let dir = TempDir::new();
-    let path = dir.0.join("empty");
-    std::fs::write(&path, "").unwrap();
-    let out = command().arg(path).output().unwrap();
-    assert!(out.status.success());
-    assert_eq!(out.stdout, b"INFO=0 WARN=0 ERROR=0\n");
-}
+## 14. 演習・事後課題・設計課題
 
-struct TempDir(std::path::PathBuf);
-impl TempDir {
-    fn new() -> Self {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rustlecture-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-}
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` の統合テストは1件成功・5件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+
+```sh
+cd lectures/08-project-structure-and-quality/exercises/starter
+cargo test --locked --test requirements cli_success
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-## 12. 意図的なコンパイル失敗を読む
-
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
-
-```rust,compile_fail,E0603
-mod hidden{fn parse(){}} fn main(){hidden::parse();}
-```
-
-期待する診断はE0603です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
-
-第8回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+| ファイル | 規則 |
+| --- | --- |
+| [rejected.rs](../examples/diagnostics/rejected.rs) | 非公開の関数はモジュールの外から呼べない |
+| [private_field.rs](../examples/diagnostics/private_field.rs) | 構造体が公開でもフィールドは非公開 |
+| [unresolved_import.rs](../examples/diagnostics/unresolved_import.rs) | `use` のパスが存在しない |
+| [missing_path.rs](../examples/diagnostics/missing_path.rs) | 兄弟モジュールの関数は名前だけでは呼べない |
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は、残りの統合テストを通すことと、READMEに実行方法・入力形式・失敗時の動作を書くことです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+設計課題では、出力形式に JSON を加えます。`--json` オプションを受け付け、`{"info":1,"warn":1,"error":1}` を出力する機能を、どのモジュールに置くか、公開APIをどう変えるか（`run_path` に引数を足すか、新しい関数を作るか）を決めてください。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
-初期状態はcheck成功、testは1件成功・5件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+## 15. まとめと次回
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+今回の要点は三つです。
 
-事後課題：missing_file、too_many_args、writer_failure、empty_fileを有効化し、READMEに実行方法、入力形式、終了コード、既知の制約を書く。最終課題の受け入れ条件に照らして不足を一つ補う。
+- モジュールは `mod` で宣言して初めて存在する。項目は既定で非公開で、`pub`・`pub(crate)` と `pub use` で公開する名前を選ぶ。
+- 判断の中身はライブラリに、外の世界との接続は `main` に置く。依存の向きを一方向にすると、変更の影響範囲が読める。
+- 版の要求・`Cargo.lock`・`--locked`・Rust の版の固定で、誰の手元でも同じ結果を再現する。テストは単体・統合・ドキュメントの三つの入口から確かめる。
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+今回扱わなかったものもあります。ワークスペースによる複数packageの管理、ビルドスクリプト（`build.rs`）、手続き的マクロ、crates.io への公開は、発展編の内容です。
 
-## 14. 説明できることと、次の課題
-
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
-
-今回の制約：高度なオプション解析、巨大入力の逐次処理、配布バイナリの作成、OSごとの全条件の検証は含めない。
-
-次へつながる問いは「並行処理と共有状態を扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+次回は並行処理です。今回の `run_path` は一つのファイルを読みました。複数のファイルを同時に読むとき、データをどうスレッドへ渡し、結果をどう集めるかを考えます。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 7. Managing Growing Projects with Packages, Crates, and Modules](https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html)：package・crate・module、公開範囲、`use`。
+- [The Rust Programming Language 11. Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html)：単体テストと統合テスト。
+- [The Cargo Book: Specifying Dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html)：版の要求の書き方。
+- [The Cargo Book: Features](https://doc.rust-lang.org/cargo/reference/features.html)：feature の定義と有効化。
+- [The Cargo Book: The Manifest Format（lints、rust-version）](https://doc.rust-lang.org/cargo/reference/manifest.html)：`[lints]` 表と `rust-version`。
+- [The rustdoc book: Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html)：ドキュメントテスト。
+- [Clippy の Lint 一覧](https://rust-lang.github.io/rust-clippy/master/index.html)：Clippy が指摘する項目。
+- [clap](https://docs.rs/clap)：第8節で紹介した引数解析のクレート。

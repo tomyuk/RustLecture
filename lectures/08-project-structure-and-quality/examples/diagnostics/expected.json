@@ -1,3 +1,6 @@
 {
-  "rejected.rs": "E0603"
+  "rejected.rs": "E0603",
+  "unresolved_import.rs": "E0432",
+  "private_field.rs": "E0616",
+  "missing_path.rs": "E0425"
 }

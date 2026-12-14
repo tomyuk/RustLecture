@@ -2,9 +2,11 @@
 name="lecture08-reference"
 version="0.1.0"
 edition="2024"
+rust-version="1.85"
 publish=false
 
 [workspace]
 
 [lints.rust]
 unsafe_code = "forbid"
+missing_docs = "warn"

@@ -2,9 +2,16 @@
 name="lecture08-demo"
 version="0.1.0"
 edition="2024"
+rust-version="1.85"
 publish=false
+default-run="lecture08-demo"
 
 [workspace]
 
 [lints.rust]
 unsafe_code = "forbid"
+missing_docs = "warn"
+
+[features]
+# cargo run --features verbose で有効になる。依存クレートを足さない、名前だけの機能。
+verbose = []

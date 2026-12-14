@@ -37,16 +37,35 @@ INFO=2 WARN=1 ERROR=1
 
 動作例の通常テストは10件。第8回には公開文書のdoc-testも1件ある。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
 
+
+## 2.5 本文の節に対応する実行例
+
+- `args`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin args`
+- `features`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin features`
+- `semver`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin semver`
+
+実行する前に出力を予測し、ソースのコメントと照らし合わせる。
+
 ## 3. コンパイル診断を予測してから見る
 
-examples/diagnostics/rejected.rsを開き、可否、問題になりそうな行、その理由を書く。その後、次を実行する。意図的に失敗するコマンドである。
+examples/diagnostics/ には意図的にコンパイルできない例が4つある。各ファイルの先頭コメントに期待する診断が書いてあるので、まず本体だけを読み、拒否される行と理由を予測して書く。その後、次を実行する。意図的に失敗するコマンドである。
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  echo "== $file"
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-期待する診断はE0603。修正用のコピーを作り、本文の独立した確認例や完成例と比較して直す。拒否された規則を説明し、単に警告や検査を消す方法で終わらせない。
+| ファイル | 期待する診断 |
+| --- | --- |
+| `rejected.rs` | E0603 |
+| `unresolved_import.rs` | E0432 |
+| `private_field.rs` | E0616 |
+| `missing_path.rs` | E0425 |
+
+修正はコピーで行い、配布用の失敗例は残す。エラーが消えたことだけでなく、元の意図を保っているかを説明する。
 
 ## 4. スターターの初期状態を確認する
 
