@@ -15,7 +15,7 @@ Checks, in order:
 - style (warning only): density of defensive negations and imperative endings.
 """
 from pathlib import Path
-import argparse,json,re,shutil,struct,subprocess,tempfile
+import argparse,json,os,re,shutil,struct,subprocess,tempfile
 BASE=Path(__file__).resolve().parents[2]
 BOILERPLATE=[
     'まず呼び出し元が用意する入力と、その所有・借用の形を確認します',
@@ -110,6 +110,21 @@ def main():
     for image in (root/'materials/figures').rglob('*.png'):
         data=image.read_bytes();w,h=struct.unpack('>II',data[16:24]);record('PNG:'+image.name,data[:8]==b'\x89PNG\r\n\x1a\n' and w>0 and h>0);image_count+=1
     record('at least 3 diagrams',image_count>=3)
+    # Design-task acceptance tests (M5) must compile against the starter's binary and fail there:
+    # they describe behaviour the learner adds. Checked on a throwaway copy of the starter.
+    acceptance=root/'exercises/design/acceptance.rs'
+    if acceptance.exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            copy=Path(tmp)/'starter'
+            shutil.copytree(root/'exercises/starter',copy,ignore=shutil.ignore_patterns('target'))
+            shutil.copy(acceptance,copy/'tests/design.rs')
+            env_target=str(root/'exercises/starter/target')
+            r=subprocess.run(['cargo','test','--locked','--offline','--test','design'],cwd=copy,text=True,capture_output=True,timeout=300,env={**os.environ,'CARGO_TARGET_DIR':env_target})
+            out=r.stdout+r.stderr
+            compiled='test result:' in out
+            record('design acceptance compiles and is red on starter',compiled and r.returncode!=0,out[-2000:] if not compiled or r.returncode==0 else '')
+        r=run(['rustfmt','--edition','2024','--check',str(acceptance)])
+        record('design acceptance formatted',r.returncode==0,r.stdout+r.stderr)
     record('18 slide pages',len(re.findall(r'^## \d+\.',(root/'materials/slides.md').read_text(),re.M))==18)
     report={'lesson':n,'passed':all(c['passed'] for c in checks),'checks':len(checks),'warnings':warnings,'results':checks}
     if args.report:args.report.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
