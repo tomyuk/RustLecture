@@ -1,7 +1,15 @@
 //! 第5節：順に await する場合と、重ねる場合の時間を、仮想時刻で比べる。
-use lecture10_demo::wait_value;
 use std::time::Duration;
-use tokio::time::Instant;
+use tokio::time::{Instant, sleep};
+
+/// `delay` だけ待ってから `value` を返す。
+///
+/// `tokio::time::sleep` は「この時刻まで起こさないで」とランタイムに登録して譲る。
+/// 待っている間、スレッドはほかのタスクを進められる（`std::thread::sleep` とは違う）。
+async fn wait_value(value: u32, delay: Duration) -> u32 {
+    sleep(delay).await;
+    value
+}
 
 fn main() {
     // start_paused(true)：時刻を止めた状態で始める。全タスクが待ちに入ると、
