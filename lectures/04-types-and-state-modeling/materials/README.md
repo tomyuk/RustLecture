@@ -8,4 +8,4 @@
 
 講座ルートからpython3 lectures/04-types-and-state-modeling/scripts/render-materials.pyでPNGを再生成し、python3 lectures/04-types-and-state-modeling/scripts/verify-materials.pyで配布時の初期状態を確認する。
 
-図の編集情報はfigures/figure-specs.json、表の元データはfigures/tables/table-*.md。図の描画にはshared/scripts/render-lesson.py、PythonのPillow、日本語フォント、fc-match、rsvg-convertを使う。これらはRustプログラムの実行には不要。
+図の編集情報はfigures/figure-specs.json。表はtextbook.md内のMarkdown。図の描画にはshared/scripts/render-lesson.py、PythonのPillow、日本語フォント、fc-match、rsvg-convertを使う。これらはRustプログラムの実行には不要。

@@ -2,323 +2,647 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「値を所有せずに、安全に利用するにはどうするか。」です。ログの一行を所有したまま、区切りの左右を参照として取り出す。加工したいときだけ可変参照を渡す。
+第2回では、`String` を関数へ渡すと所有権が移り、呼び出し元では使えなくなることを見ました。長さを数えるだけの関数に所有権を渡し、戻り値で返してもらう書き方は、正しく動きますが不便です。今回の問いは「値を所有せずに、安全に利用するにはどうするか」です。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。ソースを短くすることだけを目標にせず、値の持ち主、関数の契約、失敗を扱う場所を確認します。
+答えは借用です。参照を渡して、所有者はそのまま呼び出し元に残します。Rustのコンパイラは、参照が参照先より長く生きないこと、そして読む参照と書く参照が同時に使われないことを検査します。この二つの規則が分かれば、今回出てくるエラーのほとんどは読めるようになります。
 
-### 授業の配分
+この本文は、授業中の参照と授業後の自習を兼ねています。授業ではコード例と演習を中心に進め、迷ったときに該当する節へ戻ってください。図の矢印や枠は概念の関係を表したもので、メモリ上の配置を描いたものではありません。
 
-![授業の配分の表](figures/tables/table-01.png)
+| 時間 | 内容 |
+| --- | --- |
+| 0〜15分 | 第2回の確認：所有権を渡すと何が起きたか |
+| 15〜45分 | 共有参照と可変参照、借用の競合、最後の使用 |
+| 45〜70分 | `String` と `&str`、`Vec<T>` と `&[T]`、UTF-8の境界 |
+| 70〜105分 | 演習：借用を使った文字列解析 |
+| 105〜120分 | ライフタイムの省略と注釈、参照を持つ構造体 |
 
-[表のテキスト版](figures/tables/table-01.md)
+この回を終えると、次のことができるようになります。
 
-## 1. 所有権を渡す必要を問い直す
+- 共有参照 `&T` と可変参照 `&mut T` を使い分け、借用の競合を説明できる。
+- 借用がどこで終わるかを、最後の使用箇所から読める。
+- 読むだけの関数を `&str` や `&[T]` で受け取るように設計できる。
+- ライフタイム注釈が「参照同士の関係」を表すもので、寿命を延ばさないことを説明できる。
 
-第2回ではStringを受け取り、加工結果を返しました。長さを読むだけでも同じ形式にすると、元の値を使い続けるために、毎回戻り値を受け取らなければなりません。借用は、値の管理責任を持つ所有者を変えずに、別の処理へ利用のための参照を渡す方法です。
+## 1. 所有権を渡さずに使いたい
 
-参照を渡すことは、値全体を複製することでも、所有権を手放して後で返してもらうことでもありません。関数終了後も元の値を使える理由を「所有権が戻った」と説明すると、第2回との区別が崩れます。元から所有者は呼び出し元のままです。
+まず、第2回の書き方を振り返ります。長さを数えるだけの関数に `String` を渡すと、所有権が移ります。
 
-## 2. 共有参照は何を許すか
+<!-- standalone -->
+```rust
+// 第2回の書き方：所有権を受け取り、使い終わったら返す
+fn measure(text: String) -> (String, usize) {
+    let size = text.len();
+    (text, size) // 呼び出し元がまた使えるように、所有権を返す
+}
 
-&Tは共有参照です。同じ値を複数の共有参照から読むことができます。let a = &record; let b = &record;のように参照を作って表示しても、recordという所有値は消えません。ただし、その共有参照が後でも使われる期間に、同じ値を競合する形で変更することはできません。
+fn main() {
+    let line = String::from("INFO|起動");
+    let (line, size) = measure(line); // 返してもらった値を同じ名前で受け直す
+    assert_eq!(size, 11);
+    println!("{line}");
+}
+```
 
-共有参照だから関係するすべての状態が永久に不変になる、という一般化はしません。内部可変性という仕組みがありますが、この回のStringへの参照では、読む参照と変更する参照がいつ有効かに絞って考えます。
+動きますが、読むだけの関数に毎回この受け渡しを書くのは煩雑です。参照を使うと次のようになります。
+
+<!-- standalone -->
+```rust
+// 参照を受け取る：所有権は呼び出し元に残る
+fn measure(text: &str) -> usize {
+    text.len()
+}
+
+fn main() {
+    let line = String::from("INFO|起動");
+    let size = measure(&line); // &line は line への共有参照
+    assert_eq!(size, 11);
+    println!("{line}"); // line の所有者は最初から最後まで main
+}
+```
+
+関数が終わった後も `line` を使えるのは、所有権が「戻ってきた」からではありません。最初から移っていないからです。よくある誤解は、借用を「一時的に所有権を貸して、返してもらう」ことだと捉えることです。所有者は一度も変わらず、関数が受け取るのは参照という別の値です。
+
+Python・Ruby・Javaでは、オブジェクトを引数に渡すと参照が共有されます。この点だけを見ると、Rustの `&` は見慣れた仕組みです。違うのは、その参照について「いつまで使えるか」と「誰が書き換えられるか」をコンパイラが追跡することです。
 
 ![借用：所有者は移さず、参照を渡す。呼び出し元：Stringを所有し続ける。共有参照 &str：読む処理へ一時的に渡す。戻り値の参照：元の文字列が有効な範囲で使う](figures/borrow-owner.png)
 
-図：借用：所有者は移さず、参照を渡す。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図1：借用では所有者は移らない。関数へ渡るのは参照で、戻り値が参照なら、元の文字列が有効な間だけ使える。
 
-## 3. 可変参照は変更する範囲を表す
+## 2. 借用の規則は一文で言える
 
-&mut Tを受け取る関数は、その参照を通じて値を変更できます。呼び出し側にはlet mut recordが必要で、呼び出しでは&mut recordと書きます。関数がStringを直接所有する場合と違い、戻り値でStringを返す必要はありません。
+借用の規則は、次の一文にまとまります。
 
-可変参照を使う間に、同じ場所への別の参照から競合する利用を続けられない、という制約があります。「可変参照はプログラム全体で一つだけ」と読むのは強すぎます。関係するのは同じ場所と、実際にその参照が使われる期間です。別々の値を変更することまで一律に禁止されません。
+> ある値について、同時に使える参照は「`&mut` が一つ」か「`&` が何個でも」のどちらかである。そして、どの参照も参照先より長くは生きられない。
 
-## 4. 借用の終わりは最後の使用箇所から読む
+| 同時に使おうとする組み合わせ | 許されるか | 理由 |
+| --- | --- | --- |
+| `&` と `&` | 許される | どちらも読むだけなので、互いの前提を壊さない |
+| `&mut` と `&` | 許されない | 読んでいる途中で中身が変わり得る |
+| `&mut` と `&mut` | 許されない | 二か所からの書き込みが互いの前提を壊す |
+| 参照と、参照先の破棄やムーブ | 許されない | 参照先がなくなる |
 
-診断例ではviewを作り、元のStringを変更し、その後viewを表示します。viewを後で使うため、変更箇所でも共有借用が生きておりE0502になります。表示を変更より前に移し、その後viewを使わなければ、借用が終わったと判断できる場合があります。
+共有参照はいくつ作ってもかまいません。
 
-中括弧だけで機械的に借用の期間を決めないでください。一方で、借用の有効期間と、所有値が破棄される時点は別です。「参照を最後に読んだからString本体もそこで必ず破棄される」という意味にはなりません。
+<!-- standalone -->
+```rust
+fn main() {
+    let record = String::from("WARN|再試行");
+    let a = &record;
+    let b = &record; // 共有参照は同時にいくつあってもよい
+    assert_eq!(a, b);
+    println!("{a} / {b} / {record}"); // 所有者からも読める
+}
+```
 
-![最後の使用箇所と変更箇所を比べる。共有参照を作る：let view = &record。変更しようとする：viewを後で使うなら競合する。viewを最後に使う：この順序がE0502の手掛かり](figures/borrow-period.png)
+この規則の目的は、Javaの `ConcurrentModificationException` や、Pythonでリストを反復しながら要素を削除したときの不思議な結果のような問題を、実行前に防ぐことです。この点は第5節で、三つの言語と並べて確かめます。
 
-図：最後の使用箇所と変更箇所を比べる。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+`&T` を「中身が絶対に変わらない」という意味に広げすぎないでください。`Cell` や `Mutex` のような内部可変性を持つ型では、共有参照からでも中身を変更できます。ただし、それは型が別の仕組みで安全を保証しているからです。今回扱う `String` や `Vec` では、変更には `&mut` が必要です。
 
-## 5. Stringとstr、Vecとスライス
+## 3. 借用は最後の使用で終わる
 
-Stringは所有する文字列、&strは文字列を見る参照です。読む関数を&Stringに限定せず&strにすると、Stringの内容も文字列リテラルも渡しやすくなります。同様に、整数列を読むなら&Vec<i32>より&[i32]を使うと、配列やVecの一部も対象にできます。
-
-ただし変更内容に必要な型を考える必要があります。Stringへ文字を追加すると長さや容量が変わり得るため、本回のmark_in_placeは&mut Stringを受け取ります。単に参照の型を短くすればよい、という規則ではありません。
-
-## 6. UTF-8ではバイト境界を勝手に選ばない
-
-Stringやstrのlenはバイト数です。日本語の一文字が複数バイトになるため、文字列の最初の1バイトを&text[..1]で切り出そうとすると、有効なUTF-8境界ではなくパニックになる場合があります。所有権の検査が通ったことと、実行時の添字が有効なことは別です。
-
-今回のsplit_onceは区切り文字を見付けて、安全な境界で左右を返します。メッセージにさらに | が含まれても、最初だけを分けるので残りの内容を保持できます。trimで空白を消すなど、指定していない加工は加えません。
-
-## 7. 入力の一部を返すという関数の契約
-
-split_recordの戻り値の&strは、入力lineが参照する文字列の一部です。所有者のStringを破棄した後まで、この参照を使い続けることはできません。結果だけを外へ保存したいなら、元のStringも保持するか、必要な内容を所有するStringへ変えるなど、保持の設計を選びます。
-
-返す参照が一つの参照引数に結び付く場合、寿命注釈は省略できることが多くあります。本回のsplit_recordもその例です。省略できることは、戻り値に制約がないことではありません。コンパイラが規則から関係を推論しています。
-
-## 8. 寿命注釈は、値の寿命を延ばさない
-
-longerでは、戻り値が二つの入力のどちらから来るかが実行時に決まります。同じ'aを使い、両入力と戻り値の参照が成立する共通の範囲を契約として表します。呼び出し側はその範囲を超えて戻り値を使用できません。
-
-注釈を書いても、関数内で作ったローカルStringへの参照を外へ生き残らせることはできません。まず所有と借用の配置が正しいか考え、その関係を型へ書きます。エラーを消すためにすべてへ'staticを付ける方法では解決しません。
-
-![戻り値は参照元より長く使えない。left と right：両方が有効な範囲を確認する。longerで選ぶ：参照を返す。新しい所有値は作らない。返された参照：共通の利用可能範囲で使用する](figures/lifetime-contract.png)
-
-図：戻り値は参照元より長く使えない。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
-
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：最後の使用後なら、変更できる
+借用がいつ終わるかは、中括弧ではなく、その参照が最後に使われる場所で決まります。この仕組みを非字句的ライフタイム（Non-Lexical Lifetimes、NLL）と呼びます。
 
 <!-- standalone -->
 ```rust
 fn main() {
     let mut text = String::from("INFO");
     let view = &text;
-    println!("before={view}");
-    text.push_str(" [checked]");
+    println!("before={view}"); // view の最後の使用。共有借用はここで終わる
+    text.push_str(" [checked]"); // もう競合しないので、変更できる
     println!("after={text}");
 }
 ```
 
-viewを最後に使うのは最初のprintlnです。それより後でviewを使わないため、共有借用を終えた上でtextを変更できます。もし最後にもう一度viewを表示する行を加えると、その後の利用まで共有借用が必要になり、変更との競合が現れます。名前がブロック内に見えていることと、借用が今も必要であることを区別してください。
+`view` という名前はブロックの終わりまで見えています。しかし、その後で `view` を使っていないので、借用は `println!` の行で終わっています。名前が見えていることと、借用がまだ必要であることは別の話です。
 
-#### 確認例2：可変参照を順に使う
+最後の `println!` を `view` の表示に変えると、コンパイルできなくなります。配布している [examples/diagnostics/rejected.rs](../examples/diagnostics/rejected.rs) がその例です。
+
+```rust,compile_fail,E0502
+fn main() {
+    let mut s = String::from("INFO");
+    let view = &s; // 共有借用の開始
+    s.push_str("!"); // ここで可変借用が必要になる。view はまだ後で使われる
+    println!("{view}"); // view の最後の使用。借用はここまで続いている
+}
+```
+
+診断は `error[E0502]: cannot borrow `s` as mutable because it is also borrowed as immutable` です。診断には三つの場所が示されます。共有借用を作った行、可変借用が必要になった行、そして共有借用を後で使っている行です。直し方を考えるときは、三つ目の行が手掛かりになります。表示を変更より前に移すか、変更後の値を新しく借りて表示するかを、意図に合わせて選びます。
+
+![最後の使用箇所と変更箇所を比べる。共有参照を作る：let view = &record。変更しようとする：viewを後で使うなら競合する。viewを最後に使う：この順序がE0502の手掛かり](figures/borrow-period.png)
+
+図2：借用の期間は、作った場所から最後に使う場所まで。変更がその間に入ると E0502 になる。
+
+よくある誤解は、借用が終わると値も破棄されると考えることです。参照の期間が終わっても、所有者の `text` は関数の終わりまで生きています。借用の期間と、所有値が破棄される時点は別々に決まります。
+
+## 4. 可変参照は同時に一つ
+
+`&mut T` を受け取る関数は、その参照を通じて値を変更できます。呼び出し側では、変数を `let mut` で宣言し、`&mut` を付けて渡します。
+
+<!-- standalone -->
+```rust
+fn mark(record: &mut String) {
+    record.push_str(" [checked]"); // 呼び出し元の String をその場で変更する
+}
+
+fn main() {
+    let mut record = String::from("ERROR|停止");
+    mark(&mut record); // 所有権は渡さない。可変参照だけを渡す
+    mark(&mut record); // 前の可変借用は終わっているので、もう一度渡せる
+    assert_eq!(record, "ERROR|停止 [checked] [checked]");
+}
+```
+
+可変参照を二回作ること自体は問題になりません。問題になるのは、二つの可変参照が使われる期間が重なるときです。
 
 <!-- standalone -->
 ```rust
 fn main() {
     let mut text = String::from("a");
     let first = &mut text;
-    first.push_str("b");
-    let second = &mut text;
-    second.push_str("c");
+    first.push('b'); // first の最後の使用
+    let second = &mut text; // first はもう使わないので作れる
+    second.push('c');
     assert_eq!(text, "abc");
 }
 ```
 
-firstによる変更を終えた後でsecondを作っています。最後にfirstを使い直していないことを確認します。この例は可変参照を二回作る行為そのものが禁止ではないことを示します。反対に、secondを使った後でもfirstを利用するなら、同じ場所への競合する期間が問題になります。
+`first` を `second` の後でも使うと、期間が重なります。これが [two_mutable.rs](../examples/diagnostics/two_mutable.rs) の E0499 です。
 
-#### 確認例3：文字列のバイト境界を確認する
+```rust,compile_fail,E0499
+fn main() {
+    let mut text = String::from("a");
+    let first = &mut text;
+    let second = &mut text; // first がまだ後で使われるので、二つ目は作れない
+    second.push('c');
+    first.push('b');
+    println!("{text}");
+}
+```
+
+よくある誤解は「可変参照はプログラム全体で一つしか作れない」と覚えることです。制約がかかるのは同じ値に対して、同じ期間に使う場合だけです。別々の値であれば、それぞれへの可変参照を同時に持てます。
+
+もう一つ、慣れるまで不思議に見える例があります。`&mut` を関数へ渡した後でも、同じ可変参照をまた使えるのです。
+
+<!-- standalone -->
+```rust
+fn add_tag(record: &mut String, tag: &str) {
+    record.push(' ');
+    record.push_str(tag);
+}
+
+fn main() {
+    let mut record = String::from("INFO|起動");
+    let handle = &mut record;
+    add_tag(handle, "[checked]"); // ここでは &mut *handle という一時的な借用が渡る
+    add_tag(handle, "[sent]"); // handle 自体はムーブされていないので、また使える
+    assert_eq!(record, "INFO|起動 [checked] [sent]");
+}
+```
+
+`&mut String` は `Copy` ではないので、本来なら一度渡すとムーブされるはずです。しかし関数の引数として渡すとき、コンパイラは `&mut *handle` という短い借用を作り直します。これを再借用と呼びます。関数の呼び出しが終わると再借用も終わるので、`handle` を続けて使えます。
+
+## 5. コレクションへの参照を持ったまま変更しない
+
+ここまでの規則が、実際のコードで最も効いてくる場面を見ます。先頭要素への参照を覚えておき、列に要素を追加してから表示するコードです。PythonやJavaでは普通に書けます。
+
+```rust,compile_fail,E0502
+fn main() {
+    let mut levels = vec![String::from("INFO"), String::from("WARN")];
+    let first = &levels[0]; // 要素への共有借用
+    levels.push(String::from("ERROR")); // push は再確保で要素を移動させ得るので、可変借用が要る
+    println!("first={first}"); // first はまだ使われている
+}
+```
+
+[push_while_borrowed.rs](../examples/diagnostics/push_while_borrowed.rs) は E0502 で拒否されます。`Vec` は容量が足りなくなると、より大きな領域を確保して要素を移します。移った後も古い場所を指し続ける参照は、解放済みのメモリを指すことになります。Rustはこれを、`push` が `&mut self` を要求するという型の規則だけで防いでいます。
+
+同じ種類の問題は、他の言語でも起きます。ただ、発見されるのが実行時で、しかも必ず発見されるとは限りません。Pythonでは、リストを反復しながら要素を削除すると、例外は出ずに一部の要素が残ります。
+
+<!-- compare -->
+```python
+levels = ["INFO", "DEBUG", "DEBUG", "WARN"]
+for level in levels:
+    if level == "DEBUG":
+        levels.remove(level)  # 反復中のリストを変更している
+print(levels)  # ['INFO', 'DEBUG', 'WARN']：二つ目の DEBUG が残る
+assert levels == ["INFO", "DEBUG", "WARN"]
+```
+
+Javaの `ArrayList` は、反復中の変更を検出すると `ConcurrentModificationException` を送出します。ただし検出は実行時で、要素の数や位置によっては検出されずに終わることもあります。
+
+<!-- compare -->
+```java
+import java.util.*;
+
+class Main {
+    public static void main(String[] args) {
+        List<String> levels = new ArrayList<>(List.of("INFO", "DEBUG", "WARN", "ERROR"));
+        try {
+            for (String level : levels) {
+                if (level.equals("DEBUG")) levels.remove(level); // 反復中に変更
+            }
+        } catch (ConcurrentModificationException e) {
+            System.out.println("実行時に検出: " + e.getClass().getSimpleName());
+        }
+    }
+}
+```
+
+Rustで同じことをしようとすると、反復が `levels` を借用している間に `levels.remove` が `&mut` を要求するので、コンパイルが通りません。Rustでの書き方は、「条件に合うものだけを残す」と宣言する `retain` です。
+
+<!-- standalone -->
+```rust
+fn main() {
+    let mut levels = vec!["INFO", "DEBUG", "DEBUG", "WARN"];
+    levels.retain(|level| *level != "DEBUG"); // 反復と削除を Vec 自身が一度に行う
+    assert_eq!(levels, ["INFO", "WARN"]);
+}
+```
+
+参照を持ったまま変更したくなったときは、次の三つを順に検討します。
+
+1. 順序を入れ替える。参照を使い終えてから変更する。
+2. 参照の代わりに位置（インデックス）を覚える。変更後に改めて読む。
+3. 必要な値だけを複製する。`let first = levels[0].clone();` のように、所有する値として持つ。
+
+`clone` は最後の手段ではありませんが、最初の手段でもありません。複製するのは、元の値と独立して持ち続ける必要があるときです。
+
+## 6. `String` と `&str`、`Vec<T>` と `&[T]`
+
+`String` は文字列のデータを所有する型で、`&str` は文字列のどこかを指す参照です。`&str` は「どこから」と「何バイト」という二つの情報を持ち、文字列リテラル、`String` の全体、その一部のどれでも指せます。
+
+読むだけの関数は `&String` ではなく `&str` で受け取ると、呼び出し側の選択肢が広がります。
+
+<!-- standalone -->
+```rust
+// &str で受け取ると、String・リテラル・部分文字列のどれでも渡せる
+fn count_bars(text: &str) -> usize {
+    text.matches('|').count()
+}
+
+fn main() {
+    let owned = String::from("INFO|a|b");
+    assert_eq!(count_bars(&owned), 2); // &String は自動で &str に変換される
+    assert_eq!(count_bars("WARN|c"), 1); // リテラルはもともと &str
+    assert_eq!(count_bars(&owned[5..]), 1); // 一部だけを借りる。複製はしない
+}
+```
+
+`&String` を `&str` として渡せるのは、参照外し型強制（deref coercion）という自動変換のおかげです。同じ関係が `Vec<T>` と `&[T]` の間にもあります。
+
+<!-- standalone -->
+```rust
+// &[i32] で受け取ると、配列・Vec・その一部のどれでも渡せる
+fn total(values: &[i32]) -> i32 {
+    values.iter().sum()
+}
+
+fn main() {
+    let array = [1, 2, 3];
+    let vector = vec![10, 20, 30, 40];
+    assert_eq!(total(&array), 6);
+    assert_eq!(total(&vector), 100);
+    assert_eq!(total(&vector[1..3]), 50); // 20 と 30 だけを借りる
+}
+```
+
+| 所有する型 | 借りて読む型 | 借りて変更する型 |
+| --- | --- | --- |
+| `String` | `&str` | `&mut String`（長さが変わる）、`&mut str`（長さを変えない） |
+| `Vec<T>` | `&[T]` | `&mut Vec<T>`（要素数が変わる）、`&mut [T]`（要素数を変えない） |
+
+変更する場合は、どんな変更をするかで型を選びます。末尾に追加すると長さが変わるので、`&mut str` では足りず `&mut String` が必要です。並べ替えのように要素数を変えない変更なら `&mut [T]` で十分です。
+
+ここで、他の言語の部分文字列と比べておきます。Pythonの `line[:4]` は新しい文字列を作ります。Rubyの `line[0, 4]` も新しい `String` を返し、元の文字列は `<<` でその場で書き換えられます。
+
+<!-- compare -->
+```python
+line = "INFO|起動"
+level = line[:4]  # 新しい str が作られる（元の文字列とは別の値）
+assert level == "INFO"
+assert len(line) == 7  # Python の len は文字数
+assert len(line.encode("utf-8")) == 11  # UTF-8 のバイト数は別に数える
+print(level)
+```
+
+<!-- compare -->
+```ruby
+line = +"INFO|起動"   # + で変更可能な文字列にする
+level = line[0, 4]     # 新しい String が作られる
+line << " [checked]"   # 元の文字列をその場で変更できる
+raise unless level == "INFO"
+raise unless line.bytesize == 21
+puts level, line
+```
+
+Javaの `substring` も、現在の実装では新しい文字列を作ります。Rustの `&line[..4]` は複製をせず、元の `String` の一部を指すだけです。その代わり、元の `String` が生きている間しか使えません。複製しない利点と、寿命の制約が、セットになっています。
+
+## 7. UTF-8 ではバイト境界を自分で選ばない
+
+`String` や `&str` の `len` は、文字数ではなくバイト数を返します。日本語の多くの文字は UTF-8 で3バイトなので、`"記録".len()` は6です。
 
 <!-- standalone -->
 ```rust
 fn main() {
     let text = "記録";
-    assert_eq!(text.len(), 6);
-    assert_eq!(text.get(..1), None);
-    assert_eq!(text.get(..3), Some("記"));
+    assert_eq!(text.len(), 6); // バイト数
+    assert_eq!(text.chars().count(), 2); // 文字（Unicode スカラー値）の数
+    assert_eq!(text.get(..1), None); // 1バイト目は文字の途中なので None
+    assert_eq!(text.get(..3), Some("記")); // 3バイトなら文字の境界
+    let positions: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+    assert_eq!(positions, [0, 3]); // 各文字が始まるバイト位置
 }
 ```
 
-getは有効でない境界をNoneとして返せます。直接の添字範囲アクセスならパニックする可能性があるため、どの形式で失敗を扱うかが重要です。3バイトで一文字になるのはこの漢字の例です。すべての文字が3バイトだと一般化したり、3ずつ進めば全UTF-8を扱えると考えたりしないでください。
+`&text[..1]` のように添字で直接切ると、文字の途中ではパニックします。コンパイラの借用検査は、範囲が文字の境界にあるかまでは調べません。境界が分からない位置で切るときは、失敗を `None` で受け取れる `get` を使うか、`char_indices` で境界を求めます。
 
-#### 確認例4：所有する結果が必要なときだけ複製する
+よくある誤解は「日本語は3バイトだから、3ずつ進めばよい」と考えることです。絵文字は4バイト、半角英数字は1バイトです。結合文字のように、人が一文字と感じるものが複数の `char` からなる場合もあります。今回の `split_record` は区切り文字 `|` を `split_once` で探すので、境界の計算を自分で書く必要がありません。
 
-<!-- standalone -->
-```rust
-fn main() {
-    let owned = {
-        let input = String::from("INFO|起動");
-        let (_, message) = input.split_once('|').unwrap();
-        message.to_owned()
-    };
-    assert_eq!(owned, "起動");
-}
-```
+## 8. 入力の一部を返す関数と、省略規則
 
-内側のinputはブロックの終了で破棄されますが、ownedはメッセージ内容を複製したStringなので外で使えます。借用したmessageそのものを外へ返す設計とは異なります。常に複製するのではなく、参照元を残せるか、必要な内容だけを長く保持するかという要求から選びます。
-
-## 9. 今回のAPIを一つずつ読む
-
-![9. 今回のAPIを一つずつ読むの表](figures/tables/table-02.png)
-
-[表のテキスト版](figures/tables/table-02.md)
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
+今回の中心の関数 `split_record` は、入力の一部への参照を二つ返します。
 
 ```rust
-/// 入力の同じ文字列を借用し、最初の区切りの左右を返す。
+/// 一行のログ `LEVEL|message` を、最初の `|` で左右に分ける。
 pub fn split_record(line: &str) -> Option<(&str, &str)> {
+    // split_once は区切りの位置で切るので、UTF-8 の文字境界を壊さない。
     let (level, message) = line.split_once('|')?;
     if level.is_empty() || message.is_empty() {
         return None;
     }
     Some((level, message))
 }
-/// 所有権を取らず、元のStringを更新する。
-pub fn mark_in_place(record: &mut String) {
-    record.push_str(" [checked]");
-}
-/// 戻り値は、二入力がともに有効な範囲で使える。
-pub fn longer<'a>(left: &'a str, right: &'a str) -> &'a str {
-    if left.len() >= right.len() {
-        left
-    } else {
-        right
-    }
-}
 ```
 
-### 実装を追う順序
+戻り値の `&str` には寿命注釈がありません。省略しても、コンパイラは次の三つの規則で関係を推論します。
 
-#### split_record
+| 規則 | 内容 | `split_record` への当てはめ |
+| --- | --- | --- |
+| 1 | 参照の引数それぞれに、別々の寿命が付く | `line` に `'a` が付く |
+| 2 | 参照の引数が一つだけなら、戻り値の参照はその寿命になる | 戻り値の二つの `&str` も `'a` |
+| 3 | メソッドで `&self` か `&mut self` があれば、戻り値は `self` の寿命になる | 該当しない |
 
-split_onceで最初の | だけを分け、両側の空を調べる。戻す二つは入力の一部への参照で、to_ownedやcloneで複製しない。INFOかどうかの妥当性検証は第5回へ残す。
+省略せずに書くと `fn split_record<'a>(line: &'a str) -> Option<(&'a str, &'a str)>` です。「戻り値は `line` が有効な間だけ使える」という意味になり、呼び出し側はこの約束に従います。
 
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
-#### mark_in_place
-
-&mut Stringを受け取ることで呼び出し元が所有し続ける文字列へ追加する。push_strは長さを変えるので、&mut strへの置換は適切ではない。
-
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
-#### longer
-
-二つの引数と戻り値に同じ寿命パラメータを書く。選ぶ条件はlenの大小であり、参照元の値を関数内で新しく作らない。
-
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
-## 10. 動作例を入口から実行する
-
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
-
+<!-- standalone -->
 ```rust
-use lecture03_reference::*;
+fn split_record(line: &str) -> Option<(&str, &str)> {
+    let (level, message) = line.split_once('|')?;
+    if level.is_empty() || message.is_empty() {
+        return None;
+    }
+    Some((level, message))
+}
+
 fn main() {
-    let mut line = String::from("INFO|起動しました");
-    let (level, message) = split_record(&line).expect("固定例は有効");
-    println!("level={level} message={message}");
-    mark_in_place(&mut line);
-    println!("{line}");
+    let line = String::from("INFO|a|b");
+    let (level, message) = split_record(&line).expect("区切りがある");
+    assert_eq!(level, "INFO");
+    assert_eq!(message, "a|b"); // 二つ目以降の | はメッセージの一部として残る
+    assert_eq!(split_record("INFO"), None);
+    assert_eq!(split_record("|x"), None);
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+`?` は `Option` にも使えます。`split_once` が `None` を返したら、`split_record` もその場で `None` を返します。第5回では同じ `?` を `Result` に使います。
+
+## 9. 寿命注釈は関係を書く。寿命を延ばすものではない
+
+引数の参照が二つあると、省略規則の2が使えません。`longer` は、二つの入力のうちバイト数が長い方を返します。
+
+<!-- standalone -->
+```rust
+// 戻り値が left と right のどちらから来るかは実行時に決まる。
+// そこで両方に同じ 'a を付け、「戻り値は両方が有効な間だけ使える」と約束する。
+fn longer<'a>(left: &'a str, right: &'a str) -> &'a str {
+    if left.len() >= right.len() { left } else { right }
+}
+
+fn main() {
+    let left = String::from("long");
+    let right = String::from("x");
+    let result = longer(&left, &right);
+    assert_eq!(result, "long"); // left と right がまだ有効なので使える
+}
+```
+
+`'a` は「何秒生きる」のような長さではありません。呼び出しごとに、コンパイラが「`left` も `right` も有効な範囲」を `'a` として選びます。片方を先に破棄すると、その範囲は狭まります。
+
+```rust,compile_fail,E0597
+fn longer<'a>(left: &'a str, right: &'a str) -> &'a str {
+    if left.len() >= right.len() { left } else { right }
+}
+
+fn main() {
+    let left = String::from("long");
+    let result;
+    {
+        let right = String::from("x");
+        result = longer(&left, &right); // 戻り値は right が有効な間しか使えない
+    } // right はここで破棄される
+    println!("{result}");
+}
+```
+
+[outlive.rs](../examples/diagnostics/outlive.rs) は E0597 で拒否されます。実際に返るのは `left` なので、実行すれば問題は起きないように見えます。しかしコンパイラは実行時の値ではなく、関数の型の約束で判断します。`longer` の型は「どちらを返すか分からない」と宣言しているので、`right` の寿命にも縛られるのです。
+
+注釈を書いても、関数の中で作った値への参照を返すことはできません。
+
+```rust,compile_fail,E0515
+fn make_label<'a>(level: &'a str) -> &'a str {
+    let owned = format!("[{level}]"); // owned はこの関数の終わりで破棄される
+    &owned
+}
+
+fn main() {
+    println!("{}", make_label("INFO"));
+}
+```
+
+[return_local.rs](../examples/diagnostics/return_local.rs) の E0515 は、注釈を正しく書いても消えません。この場合の正しい直し方は、参照ではなく所有する値 `String` を返すことです。
+
+<!-- standalone -->
+```rust
+fn make_label(level: &str) -> String {
+    format!("[{level}]") // 新しく作った値は、所有権ごと呼び出し元へ渡す
+}
+
+fn main() {
+    assert_eq!(make_label("INFO"), "[INFO]");
+}
+```
+
+![戻り値は参照元より長く使えない。left と right：両方が有効な範囲を確認する。longerで選ぶ：参照を返す。新しい所有値は作らない。返された参照：共通の利用可能範囲で使用する](figures/lifetime-contract.png)
+
+図3：`longer` の戻り値は、`left` と `right` の両方が有効な範囲でだけ使える。
+
+よくある誤解は、エラーが出たら `'static` を付ければ解決すると考えることです。`'static` は「プログラムの終わりまで有効」という約束なので、関数内で作った `String` への参照には付けられません。寿命のエラーは、注釈の書き方ではなく、データを誰が持つかの設計を見直す合図です。
+
+## 10. 参照を持つ構造体
+
+構造体のフィールドにも参照を持たせられます。そのときは構造体に寿命パラメータを付けます。ログ全体を一つの `String` として読み込み、各行を複製せずに分解する例です。
+
+<!-- standalone -->
+```rust
+// 入力テキストの一部を借りて保持する。'a は「この値は入力より長く生きられない」という印
+struct RecordView<'a> {
+    level: &'a str,
+    message: &'a str,
+}
+
+// 戻り値の各要素は text の一部を指す。'_ は「省略規則に任せる」という意味
+fn parse_views(text: &str) -> Vec<RecordView<'_>> {
+    text.lines()
+        .filter_map(|line| line.split_once('|'))
+        .map(|(level, message)| RecordView { level, message })
+        .collect()
+}
+
+fn main() {
+    let text = String::from("INFO|起動\nWARN|再試行\nERROR|停止");
+    let views = parse_views(&text); // 文字列の複製は 0 回
+    assert_eq!(views.len(), 3);
+    assert_eq!(views[1].level, "WARN");
+    assert_eq!(views[2].message, "停止");
+
+    // ERROR の内容だけを、text より長く持ち続けたい。ここで初めて複製する
+    let kept: Vec<String> = views
+        .iter()
+        .filter(|v| v.level == "ERROR")
+        .map(|v| v.message.to_owned())
+        .collect();
+    drop(views);
+    drop(text); // 元のテキストを捨てても kept は使える
+    assert_eq!(kept, ["停止"]);
+}
+```
+
+参照を持つ構造体と、所有する構造体には次の違いがあります。
+
+| 観点 | `RecordView<'a>`（参照を持つ） | `Record { level: String, .. }`（所有する） |
+| --- | --- | --- |
+| 作るときの複製 | なし | 各フィールドを複製する |
+| 使える期間 | 元のテキストが有効な間だけ | 制限なし |
+| 向いている場面 | 読み込んだその場で集計・表示する | 別の関数や後の処理へ渡して保持する |
+
+第4回以降の `Record` は所有する形です。ファイルから読み込んだ内容を、読み込み処理の外へ返して使い続けるからです。どちらが正しいかではなく、データをどこまで持ち運ぶかで選びます。
+
+実行できる版は [record_view.rs](../examples/demo/src/bin/record_view.rs) にあります。
+
+## 11. 借用したまま、別スレッドへ渡せるか
+
+最後に、第9回へつながる問いを置いておきます。借りている文字列の長さを、別のスレッドで数えたいとします。
+
+```rust,compile_fail,E0373
+use std::thread;
+
+fn main() {
+    let line = String::from("INFO|起動");
+    let handle = thread::spawn(|| line.len()); // spawn したスレッドは main より長く動き得る
+    println!("{}", handle.join().unwrap());
+}
+```
+
+[thread_borrow.rs](../examples/diagnostics/thread_borrow.rs) は E0373 で拒否されます。`thread::spawn` で起動したスレッドは、起動した関数より長く動き続けるかもしれません。そうなると `line` への参照が、破棄された後の値を指してしまいます。
+
+このコードは、`join` で終了を待っているので実際には安全です。それをコンパイラに伝える方法が `std::thread::scope` で、第9回で扱います。今回の規則「参照は参照先より長く生きられない」が、スレッドの場面でもそのまま使われていることを覚えておいてください。
+
+## 12. 配布コードを読む
+
+完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。三つの関数の役割は次のとおりです。
+
+| 関数 | 受け取るもの | 返すもの | この関数で確かめること |
+| --- | --- | --- | --- |
+| `split_record` | `&str` | `Option<(&str, &str)>` | 入力の一部を返す。複製しない。省略規則 |
+| `mark_in_place` | `&mut String` | なし | 所有権を取らずに変更する。長さが変わるので `&mut String` |
+| `longer` | `&'a str` を二つ | `&'a str` | 寿命注釈で、二つの入力と戻り値の関係を書く |
+
+`split_record` でよくある誤りは、戻り値を `Option<(String, String)>` にして `to_owned()` で複製してしまうことです。テストは通りますが、呼び出しごとに二回の複製が起き、関数の型からも「入力の一部を返す」という意味が消えます。
+
+`mark_in_place` でよくある誤りは、引数を `record: String` にして新しい `String` を返す形にすることです。これは第2回の書き方で、間違いではありません。ただし今回の契約は「呼び出し元が持ち続ける値をその場で変更する」です。
+
+`longer` でよくある誤りは、`'a` を片方の引数にだけ付けることです。たとえば `fn longer<'a>(left: &'a str, right: &str) -> &'a str` は、`right` を返す分岐で E0621 になります。
+
+実行の入口 [main.rs](../solutions/reference/src/main.rs) は、`split_record` の結果を表示し終えてから `mark_in_place` を呼んでいます。この順番を入れ替えると、第3節の E0502 になります。
 
 ```sh
 cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/demo/Cargo.toml --bin borrow_rules
 ```
 
-## 11. テストは何を確かめているか
+動作例には、本文の節に対応する実行プログラムが四つあります。
 
-![11. テストは何を確かめているかの表](figures/tables/table-03.png)
+| プログラム | 対応する節 | 内容 |
+| --- | --- | --- |
+| [borrow_rules](../examples/demo/src/bin/borrow_rules.rs) | 2〜4 | 共有参照、最後の使用、可変参照を順に作る |
+| [reborrow](../examples/demo/src/bin/reborrow.rs) | 4 | `&mut` を渡した後も使える理由 |
+| [slices](../examples/demo/src/bin/slices.rs) | 6〜7 | `&str` と `&[T]`、バイト数と文字数 |
+| [record_view](../examples/demo/src/bin/record_view.rs) | 10 | 参照を持つ構造体と、所有する構造体 |
 
-[表のテキスト版](figures/tables/table-03.md)
+## 13. テストは何を確かめているか
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
 
-### 実際のテストコード
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `ascii` | 最初の区切りで分ける | 区切りを探さない | 授業内 |
+| `japanese` | 日本語の内容を保持する | バイト位置を固定で切る | 授業内 |
+| `missing` | 区切りなしは `None` | `unwrap` でパニックする | 授業内 |
+| `empty_fields` | 左右どちらが空でも `None` | 片側だけ検査する | 授業内 |
+| `extra_delimiter` | 後続の `|` はメッセージに残す | `split` で全部分ける | 授業内 |
+| `in_place` | 元の `String` が変わる | 新しい値を作って捨てる | 授業内 |
+| `longer_left` | 左が長ければ左 | 常に右を返す | 事後課題 |
+| `longer_right` | 右が長ければ右 | 常に左を返す | 事後課題 |
+| `tie` | 同じ長さなら左 | `>` と `>=` の取り違え | 事後課題 |
+| `longer_empty` | 両方空でも返せる | 空文字列を特別扱いして失敗する | 事後課題 |
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+テストが確かめるのは戻り値です。「複製していないこと」はテストでは確かめられません。それを保証しているのは、`&str` を返すという関数の型です。型で守れることは型で、値で確かめることはテストで、と役割を分けています。
 
-```rust
-use lecture03_reference::*;
+## 14. 演習・事後課題・設計課題
 
-#[test]
-fn ascii() {
-    assert_eq!(split_record("INFO|boot"), Some(("INFO", "boot")));
-}
-#[test]
-fn japanese() {
-    assert_eq!(split_record("WARN|再試行"), Some(("WARN", "再試行")));
-}
-#[test]
-fn missing() {
-    assert_eq!(split_record("INFO"), None);
-}
-#[test]
-fn empty_fields() {
-    assert_eq!(split_record("|x"), None);
-    assert_eq!(split_record("INFO|"), None);
-}
-#[test]
-fn extra_delimiter() {
-    assert_eq!(split_record("INFO|a|b"), Some(("INFO", "a|b")));
-}
-#[test]
-fn in_place() {
-    let mut s = String::from("記録");
-    mark_in_place(&mut s);
-    assert_eq!(s, "記録 [checked]");
-}
-#[test]
-fn longer_left() {
-    assert_eq!(longer("long", "x"), "long");
-}
-#[test]
-fn longer_right() {
-    assert_eq!(longer("x", "long"), "long");
-}
-#[test]
-fn tie() {
-    assert_eq!(longer("aa", "bb"), "aa");
-}
-#[test]
-fn longer_empty() {
-    assert_eq!(longer("", ""), "");
-}
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。テスト名を指定して一つずつ実装してください。
+
+```sh
+cd lectures/03-borrowing-and-lifetimes/exercises/starter
+cargo test --locked ascii
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
-
-## 12. 意図的なコンパイル失敗を読む
-
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
-
-```rust,compile_fail,E0502
-fn main(){let mut s=String::from("INFO");let view=&s;s.push_str("!");println!("{view}");}
-```
-
-期待する診断はE0502です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
-
-第3回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+診断例は七つあります。実行する前に、どの行で何番のエラーになるかを予測して書き、その後で確かめます。各ファイルの先頭のコメントに答えが書いてあるので、予測を書くまでは開かないでください。
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は `longer` の実装と、独自テストの追加です。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+設計課題では、シグネチャも学習者が決めます。「ログ全体の `&str` を受け取り、`ERROR` の行だけを返す関数」を二通り書いてください。一つは参照を返す版、もう一つは所有する値を返す版です。それぞれのシグネチャ、テスト、そしてどちらを採用するかの理由を、[設計課題の説明](../exercises/README.md#設計課題) に沿って提出します。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+## 15. まとめと次回
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+今回の要点は三つです。
 
-事後課題：longerを実装し、二つの文字列への参照から、UTF-8バイト数が長い方を返す。同長なら左、両方空なら空。寿命を延ばすのではなく、両入力と戻り値の利用可能な関係を説明する。
+- 参照は「`&mut` が一つ」か「`&` が何個でも」。期間は最後の使用で終わる。
+- 読むだけなら `&str` や `&[T]` で受け取る。何を変更するかで `&mut` の型を選ぶ。
+- 寿命注釈は参照同士の関係を書く。寿命のエラーは、データを誰が持つかを見直す合図。
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+今回扱わなかったものもあります。高階ライフタイム（`for<'a>`）、自己参照する構造体、`'static` 境界の詳しい意味は、発展編の内容です。
 
-## 14. 説明できることと、次の課題
-
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
-
-今回の制約：複雑な寿命境界、高階ライフタイム、自己参照構造は扱わない。longerはバイト長の比較で、人に見える文字数の比較ではない。
-
-次へつながる問いは「型によるデータと状態の表現を扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+次回は、型によってデータと状態を表します。今回の `split_record` は `Option<(&str, &str)>` という汎用の型を返していました。これを `Record` という名前の付いた型にすると、何が読みやすくなり、何を型で防げるようになるかを考えます。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 4.2 References and Borrowing](https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html)：共有参照と可変参照、借用の規則。
+- [The Rust Programming Language 4.3 The Slice Type](https://doc.rust-lang.org/book/ch04-03-slices.html)：`&str` と `&[T]`。
+- [The Rust Programming Language 10.3 Validating References with Lifetimes](https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html)：寿命注釈、省略規則、参照を持つ構造体。
+- [The Rust Reference: Lifetime elision](https://doc.rust-lang.org/reference/lifetime-elision.html)：省略規則の正式な定義。
+- [std::primitive::str](https://doc.rust-lang.org/std/primitive.str.html)：`len`、`get`、`char_indices`、`split_once`。
+- [std::vec::Vec::retain](https://doc.rust-lang.org/std/vec/struct.Vec.html#method.retain)：反復しながら要素を削除する標準の方法。

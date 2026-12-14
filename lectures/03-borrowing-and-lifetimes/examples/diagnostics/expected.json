@@ -1,3 +1,9 @@
 {
-  "rejected.rs": "E0502"
+  "rejected.rs": "E0502",
+  "push_while_borrowed.rs": "E0502",
+  "two_mutable.rs": "E0499",
+  "move_while_borrowed.rs": "E0505",
+  "return_local.rs": "E0515",
+  "outlive.rs": "E0597",
+  "thread_borrow.rs": "E0373"
 }
