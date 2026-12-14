@@ -5,8 +5,10 @@
 この回のフォルダで実行する。CLIには入力ファイルを渡す。
 
 ```sh
-cargo run --locked --manifest-path examples/demo/Cargo.toml -- --min-level WARN ../../shared/data/sample.log
+cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/sample.log --fail-on error
+echo "status=$?"
+cargo run --locked --manifest-path examples/demo/Cargo.toml --bin exit_codes
 cargo test --locked --manifest-path examples/demo/Cargo.toml
 ```
 
-期待出力は`INFO=0 WARN=1 ERROR=1`。diagnostics/rejected.rsは意図的なコンパイル失敗で、通常のビルドから分けてある。[ハンズオン](../materials/hands-on.md)に実行手順がある。
+一つ目は集計結果を標準出力に書いたあと、標準エラーに `logsum: ERROR 以上の記録が 1 件あります` を書き、終了コード3で終わる。`exit_codes` は四つの終了コード（0・1・2・3）を一覧で示す。diagnostics/rejected.rs は意図的なコンパイル失敗（E0004）で、通常のビルドから分けてある。[ハンズオン](../materials/hands-on.md)に実行手順がある。

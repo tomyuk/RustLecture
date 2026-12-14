@@ -122,7 +122,8 @@ def main():
             copy=Path(tmp)/'starter'
             shutil.copytree(root/'exercises/starter',copy,ignore=shutil.ignore_patterns('target'))
             shutil.copy(acceptance,copy/'tests/design.rs')
-            env_target=str(root/'exercises/starter/target')
+            # A target dir of its own: sharing the starter's would bake this copy's paths into its test binaries.
+            env_target=os.path.join(tempfile.gettempdir(),f'rustlecture-design-target-{n:02}')
             r=subprocess.run(['cargo','test','--locked','--offline','--test','design'],cwd=copy,text=True,capture_output=True,timeout=300,env={**os.environ,'CARGO_TARGET_DIR':env_target})
             out=r.stdout+r.stderr
             compiled='test result:' in out

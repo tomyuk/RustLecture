@@ -1,21 +1,35 @@
 # 第11回 解答と設計理由
 
-先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs。
+先に[演習](../exercises/README.md)へ取り組む。完成例は reference/src/、凍結した契約は reference/tests/requirements.rs（`contracts/acceptance.rs.in` と同一）。
 
-## parse_args
+## count_at_least
 
-旧形式PATHと、新形式--min-level LEVEL PATHを受け付ける。既定はINFO。未知のレベル、引数不足・過多、予約したオプション単独を拒否する。パスはOsStringから保持する。
+```rust
+records.iter().filter(|record| record.level >= minimum).count()
+```
 
-## summarize_filtered
+`>=` にする理由は、`--fail-on warn` が「WARN 以上」を意味するからです。`==` にすると `higher_levels_also_count` が失敗します。引数を `&[Record]` にしたのは、`Vec` を受け取らずに済み、呼び出し側が所有権を手放さなくてよいからです。
 
-まず全行をparse_textで検証し、その後、minimum以上だけ集計する。抽出で除外される行の不正も、元の行番号を付けてErrにする。
+## judge
+
+```rust
+let Some(level) = fail_on else { return Verdict::Pass; };
+match count_at_least(&parsed.records, level) {
+    0 => Verdict::Pass,
+    count => Verdict::Fail { level, count },
+}
+```
+
+`parsed.rejected` を数えない理由は ADR-0001 にあります。読み飛ばした行はレベルが確定していないので、ERROR として数えると「壊れた行が多いほど失敗しやすい」という別の基準が混ざります。壊れた行で止めたいなら、既定の `--stop`（終了コード1）を使います。
+
+完成例の `gate.rs` には単体テストが3件あります。これは完成例の内部設計を守るテストで、契約ではありません。
 
 ## 解答の検証
 
-referenceでcargo test --lockedを実行する。第8回にはdoc-testもある。動作例のコマンドは[ハンズオン](../materials/hands-on.md)。
+reference で `cargo test --locked -- --include-ignored` を実行し、凍結した契約10件を含む全件が成功することを確かめる。動作例のコマンドは[ハンズオン](../materials/hands-on.md)。
 
-診断E0004の修正では、拒否された理由と、元の要求をどう保存したかを説明する。本文の型・契約を変える修正を選ぶ場合は、呼び出し側の変更も記録する。
+診断 E0004 の修正では、`Verdict::Fail { .. } => 3` の腕を足す。`_ => 3` でもコンパイルは通るが、`Verdict` に variant を足したときに検出されなくなる。
 
 ## 制約
 
-実AIの精度、生産性、モデル間比較は測定していない。予約した--min-levelというファイルは./--min-levelで指定する。他の先頭が-のパスは従来どおり受理する。OS別のパスの全条件は未検証。
+実AIの精度、生産性、モデル間比較は測定していない。終了コード3を CI がどう表示するかは、GitHub Actions 以外では確かめていない。Windows の終了コードの扱いは未検証。

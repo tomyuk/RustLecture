@@ -1,28 +1,31 @@
 # 第11回 授業内演習
 
-既存のログ集計CLIへ最小レベル指定を追加する。既定の利用方法、全行の厳密な検証、終了コード、出力形式を保存しながら、要求をAIへ渡せる作業単位にする。
+総合レビューの改善候補から「CIで ERROR を見落とさない」を選び、`logsum` に `--fail-on LEVEL` を加える。実装の前に Manifest・既存の契約・ADR・受け入れテストを書き、テストを凍結してから、AIへの依頼文と `src/gate.rs` の実装に進む。
 
 ## 実装の契約
 
-### parse_args
+`src` の他の module は第10回の完成例と同じ。`gate.rs` の `Verdict` と `exit_code`、`judge` の「指定がなければ `Pass`」の部分、`cli.rs` の `--fail-on` の宣言、`app.rs` と `main.rs` の配線は配布済み。凍結した契約は `tests/requirements.rs`（`contracts/acceptance.rs.in` と同一）。
 
-旧形式PATHと、新形式--min-level LEVEL PATHを受け付ける。既定はINFO。未知のレベル、引数不足・過多、予約したオプション単独を拒否する。パスはOsStringから保持する。
+### count_at_least
 
-### summarize_filtered
+`records` のうち、レベルが `minimum` 以上のものを数える。比較は `>=`（`Level` は `INFO < WARN < ERROR` の順に `Ord` を持つ）。受け付けた記録だけを数え、`--skip` で読み飛ばした行は対象にしない。
 
-まず全行をparse_textで検証し、その後、minimum以上だけ集計する。抽出で除外される行の不正も、元の行番号を付けてErrにする。
+### judge
+
+`fail_on` が `Some(level)` のとき、`parsed.records` に `count_at_least` を当て、1件以上なら `Verdict::Fail { level, count }`、0件なら `Verdict::Pass` を返す。`parsed.rejected` は数えない。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
-3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
-4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
-5. diagnostics/rejected.rsの可否を先に予測し、実行後に照合する。
-6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+1. 第10回の総合レビューで挙げた改善候補を一つ選び、[本文第3節](../materials/textbook.md)の形で Manifest を書く。題材は `--fail-on` でよい。
+2. ADR を書き、終了コード・判定の時期・不正な行の扱いについて代替案を二つ以上比べる。
+3. `tests/requirements.rs` を読み、各テストがどの受け入れ条件に対応するかを確かめる。このファイルは凍結されていて、書き換えない。
+4. `cargo check --locked` と `cargo test --locked --test requirements` を実行する。初期状態は check 成功、test は3件成功・3件失敗・4件保留。成功している3件は既存の契約を守るテストで、実装が進んだ印ではない。
+5. AIへの依頼文を書く（目的・守るもの・判断済みのこと・合格の基準・触ってよい範囲・返してほしいもの）。AIを使わない場合も依頼文は書き、自分で実装する。
+6. `src/gate.rs` の二つの関数を実装する。AIの提案を使った場合は、本文第11節の五つの手順を通してから採用する。
+7. examples/diagnostics/rejected.rs の可否を先に予測し、実行して照合する。
 
-スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+`gate.rs` の `#![allow(unused)]` は未実装のための抑制で、実装後は外す。凍結した契約の削除・無効化・書き換えでは完了としない。
 
 ## 提出
 
-実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。
+Manifest、ADR、依頼文、実装、テスト結果、診断の予測と修正、採用手順の記録。事後課題は[詳細](../assignments/homework.md)を参照する。

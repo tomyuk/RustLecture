@@ -1,7 +1,7 @@
 {
   "passed": true,
   "scope": "synthetic fixtures, local commands and authored contracts; no live AI, GitHub mutations or release",
-  "checks": 26,
+  "checks": 23,
   "results": [
     {
       "name": "lesson 11 package/examples/artifacts",
@@ -19,27 +19,17 @@
       "detail": ""
     },
     {
-      "name": "lesson 11 historical Red observed",
+      "name": "lesson 11 exercises/starter uses the frozen contract",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "lesson 11 CLI legacy",
+      "name": "lesson 11 solutions/reference uses the frozen contract",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "lesson 11 CLI filtered",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "lesson 11 CLI strict-invalid",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "lesson 11 CLI usage",
+      "name": "lesson 11 Red observed on the starter",
       "passed": true,
       "detail": ""
     },
@@ -59,27 +49,17 @@
       "detail": ""
     },
     {
-      "name": "lesson 12 historical Red observed",
+      "name": "lesson 12 exercises/starter uses the frozen contract",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "lesson 12 CLI legacy",
+      "name": "lesson 12 solutions/reference uses the frozen contract",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "lesson 12 CLI filtered",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "lesson 12 CLI strict-invalid",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "lesson 12 CLI usage",
+      "name": "lesson 12 Red observed on the starter",
       "passed": true,
       "detail": ""
     },
@@ -99,39 +79,44 @@
       "detail": ""
     },
     {
-      "name": "lesson 13 historical Red observed",
+      "name": "lesson 13 exercises/starter uses the frozen contract",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "proposal contract unchanged filter-first",
+      "name": "lesson 13 solutions/reference uses the frozen contract",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "synthetic proposal filter-first",
-      "passed": true,
-      "detail": "fixed contract detects violation"
-    },
-    {
-      "name": "proposal contract unchanged panic-on-invalid",
+      "name": "lesson 13 Red observed on the starter",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "synthetic proposal panic-on-invalid",
-      "passed": true,
-      "detail": "fixed contract detects violation"
-    },
-    {
-      "name": "proposal contract unchanged extra-clone",
+      "name": "lesson 12 reuses lesson 11 contract unchanged",
       "passed": true,
       "detail": ""
+    },
+    {
+      "name": "lesson 13 revision names lesson 11 contract",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "synthetic proposal exit-early",
+      "passed": true,
+      "detail": "contract detects: fail_on_error_exits_3_after_full_report"
+    },
+    {
+      "name": "synthetic proposal count-rejected",
+      "passed": true,
+      "detail": "contract detects: skipped_lines_never_count"
     },
     {
       "name": "synthetic proposal extra-clone",
       "passed": true,
-      "detail": "value tests pass; clone necessity still requires review"
+      "detail": "all contract tests pass; the clone still needs review"
     }
   ]
 }

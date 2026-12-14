@@ -1,10 +1,8 @@
 {
   "lesson": 11,
   "passed": true,
-  "checks": 30,
-  "warnings": [
-    "style: 1.01 markers per 1,000 characters (limit 1.0)"
-  ],
+  "checks": 32,
+  "warnings": [],
   "results": [
     {
       "name": "examples/demo:fmt",
@@ -88,7 +86,15 @@
       "passed": true
     },
     {
-      "name": "standalone example 4",
+      "name": "compare example 1 (python)",
+      "passed": true
+    },
+    {
+      "name": "compare example 2 (ruby)",
+      "passed": true
+    },
+    {
+      "name": "compare example 3 (java)",
       "passed": true
     },
     {
@@ -102,12 +108,12 @@
     {
       "name": "primary references (>=3)",
       "passed": true,
-      "detail": "4 links"
+      "detail": "7 links"
     },
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "73 local references"
+      "detail": "70 local references"
     },
     {
       "name": "PNG:delegation-boundary.png",
