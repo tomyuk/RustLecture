@@ -2,454 +2,854 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「具体的な実装から処理を切り離し、何を共通化するか。」です。ログの集計結果を、メモリ、バイト列、ファイルへ出力する。集計を変えずに出力先を差し替える。
+第5回までのプログラムは、集計した結果を `println!` で標準出力へ書いていました。テストでは標準出力を読み取りにくく、ファイルへ書きたくなったら集計の関数ごと書き換えることになります。今回の問いは「処理の本体を、具体的な入出力から切り離すには何を共通化すればよいか」です。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。
+Rustでの答えは trait です。trait は「この型にはこの操作がある」という約束に名前を付けたもので、Javaの interface、Pythonの `Protocol`、Rubyのダックタイピングに近い役割を持ちます。違うのは、約束を満たしているかをコンパイル時に検査すること、そして約束を使う側が「コンパイル時に型を決める」か「実行時に決める」かを選べることです。
 
-### 授業の配分
+この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
 | 時間 | 内容 |
 | --- | --- |
-| 0〜15分 | エラー処理のレビュー |
-| 15〜40分 | trait、実装、ジェネリクス、trait境界 |
-| 40〜65分 | 関連型、静的・動的ディスパッチ、オブジェクトの所有 |
-| 65〜105分 | 演習：結果の出力先を差し替える |
-| 105〜120分 | 抽象化の必要性と範囲のレビュー |
+| 0〜15分 | 第5回の確認：`Result` と `?` で失敗を返す |
+| 15〜40分 | trait の定義と実装、ジェネリクス、trait 境界 |
+| 40〜65分 | `impl Trait`、`dyn Trait`、関連型、dyn 互換性 |
+| 65〜105分 | 演習：集計結果の出力先を差し替える |
+| 105〜120分 | 標準 trait、孤児規則と newtype、抽象化の範囲 |
 
-## 1. 継承階層より、必要な操作から考える
+この回を終えると、次のことができるようになります。
 
-本体が必要としているのは「Summaryを渡して出力する」という操作です。ファイル名、Vecの内部、具体的なログの表示方法まで本体に教える必要はありません。traitは、利用側が必要な振る舞いを宣言するために使えます。
+- 必要な操作を trait として定義し、複数の型に実装できる。
+- ジェネリクスと trait 境界で「どの型でも成り立つ処理」を書ける。
+- 静的ディスパッチと動的ディスパッチの違いを、生成されるコードと使える場面で説明できる。
+- 関連型と型引数の使い分け、dyn 互換性の条件を説明できる。
+- 孤児規則に当たったとき、newtype で回避できる。
 
-Javaのinterfaceは理解の助けになりますが、Rustのtraitはクラス継承そのものではありません。データは構造体に持たせ、振る舞いをtraitで表し、WriterSink<W>のように別の値を中へ持つ合成で構成します。抽象化のためだけに大きな階層を作らないでください。
+## 1. 継承の階層より、必要な操作から考える
 
-## 2. traitとimplの宣言を読む
+Javaでログの出力先を差し替えるなら、`interface SummarySink { void emit(Summary s) throws IOException; }` を定義し、`FileSink` と `MemorySink` に実装させるでしょう。Rustの trait はこの interface に近く、使い方も似ています。
 
-SummarySinkには関連型Errorとemitメソッドがあります。emitは&mut selfで出力先の状態を変更でき、&Summaryで集計結果を読むだけです。成功ならOk(())、失敗ならその出力先のErrorを返します。
+一方で、Rustにはクラスの継承がありません。`class FileSink extends BaseSink` のように、フィールドと実装をまとめて受け継ぐ仕組みはありません。共通の振る舞いは trait で、共通のデータは構造体のフィールドとして別の値を持つことで表します。継承の代わりに合成を使う、という設計はJavaでも推奨されてきたものですが、Rustでは言語がそれ以外の道を用意していません。
 
-MemorySinkは値をVecへ保存し、WriterSinkはWriteを満たす値へバイト列を書きます。各implは、同じ操作名を持っていても、内部の保存方法まで同じにする必要はありません。利用側へ約束した結果と失敗の意味を守ります。
+今回の題材で、本体が出力先について知る必要があるのは「集計結果を一つ受け取って書く」という操作だけです。
 
 ![本体が知るのは、出力に必要な操作。Recordの列：入出力から独立して集計。Summary：意味を持つ件数をまとめる。SummarySink::emit：メモリやWriterへ差し替える](figures/sink-boundary.png)
 
-図：本体が知るのは、出力に必要な操作。
+図1：集計は `Summary` を作るところまで。出力先は `SummarySink::emit` を実装した型が引き受ける。
 
-## 3. ジェネリクスとtrait境界
+PythonやRubyでは、この「必要な操作」を宣言しなくても動きます。`emit` というメソッドを持っていれば何でも渡せる、というダックタイピングです。
 
-publish<S: SummarySink>は、呼び出し時に具体的なSを選ぶ関数です。Sが必要な操作を持つことを境界で宣言しているため、本体ではemitを呼べます。何でも受け取る無制限な型変数ではありません。
+<!-- compare -->
+```ruby
+class MemorySink
+  attr_reader :values
+  def initialize = @values = []
+  def emit(summary) = @values << summary
+end
 
-具体型ごとにコードが生成される静的ディスパッチは、最適化に役立つ場合があります。一方、型ごとの生成量が増える場合もあり、実行速度が常に有利と断定する教材ではありません。まず、必要な操作を型が保証しているかを確認します。
+class Broken; end
 
-## 4. 関連型は、実装が選ぶ型を表す
+def publish(counts, sink)
+  sink.emit("INFO=#{counts[:info]} ERROR=#{counts[:error]}")
+end
 
-S::Errorは、Sという出力先の実装が選んだ失敗の型です。MemorySinkはInfallibleを使い、このAPIの成功・失敗の契約として通常の回復可能な失敗を返さないことを表します。WriterSinkはio::Errorで書き込み失敗を伝えます。
+memory = MemorySink.new
+publish({ info: 1, error: 0 }, memory)
+p memory.values
+begin
+  publish({ info: 1, error: 0 }, Broken.new)
+rescue NoMethodError => e
+  puts "実行時に検出: #{e.class}"
+end
+```
 
-Infallibleだからメモリ不足などの実行環境の問題まで起きない、という意味ではありません。Resultで表す契約の話です。また、同じ出力先の型ごとにErrorが一つ決まることと、任意のエラー型を呼び出し側が自由に指定するジェネリック引数とは役割が異なります。
+`Broken` に `emit` がないことは、`publish` を実際に呼ぶまで分かりません。Rustでは `publish` の宣言に「`S` は `SummarySink` を実装していること」と書き、呼び出す前にコンパイラが検査します。
+
+## 2. trait を定義し、型に実装する
+
+trait の宣言にはメソッドのシグネチャを並べます。本体を書いたメソッドは既定の実装になり、実装する側が上書きしなければそれが使われます。
+
+<!-- standalone -->
+```rust
+// 「一行の説明を返せる」という約束
+trait Describe {
+    // 実装する側が必ず書くメソッド
+    fn name(&self) -> String;
+
+    // 既定の実装。name() を使って組み立てる
+    fn describe(&self) -> String {
+        format!("<{}>", self.name())
+    }
+}
+
+struct FileSink {
+    path: String,
+}
+
+struct MemorySink;
+
+impl Describe for FileSink {
+    fn name(&self) -> String {
+        format!("file:{}", self.path)
+    }
+}
+
+impl Describe for MemorySink {
+    fn name(&self) -> String {
+        "memory".to_string()
+    }
+    // 既定の実装を上書きする
+    fn describe(&self) -> String {
+        "[テスト用のメモリ]".to_string()
+    }
+}
+
+fn main() {
+    let file = FileSink { path: "out.txt".into() };
+    println!("{}", file.describe()); // <file:out.txt>
+    println!("{}", MemorySink.describe()); // [テスト用のメモリ]
+}
+```
+
+`impl Describe for FileSink` は「`FileSink` は `Describe` の約束を満たす」という宣言です。Javaの `implements` と違い、型の定義とは別の場所に書けます。後から作った trait を既存の型に実装することもできます。標準ライブラリの型に自分の trait を実装するのも、その一例です。
+
+<!-- standalone -->
+```rust
+trait Shout {
+    fn shout(&self) -> String;
+}
+
+// 標準の str に、自分で定義した trait を実装する
+impl Shout for str {
+    fn shout(&self) -> String {
+        self.to_uppercase() + "!"
+    }
+}
+
+fn main() {
+    println!("{}", "warn".shout()); // WARN!
+}
+```
+
+ただし、どの組み合わせでも実装できるわけではありません。外部の trait を外部の型に実装することは禁止されています。これは第10節の孤児規則で扱います。
+
+## 3. ジェネリクスと trait 境界
+
+trait の約束を使う側の書き方がジェネリクスです。`fn publish<S: SummarySink>(sink: &mut S)` の `S` は型引数で、`: SummarySink` が trait 境界です。境界は「`S` にはこの操作がある」という前提で、関数の本体はその前提にある操作だけを使えます。
+
+<!-- standalone -->
+```rust
+// T には「比較できる」と「コピーできる」という境界を付ける
+fn largest<T: PartialOrd + Copy>(items: &[T]) -> Option<T> {
+    let mut best = *items.first()?; // 空なら None を返して終わる
+    for &item in items {
+        if item > best {
+            // > は PartialOrd の境界があるから使える
+            best = item;
+        }
+    }
+    Some(best)
+}
+
+fn main() {
+    println!("{:?}", largest(&[3, 7, 5])); // Some(7)
+    println!("{:?}", largest(&[0.5, -1.0])); // Some(0.5)
+    println!("{:?}", largest::<u8>(&[])); // None
+}
+```
+
+境界の `PartialOrd` を外すと、`item > best` の行で E0369 になります。本体で使う操作は、すべて境界に書いてある必要があります。この規則は [missing_bound.rs](../examples/diagnostics/missing_bound.rs) で確かめられます。
+
+よくある誤解は、ジェネリック関数の本体は「呼び出したときの型」で検査されると思い込むことです。C++のテンプレートはそれに近い動きをしますが、Rustは関数の定義の時点で、境界だけを頼りに本体を検査します。そのため、呼び出し側でエラーになるのは「境界を満たさない型を渡した」ときだけで、エラーの位置と原因が一致します。
+
+境界が長くなったら `where` 句に分けます。意味は同じです。
+
+<!-- standalone -->
+```rust
+use std::fmt::Display;
+
+// 境界が二つの型引数にまたがるときは where 句が読みやすい
+fn label_pair<K, V>(key: K, value: V) -> String
+where
+    K: Display,
+    V: Display + PartialEq<i32>,
+{
+    if value == 0 {
+        format!("{key}: なし")
+    } else {
+        format!("{key}: {value}")
+    }
+}
+
+fn main() {
+    println!("{}", label_pair("ERROR", 3));
+    println!("{}", label_pair("WARN", 0));
+}
+```
+
+境界を満たさない型を渡すと、呼び出し側で E0277 になります。メッセージは「the trait bound `String: Sink` is not satisfied」の形で、どの型がどの trait を実装していないかを直接言います（[unsatisfied_bound.rs](../examples/diagnostics/unsatisfied_bound.rs)）。
+
+## 4. 単相化：ジェネリクスは型ごとに展開される
+
+Rustのジェネリック関数は、使われた型ごとに別々の機械語が生成されます。`largest::<i32>` と `largest::<f64>` は、コンパイル後には別の関数です。これを単相化（monomorphization）と呼びます。
+
+Javaのジェネリクスは型消去で実装されています。`List<String>` と `List<Integer>` は実行時には同じ `List` で、要素は `Object` として扱われます。
+
+<!-- compare -->
+```java
+import java.util.*;
+
+class Main {
+    static <T extends Comparable<T>> T largest(List<T> items) {
+        T best = items.get(0);
+        for (T item : items) if (item.compareTo(best) > 0) best = item;
+        return best;
+    }
+
+    public static void main(String[] args) {
+        List<Integer> numbers = List.of(3, 7, 5);
+        List<String> words = List.of("info", "warn");
+        System.out.println(largest(numbers) + " " + largest(words));
+        // 実行時には型引数が消えているので、二つのリストのクラスは同じ
+        System.out.println(numbers.getClass() == List.of(1, 2, 3).getClass());
+        System.out.println(new ArrayList<Integer>().getClass() == new ArrayList<String>().getClass());
+    }
+}
+```
+
+単相化の利点は、呼び出しがすべて具体的な型で解決されるので、インライン化などの最適化が効き、実行時の型検査も箱詰め（boxing）も要らないことです。`Vec<i32>` は `i32` をそのまま並べ、`Integer` のようなオブジェクトにはしません。代償は、型の数だけコードが増えてバイナリが大きくなることと、コンパイル時間が延びることです。
+
+静的ディスパッチという言葉は、この「どの関数を呼ぶかがコンパイル時に決まる」ことを指します。
+
+## 5. `impl Trait`：型の名前を書かずに境界だけを書く
+
+引数の型を `impl Trait` と書くと、匿名の型引数の省略形になります。
+
+<!-- standalone -->
+```rust
+use std::fmt::Display;
+
+// fn show<T: Display>(value: T) とほぼ同じ意味
+fn show(label: &str, value: impl Display) {
+    println!("{label}: {value}");
+}
+
+fn main() {
+    show("件数", 3); // i32
+    show("状態", "正常"); // &str
+    show("比率", 0.25); // f64
+}
+```
+
+戻り値の位置に書く `impl Trait` は意味が異なります。「具体的な型は一つに決まっているが、その名前を呼び出し元へ公開しない」という宣言です。イテレータやクロージャのように、型の名前が長かったり書けなかったりするときに使います。
+
+<!-- standalone -->
+```rust
+// 戻り値の具体的な型は Filter<Iter<'_, &str>, {closure}> だが、書く必要はない
+fn errors<'a>(lines: &'a [&'a str]) -> impl Iterator<Item = &'a &'a str> {
+    lines.iter().filter(|line| line.starts_with("ERROR"))
+}
+
+fn main() {
+    let lines = ["INFO 起動", "ERROR 接続", "ERROR 書込"];
+    for line in errors(&lines) {
+        println!("{line}");
+    }
+    println!("{}", errors(&lines).count()); // 2
+}
+```
+
+よくある誤解は、戻り値の `impl Trait` なら分岐ごとに別の型を返せると思い込むことです。`if` の片方で `WriterSink<File>`、もう片方で `MemorySink` を返すと、型が一つに決まらずにエラーになります（E0308）。実行時に型を選びたいときは、次節で詳しく見る `Box<dyn Trait>` を使います。
+
+<!-- standalone -->
+```rust
+use std::fmt::Display;
+
+// 分岐ごとに違う型を返すので、impl Display では書けない。Box<dyn Display> にする
+fn pick(verbose: bool) -> Box<dyn Display> {
+    if verbose {
+        Box::new("INFO=1 WARN=0 ERROR=0") // &'static str
+    } else {
+        Box::new(1_usize) // usize
+    }
+}
+
+fn main() {
+    println!("{}", pick(true));
+    println!("{}", pick(false));
+}
+```
+
+| 書き方 | 型を決めるのは | 一つの関数で扱える型 |
+| --- | --- | --- |
+| `fn f<T: Tr>(x: T)` | 呼び出し側 | 呼び出しごとに一つ |
+| `fn f(x: impl Tr)` | 呼び出し側 | 呼び出しごとに一つ（型引数を明示できない） |
+| `fn f() -> impl Tr` | 関数の本体 | 常に一つ |
+| `fn f() -> Box<dyn Tr>` | 実行時の値 | 分岐ごとに違ってよい |
+
+## 6. `dyn Trait`：実行時に呼び先を決める
+
+`dyn SummarySink` は「`SummarySink` を実装した何らかの型」を表す型です。具体的な型の大きさがコンパイル時に分からないので、`&dyn`、`&mut dyn`、`Box<dyn>` のように参照やポインタの奥に置いて使います。これを trait object と呼びます。
 
 ![二つの呼び出し方の違い。publish<S>：具体的なSは呼び出しで決まる。publish_dyn：trait object経由で呼び出す。共通する契約：Summaryを受け、出力のResultを返す](figures/dispatch.png)
 
-図：二つの呼び出し方の違い。
+図2：`publish<S>` は型ごとに展開され、`publish_dyn` は一つの関数が vtable を通して呼び先を選ぶ。
 
-## 5. Writeを合成して入出力を試す
-
-WriterSink<W: Write>はファイルに限定しません。Vec<u8>もWriteを実装するため、出力されたバイト列を実ファイルなしで比較できます。独自に必ず失敗するWriteを実装すれば、故障したディスクなどへ依存せず失敗の伝播を確かめられます。
-
-writeは一度で全バイトを書き込むとは限らないので、本例ではwrite_allを使います。ただしwrite_allの成功だけで、電源断でもデータが失われない永続化を保証するわけではありません。必要ならflushやsync_allなど、契約に応じた追加の扱いを考えます。
-
-## 6. dyn Traitと実行時の差し替え
-
-publish_dynはtrait objectへの参照を受け取ります。呼び出す具体的な実装を実行時に決める必要があるときに使えます。関連型Errorはこの入口ではio::Errorと指定しているため、ErrorがInfallibleのMemorySinkをそのまま渡す入口ではありません。
-
-Box<dyn SummarySink<Error=io::Error>>にすれば、異なる具体型の所有値を同じ種類の箱として保持できます。&mut dynなら既存の出力先を借りるだけです。dynと書いたら必ずヒープ確保する、という理解は不正確です。
-
-## 7. 集計と表示形式を分ける
-
-Summaryはinfo、warn、errorという意味を持つ件数です。renderはそれを決めた順の文字列へ変えます。集計の段階で特定のファイルへ書き込むと、計算のテストまでファイルへ依存します。二つを分けると、集計の境界ケースと出力の失敗を別々に確かめられます。
-
-表示の変更がすべての呼び出しへ影響する必要があるかも検討します。今回の追加出力先は、Summaryを受け取って別の表示や保存を選べます。ただし件数の計算規則を勝手に変更すると、同じtraitの実装としての意味がずれます。
-
-## 8. 抽象化を増やす前に、変化する場所を見付ける
-
-本例で差し替えたいのは出力先です。すべての小さな関数をtraitへ変える必要はありません。データを増やす変更、集計条件を変える変更、出力先を変える変更がそれぞれどこへ及ぶかを差分で確認します。
-
-テスト用実装は本番の振る舞いを完全に再現するものではありません。MemorySinkの成功は、ファイル書き込みや永続化の成功を示しません。何の依存を外して、何の失敗を別に確認したかを説明してください。
-
-![出力の故障を成功に見せない。失敗するWrite：テスト用にio::Errorを返す。WriterSink：write_allのResultを渡す。publishの呼び出し元：Errを受けて判断する](figures/error-preserved.png)
-
-図：出力の故障を成功に見せない。
-
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：必要な操作だけを境界へ置く
+trait object へのポインタは二語の大きさを持ちます。一語はデータへのポインタ、もう一語は vtable（その型が実装したメソッドの表）へのポインタです。メソッド呼び出しは vtable を一回引く間接呼び出しになります。
 
 <!-- standalone -->
 ```rust
-trait Label { fn label(&self) -> &'static str; }
-struct Memory;
-impl Label for Memory { fn label(&self) -> &'static str { "memory" } }
-fn describe<T: Label>(value: &T) -> &'static str { value.label() }
-fn main() { assert_eq!(describe(&Memory), "memory"); }
-```
+trait Sink {
+    fn emit(&mut self, line: &str);
+}
 
-describeはMemory固有のフィールドを知らず、Labelという操作だけを要求しています。新しい実装を増やしてもこの関数の処理を変える必要はありません。ただし本当に差し替える必要がある場所かを先に考え、すべての関数へ型変数を増やす方法にはしません。
+struct Memory(Vec<String>);
+struct Counter(usize);
 
-#### 確認例2：同じWriteを、メモリでも使う
+impl Sink for Memory {
+    fn emit(&mut self, line: &str) {
+        self.0.push(line.to_string());
+    }
+}
 
-<!-- standalone -->
-```rust
-use std::io::Write;
-fn emit(out: &mut impl Write) -> std::io::Result<()> { out.write_all(b"INFO=1\n") }
+impl Sink for Counter {
+    fn emit(&mut self, _line: &str) {
+        self.0 += 1;
+    }
+}
+
 fn main() {
-    let mut bytes = Vec::new();
-    emit(&mut bytes).unwrap();
-    assert_eq!(bytes, b"INFO=1\n");
+    // 型の異なる値を、一つの Vec に入れられる
+    let mut sinks: Vec<Box<dyn Sink>> = vec![Box::new(Memory(Vec::new())), Box::new(Counter(0))];
+    for sink in sinks.iter_mut() {
+        sink.emit("INFO=1"); // 呼び先は実行時に vtable で決まる
+    }
+    println!("{} sinks", sinks.len());
+    println!(
+        "&Memory = {} bytes, &dyn Sink = {} bytes",
+        std::mem::size_of::<&Memory>(),
+        std::mem::size_of::<&dyn Sink>()
+    );
 }
 ```
 
-Vec<u8>へ書くことで出力内容を正確に比較できます。この成功を、ファイルの永続化や端末の表示まで確認したことにはしません。WriterSinkはこのWriteを合成しているため、同じ集計結果を異なる境界へ渡せます。
+ジェネリクスでは `Vec<S>` の `S` は一つの型に決まるので、`Memory` と `Counter` を同じ `Vec` に入れられません。異なる型を一つのコレクションに並べる、設定ファイルの値で出力先を選ぶ、といった「実行時まで型が決まらない」場面が `dyn` の出番です。
 
-#### 確認例3：trait objectの所有と借用
+Javaのインターフェース呼び出しは、常にこの動的ディスパッチに相当します。PythonとRubyのメソッド呼び出しは、さらに名前でメソッドを探します。Rustでは、既定は静的ディスパッチで、必要なときに `dyn` と書いて動的ディスパッチを選びます。
+
+| 観点 | ジェネリクス（`S: Tr`） | trait object（`dyn Tr`） |
+| --- | --- | --- |
+| 呼び先が決まる時点 | コンパイル時 | 実行時（vtable） |
+| 生成されるコード | 型ごとに一つ | 一つ |
+| 異なる型を一つのコレクションに | 入れられない | 入れられる |
+| 使えるメソッド | trait のすべて | dyn 互換なものだけ |
+| 典型的な使いどころ | ライブラリの汎用関数 | プラグイン、設定による切り替え |
+
+どちらが速いかは、呼び出しの頻度とインライン化の効果によって変わります。この講座では速度を測っていないので、選ぶ基準は「実行時に型を選ぶ必要があるか」と「型を公開したいか」に置きます。
+
+## 7. dyn 互換性：trait object にできる trait の条件
+
+すべての trait が `dyn` にできるわけではありません。vtable は「型ごとに一つの関数表」なので、表に載せられないメソッドを持つ trait は trait object にできません。以前は object safety と呼ばれ、現在は dyn compatibility（dyn 互換性）と呼ばれます。
+
+代表的な条件は次の二つです。
+
+- ジェネリックなメソッドを持たない。`fn emit_all<I: IntoIterator>(&mut self, lines: I)` は呼び出しごとに別の実体が作られるので、表に並べきれない。
+- 戻り値や引数に `Self` を値として使わない。`fn clone_box(&self) -> Self` の `Self` は、`dyn` の向こうでは大きさが分からない。
+
+違反すると E0038 になります（[generic_method_dyn.rs](../examples/diagnostics/generic_method_dyn.rs)）。直し方は二つあります。引数を具体的な型（`&[String]` など）にするか、そのメソッドに `where Self: Sized` を付けて「`dyn` 経由では呼べない」と宣言するかです。
 
 <!-- standalone -->
 ```rust
-trait Value { fn get(&self) -> u32; }
-struct Fixed(u32);
-impl Value for Fixed { fn get(&self) -> u32 { self.0 } }
-fn read(value: &dyn Value) -> u32 { value.get() }
+trait Exporter {
+    // dyn から呼べるメソッド
+    fn emit(&mut self, line: &str);
+
+    // ジェネリックなメソッドは where Self: Sized で dyn から外す
+    fn emit_all<I>(&mut self, lines: I)
+    where
+        I: IntoIterator<Item = String>,
+        Self: Sized,
+    {
+        for line in lines {
+            self.emit(&line);
+        }
+    }
+}
+
+struct Console;
+
+impl Exporter for Console {
+    fn emit(&mut self, line: &str) {
+        println!("{line}");
+    }
+}
+
 fn main() {
-    let fixed = Fixed(3);
-    assert_eq!(read(&fixed), 3);
-    let boxed: Box<dyn Value> = Box::new(Fixed(7));
-    assert_eq!(read(boxed.as_ref()), 7);
+    let mut console = Console;
+    console.emit_all(vec!["a".to_string(), "b".to_string()]); // 具体的な型なら呼べる
+
+    let exporter: &mut dyn Exporter = &mut console; // dyn にもできる
+    exporter.emit("c");
 }
 ```
 
-&dyn Valueは既存の値を借りて呼ぶ形です。Box<dyn Value>は具体型の値を所有する箱です。動的な呼び出しという点は共通でも、誰が値を保持するかが違います。dynを使うことと、所有する箱を作ることを一つの操作だと考えないでください。
+標準ライブラリの `Clone` は `fn clone(&self) -> Self` を持つので dyn 互換ではありません。`Box<dyn Sink>` を複製したいときは、`fn clone_box(&self) -> Box<dyn Sink>` のようなメソッドを自分の trait に用意するのが定番の書き方です。
 
-#### 確認例4：関連型で失敗の契約を指定する
+## 8. 関連型と型引数
+
+`SummarySink` は、失敗の型を関連型 `type Error;` として持っています。
 
 <!-- standalone -->
 ```rust
-trait Sink { type Error; fn write(&mut self) -> Result<(), Self::Error>; }
-struct Memory;
-impl Sink for Memory { type Error = std::convert::Infallible; fn write(&mut self) -> Result<(), Self::Error> { Ok(()) } }
-fn send<S: Sink>(sink: &mut S) -> Result<(), S::Error> { sink.write() }
-fn main() { assert!(send(&mut Memory).is_ok()); }
+use std::convert::Infallible;
+use std::io::{self, Write};
+
+trait SummarySink {
+    type Error; // 実装する型が一つ選ぶ
+    fn emit(&mut self, line: &str) -> Result<(), Self::Error>;
+}
+
+struct Memory(Vec<String>);
+struct Writer<W: Write>(W);
+
+impl SummarySink for Memory {
+    type Error = Infallible; // メモリへの追加は失敗しない
+    fn emit(&mut self, line: &str) -> Result<(), Self::Error> {
+        self.0.push(line.to_string());
+        Ok(())
+    }
+}
+
+impl<W: Write> SummarySink for Writer<W> {
+    type Error = io::Error; // 書き込みは失敗しうる
+    fn emit(&mut self, line: &str) -> Result<(), Self::Error> {
+        writeln!(self.0, "{line}")
+    }
+}
+
+// 戻り値の失敗型は S::Error。出力先ごとに違う型がそのまま残る
+fn publish<S: SummarySink>(sink: &mut S) -> Result<(), S::Error> {
+    sink.emit("INFO=1 WARN=0 ERROR=0")
+}
+
+fn main() {
+    let mut memory = Memory(Vec::new());
+    let Ok(()) = publish(&mut memory); // Err がありえないので、パターンが網羅的になる
+    println!("{:?}", memory.0);
+
+    let mut writer = Writer(io::stdout());
+    if let Err(e) = publish(&mut writer) {
+        eprintln!("書き込み失敗: {e}");
+    }
+}
 ```
 
-実装が選ぶErrorをS::Errorとして利用側へ返しています。この入口は、すべての実装のエラーを文字列へ潰していません。必要なら最上位で共通のエラーへ変換できますが、どの層で判断材料を失うかを考えて変換します。
+`let Ok(()) = publish(&mut memory);` が `else` なしで書けるのは、`Result<(), Infallible>` の `Err` が作れない値だとコンパイラが知っているからです。Rust 1.100 で never 型 `!` が安定化し、`Infallible` は `!` の別名になりました。CIの 1.95 でも 1.100 でも、この書き方の意味は変わりません。よくある誤解は、`Infallible` が「実行環境が絶対に故障しない」ことを保証すると思い込むことです。保証しているのは「この関数は `Err` を返す経路を持たない」という型の上の事実だけです。
 
-## 9. 今回のAPIを一つずつ読む
+型引数（`trait From<T>`）と関連型（`type Error`）の違いは、一つの型に何通り実装できるかです。
 
-| API | 契約と実装上の要点 |
-| --- | --- |
-| `summarize` | RecordのLevelを数えてSummaryにまとめる。出力先やI/O失敗をこの計算へ持ち込まない。 |
-| `publish` | S: SummarySinkという境界を使い、集計した値をemitへ渡す。戻り値の失敗型はS::Errorで、出力先ごとの型を維持する。 |
-| `publish_dyn` | dyn SummarySink<Error=io::Error>を受け取り、集計とemitの呼び出しは同じにする。動的な呼び出しで何を固定する必要があるかを読む。 |
+| 書き方 | 一つの型に対する実装 | 例 |
+| --- | --- | --- |
+| 型引数 `trait Tr<T>` | `T` ごとに何通りでも | `String: From<&str>` と `String: From<char>` |
+| 関連型 `type X;` | 一通りだけ | `Vec<i32>` の `IntoIterator::Item` は `i32` に決まる |
 
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
+出力先の失敗の型は、出力先が決まれば一つに決まります。だから関連型にしています。
 
-### lib.rsの責任
+関連型を持つ trait を `dyn` にするときは、関連型を固定します。`&mut dyn SummarySink` とだけ書くと、`emit` の戻り値の型が決まらないので E0191 になります（[rejected.rs](../examples/diagnostics/rejected.rs)）。`publish_dyn` が `&mut dyn SummarySink<Error = io::Error>` と書いているのはこのためです。
 
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
+## 9. 標準 trait の地図
 
+Rustの標準ライブラリは、多くの機能を trait で提供しています。自分の型に実装すると、標準の書き方が使えるようになります。
+
+| trait | 実装すると使えるもの | derive | Python / Java で近いもの |
+| --- | --- | --- | --- |
+| `Debug` | `{:?}`、`assert_eq!` の失敗表示 | できる | `__repr__` / `toString()` |
+| `Display` | `{}`、`to_string()` | できない | `__str__` / `toString()` |
+| `Clone` | `.clone()` | できる | `copy.copy` / `clone()` |
+| `Copy` | 代入で移動ではなく複製 | できる（`Clone` と一緒に） | 値型 |
+| `PartialEq` / `Eq` | `==`、`assert_eq!` | できる | `__eq__` / `equals()` |
+| `Hash` | `HashMap` のキー | できる | `__hash__` / `hashCode()` |
+| `PartialOrd` / `Ord` | `<`、`sort()`、`BTreeMap` のキー | できる | `__lt__` / `Comparable` |
+| `Default` | `T::default()`、`..Default::default()` | できる | 引数なしコンストラクタ |
+| `From` / `Into` | `T::from(x)`、`x.into()`、`?` での変換 | できない | 変換用コンストラクタ |
+| `FromStr` | `s.parse::<T>()` | できない | `valueOf(String)` |
+| `Iterator` | `for`、`map`、`filter` などの全メソッド | できない | `__iter__` / `Iterator` |
+| `Drop` | スコープ終了時の後始末 | できない | `with`・`__exit__` / try-with-resources |
+
+`#[derive(...)]` は、フィールドがすべてその trait を実装していれば、型の各フィールドを順に使う実装を自動で書きます。`Display` を derive できないのは、利用者向けの表示形式に「正解」がないからです。
+
+<!-- standalone -->
 ```rust
+use std::fmt;
+
+// フィールドがすべて比較・ハッシュ可能なので、まとめて derive できる
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
+enum Level {
     Info,
     Warn,
     Error,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
-}
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
-    }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
+
+// Display は自分で書く
+impl fmt::Display for Level {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = match self {
+            Level::Info => "INFO",
+            Level::Warn => "WARN",
+            Level::Error => "ERROR",
+        };
+        f.write_str(text)
     }
 }
 
-use std::io::{self, Write};
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Summary {
-    pub info: usize,
-    pub warn: usize,
-    pub error: usize,
+fn main() {
+    let mut levels = vec![Level::Error, Level::Info, Level::Warn];
+    levels.sort(); // Ord の derive は宣言順で比べる
+    println!("{levels:?}"); // Debug
+    println!("{}", levels[2]); // Display: ERROR
+    println!("{}", Level::Warn < Level::Error); // PartialOrd: true
 }
-impl Summary {
-    pub fn render(&self) -> String {
-        format!(
-            "INFO={} WARN={} ERROR={}\n",
-            self.info, self.warn, self.error
-        )
+```
+
+`From` を実装すると、`Into` は自動で使えるようになります。`?` 演算子が失敗の型を変換するときに使うのも `From` です。第5回で書いた変換の仕組みが、ここで trait としてつながります。
+
+<!-- standalone -->
+```rust
+use std::str::FromStr;
+
+#[derive(Debug, PartialEq)]
+struct Tag(String);
+
+// From<&str> を実装すれば、"x".into() も使える
+impl From<&str> for Tag {
+    fn from(value: &str) -> Self {
+        Tag(value.to_lowercase())
     }
 }
-pub trait SummarySink {
-    type Error;
-    fn emit(&mut self, summary: &Summary) -> Result<(), Self::Error>;
+
+// FromStr を実装すれば、parse::<Tag>() が使える。失敗の型も選べる
+impl FromStr for Tag {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.trim().is_empty() {
+            Err(format!("空のタグ: {s:?}"))
+        } else {
+            Ok(Tag::from(s.trim()))
+        }
+    }
 }
-#[derive(Default)]
-pub struct MemorySink {
-    pub values: Vec<String>,
+
+fn main() {
+    let a: Tag = "DISK".into();
+    let b = Tag::from("disk");
+    assert_eq!(a, b);
+    println!("{:?}", " Net ".parse::<Tag>()); // Ok(Tag("net"))
+    println!("{:?}", "  ".parse::<Tag>()); // Err("空のタグ: \"  \"")
 }
-impl SummarySink for MemorySink {
-    type Error = std::convert::Infallible;
-    fn emit(&mut self, summary: &Summary) -> Result<(), Self::Error> {
-        self.values.push(summary.render());
+```
+
+## 10. 孤児規則と newtype
+
+`impl Trait for Type` を書けるのは、trait と型の少なくとも一方が自分のクレートで定義されているときだけです。これを孤児規則（orphan rule）と呼びます。`impl Display for Vec<String>` は、`Display` も `Vec` も標準ライブラリのものなので E0117 になります（[orphan.rs](../examples/diagnostics/orphan.rs)）。
+
+規則の目的は、二つのクレートが同じ組み合わせを別々に実装して衝突するのを防ぐことです。Rubyでは標準の `Array` にメソッドを足すモンキーパッチが書けますが、二つのライブラリが同じ名前を足すと、後から読み込んだほうが勝ちます。
+
+<!-- compare -->
+```ruby
+class Array
+  def to_report = map { |x| "- #{x}" }.join("\n")
+end
+
+module OtherGem
+  class ::Array
+    def to_report = "（別のライブラリが上書きした）"
+  end
+end
+
+puts %w[a b].to_report
+```
+
+Rustではこの衝突が起こりえないように、組み合わせの片方を自分のものにすることを求めます。外部の型に外部の trait を実装したいときは、自分の型で包みます。一つのフィールドだけを持つ構造体で包む書き方を newtype と呼びます。
+
+<!-- standalone -->
+```rust
+use std::fmt;
+
+// Vec<String> を包んだ自分の型。中身の Vec は所有する
+struct Lines(Vec<String>);
+
+impl fmt::Display for Lines {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (i, line) in self.0.iter().enumerate() {
+            writeln!(f, "{:>2}: {line}", i + 1)?;
+        }
         Ok(())
     }
 }
-pub struct WriterSink<W: Write>(pub W);
-impl<W: Write> SummarySink for WriterSink<W> {
-    type Error = io::Error;
-    fn emit(&mut self, summary: &Summary) -> Result<(), Self::Error> {
-        self.0.write_all(summary.render().as_bytes())
+
+fn main() {
+    let lines = Lines(vec!["起動".into(), "停止".into()]);
+    print!("{lines}");
+    // 中身は .0 で取り出せる。包んでも実行時のコストは増えない
+    println!("{} lines", lines.0.len());
+}
+```
+
+newtype は孤児規則の回避だけでなく、意味の違う値を型で区別するためにも使います。`struct UserId(u64)` と `struct OrderId(u64)` を作れば、取り違えはコンパイルエラーになります。これは第4回の「型で状態を表す」考え方と同じです。
+
+## 11. 合成：小さな出力先を組み合わせる
+
+継承がない代わりに、trait を実装した値を別の値の中に持つことで機能を足します。たとえば「二つの出力先へ同時に書く」出力先は、二つの出力先をフィールドに持つ構造体として書けます。
+
+<!-- standalone -->
+```rust
+trait Sink {
+    fn emit(&mut self, line: &str);
+}
+
+struct Memory(Vec<String>);
+
+impl Sink for Memory {
+    fn emit(&mut self, line: &str) {
+        self.0.push(line.to_string());
     }
 }
-pub fn summarize(records: &[Record]) -> Summary {
-    let mut result = Summary {
-        info: 0,
-        warn: 0,
-        error: 0,
+
+// 二つの出力先を持ち、両方へ書く。A と B は別の型でよい
+struct Tee<A: Sink, B: Sink> {
+    first: A,
+    second: B,
+}
+
+impl<A: Sink, B: Sink> Sink for Tee<A, B> {
+    fn emit(&mut self, line: &str) {
+        self.first.emit(line);
+        self.second.emit(line);
+    }
+}
+
+// 接頭辞を付けてから内側へ渡す
+struct Prefixed<S: Sink> {
+    prefix: &'static str,
+    inner: S,
+}
+
+impl<S: Sink> Sink for Prefixed<S> {
+    fn emit(&mut self, line: &str) {
+        self.inner.emit(&format!("{}{line}", self.prefix));
+    }
+}
+
+fn main() {
+    let mut sink = Tee {
+        first: Memory(Vec::new()),
+        second: Prefixed {
+            prefix: "[copy] ",
+            inner: Memory(Vec::new()),
+        },
     };
-    for record in records {
-        match record.level {
-            Level::Info => result.info += 1,
-            Level::Warn => result.warn += 1,
-            Level::Error => result.error += 1,
+    sink.emit("ERROR=1");
+    println!("{:?}", sink.first.0);
+    println!("{:?}", sink.second.inner.0);
+}
+```
+
+`Tee<Memory, Prefixed<Memory>>` という型は長いですが、すべてコンパイル時に決まっているので、呼び出しは静的に解決されます。標準ライブラリの `BufWriter<File>` や、イテレータの `Map<Filter<...>>` も同じ組み立て方です。
+
+配布コードの `WriterSink<W: Write>` も合成です。`WriterSink` は書き込みの方法を知らず、`Write` を実装した `W` に任せています。そのため、テストでは `Vec<u8>` を、本番では `File` を渡せます。
+
+![出力の故障を成功に見せない。失敗するWrite：テスト用にio::Errorを返す。WriterSink：write_allのResultを渡す。publishの呼び出し元：Errを受けて判断する](figures/error-preserved.png)
+
+図3：`WriterSink` は `write_all` の失敗をそのまま返し、判断は `publish` の呼び出し元に任せる。
+
+PythonではこのMemory/Writer の差し替えを `typing.Protocol` で型ヒントとして書けます。ただし検査するのは mypy などの外部ツールで、実行時には何も確かめません。
+
+<!-- compare -->
+```python
+import io
+from typing import Protocol
+
+
+class Sink(Protocol):
+    def emit(self, line: str) -> None: ...
+
+
+class Memory:
+    def __init__(self) -> None:
+        self.values: list[str] = []
+
+    def emit(self, line: str) -> None:
+        self.values.append(line)
+
+
+class Writer:
+    def __init__(self, stream: io.StringIO) -> None:
+        self.stream = stream
+
+    def emit(self, line: str) -> None:
+        self.stream.write(line + "\n")
+
+
+def publish(sink: Sink) -> None:
+    sink.emit("INFO=1 WARN=0 ERROR=0")
+
+
+memory, buffer = Memory(), io.StringIO()
+for sink in (memory, Writer(buffer)):
+    publish(sink)
+print(memory.values, repr(buffer.getvalue()))
+try:
+    publish(42)  # 型ヒントに反するが、実行は始まる
+except AttributeError as e:
+    print("実行時に検出:", type(e).__name__)
+```
+
+`publish(42)` は、`emit` を呼んだ時点で初めて `AttributeError` になります。Rustの `publish(&mut 42)` は E0277 で、実行する前に止まります。
+
+## 12. 抽象化を増やす前に、変わる場所を見付ける
+
+trait は便利ですが、増やすほど読む場所も増えます。抽象化を足す前に、次の問いを順に当てはめます。
+
+1. 実装が二つ以上あるか、または近いうちに必要になるか。テスト用の実装は一つに数える。
+2. 選択肢の集合は閉じているか、開いているか。出力先が「メモリ・ファイル・標準出力」の三つで増えないなら、`enum Sink { Memory(..), File(..), Stdout }` と `match` で足りる。利用者が自分の出力先を足すなら trait にする。
+3. 型を呼び出し元に選ばせるか、実行時に選ぶか。前者はジェネリクス、後者は `dyn`。
+
+`enum` と trait の選び方は、表現問題（expression problem）と呼ばれる古い問題の一例です。`enum` は種類の追加に弱く操作の追加に強い。trait は種類の追加に強く操作の追加に弱い。どちらが正しいかではなく、どちらの変更が起きやすいかで選びます。
+
+<!-- standalone -->
+```rust
+// 選択肢が閉じているなら、enum と match で十分なことが多い
+enum Output {
+    Memory(Vec<String>),
+    Stdout,
+}
+
+impl Output {
+    fn emit(&mut self, line: &str) {
+        match self {
+            Output::Memory(values) => values.push(line.to_string()),
+            Output::Stdout => println!("{line}"),
         }
     }
-    result
 }
-pub fn publish<S: SummarySink>(records: &[Record], sink: &mut S) -> Result<(), S::Error> {
-    sink.emit(&summarize(records))
-}
-pub fn publish_dyn(
-    records: &[Record],
-    sink: &mut dyn SummarySink<Error = io::Error>,
-) -> io::Result<()> {
-    sink.emit(&summarize(records))
-}
-```
 
-### 実装を追う順序
-
-#### summarize
-
-RecordのLevelを数えてSummaryにまとめる。出力先やI/O失敗をこの計算へ持ち込まない。
-
-#### publish
-
-S: SummarySinkという境界を使い、集計した値をemitへ渡す。戻り値の失敗型はS::Errorで、出力先ごとの型を維持する。
-
-#### publish_dyn
-
-dyn SummarySink<Error=io::Error>を受け取り、集計とemitの呼び出しは同じにする。動的な呼び出しで何を固定する必要があるかを読む。
-
-## 10. 動作例を入口から実行する
-
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
-
-```rust
-use lecture06_reference::*;
 fn main() {
-    let data = vec![Record::new(Level::Warn, "注意".into())];
-    let mut sink = MemorySink::default();
-    publish(&data, &mut sink).expect("メモリへの出力");
-    print!("{}", sink.values[0]);
+    let mut outputs = vec![Output::Memory(Vec::new()), Output::Stdout];
+    for output in &mut outputs {
+        output.emit("WARN=2");
+    }
+    if let Output::Memory(values) = &outputs[0] {
+        println!("memory: {values:?}");
+    }
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+今回の配布コードは、テスト用のメモリと実際の `Write` の二つの実装を持ち、事後課題で利用者が出力先を足すので、trait を選んでいます。
+
+## 13. 配布コードを読む
+
+完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。型と関数の役割は次のとおりです。
+
+| 名前 | 種類 | 役割 | この回の論点 |
+| --- | --- | --- | --- |
+| `Summary` | 構造体 | 三つの件数と表示形式 | `Copy`、`render` で形式を一か所に |
+| `SummarySink` | trait | 出力先の約束 | 関連型 `Error`、`&mut self` |
+| `MemorySink` | 構造体 | テスト用の出力先 | `Error = Infallible` |
+| `WriterSink<W>` | 構造体 | 任意の `Write` を包む | 合成、`write_all` の失敗を返す |
+| `summarize` | 関数 | 件数を数える | 入出力を含まない |
+| `publish` | 関数 | 集計して出力 | ジェネリクス、`S::Error` |
+| `publish_dyn` | 関数 | 同上を trait object で | 関連型の固定 |
+
+`publish` でよくある誤りは、戻り値を `io::Result<()>` に固定することです。そうすると `MemorySink` のように `io::Error` を返さない出力先が使えなくなります。`S::Error` と書けば、出力先が選んだ失敗の型がそのまま呼び出し元に届きます。
+
+`WriterSink::emit` でよくある誤りは、`write` を使うことです。`write` は一部だけ書いて成功を返すことがあり、戻り値の書き込みバイト数を見ないと取りこぼします。`write_all` は全部書くか失敗するかのどちらかです。もう一つの誤りは、`let _ = self.0.write_all(..); Ok(())` と失敗を捨てることです。`error_propagates` テストはこれを見つけます。
 
 ```sh
 cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo/Cargo.toml --bin static_dyn
 ```
 
-## 11. テストは何を確かめているか
+動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| テスト名 | 期待する振る舞い | 段階 |
+| プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
-| `empty_summary` | 空入力の0件表示 | 授業内 |
-| `memory_output` | MemorySinkの内容 | 授業内 |
-| `repeated_output` | 複数出力の保存 | 授業内 |
-| `writer_output` | Writerのバイト列 | 授業内 |
-| `error_propagates` | 出力失敗の伝播 | 授業内 |
-| `count_warn` | Warnだけの集計 | 授業内 |
-| `dynamic_sink` | dynへの借用 | 事後課題 |
-| `boxed_sink` | Boxで所有する出力先 | 事後課題 |
-| `real_file` | 実ファイルの内容 | 事後課題 |
-| `changed_format_sink` | 新しい出力形式の追加 | 事後課題 |
+| [impl_trait](../examples/demo/src/bin/impl_trait.rs) | 5 | 引数位置と戻り値位置の `impl Trait` |
+| [static_dyn](../examples/demo/src/bin/static_dyn.rs) | 6 | 同じ出力先を `publish` と `publish_dyn` で呼ぶ |
+| [std_traits](../examples/demo/src/bin/std_traits.rs) | 9 | `Ord`、`Display`、`From`、`FromStr` |
+| [newtype](../examples/demo/src/bin/newtype.rs) | 10 | 孤児規則を newtype で回避する |
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+## 14. テストは何を確かめているか
 
-### 実際のテストコード
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `empty_summary` | 空の入力で全部0 | 初期値の取り違え | 授業内 |
+| `memory_output` | メモリへ一行書く | `render` を使わず独自形式で書く | 授業内 |
+| `repeated_output` | 二回呼べば二行 | 出力先を毎回作り直す | 授業内 |
+| `writer_output` | `Vec<u8>` へ同じ形式で書く | 出力先ごとに形式がずれる | 授業内 |
+| `error_propagates` | 書き込みの失敗が `Err` で返る | 失敗を捨てて `Ok` を返す | 授業内 |
+| `count_warn` | `Warn` を数える | `match` の腕の取り違え | 授業内 |
+| `dynamic_sink` | `&mut dyn` 経由で同じ結果 | `publish_dyn` だけ別の集計を書く | 事後課題 |
+| `boxed_sink` | `Box<dyn>` から呼べる | 所有と借用の取り違え | 事後課題 |
+| `real_file` | 実ファイルに書ける | `File` で `write_all` を使わない | 事後課題 |
+| `changed_format_sink` | 利用者が出力先を足せる | `publish` の型を固定する | 事後課題 |
 
-```rust
-use lecture06_reference::*;
+`changed_format_sink` は、テストの中で新しい出力先 `Counts` を定義し、`publish` にそのまま渡しています。ライブラリを変更せずに出力先を足せること、つまり trait で境界を切った効果そのものを確かめるテストです。
 
-fn sample() -> Vec<Record> {
-    vec![
-        Record::new(Level::Info, "a".into()),
-        Record::new(Level::Error, "b".into()),
-    ]
-}
-#[test]
-fn empty_summary() {
-    assert_eq!(summarize(&[]).render(), "INFO=0 WARN=0 ERROR=0\n");
-}
-#[test]
-fn memory_output() {
-    let mut sink = MemorySink::default();
-    publish(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.values, ["INFO=1 WARN=0 ERROR=1\n"]);
-}
-#[test]
-fn repeated_output() {
-    let mut sink = MemorySink::default();
-    publish(&[], &mut sink).unwrap();
-    publish(&[], &mut sink).unwrap();
-    assert_eq!(sink.values.len(), 2);
-}
-#[test]
-fn writer_output() {
-    let mut sink = WriterSink(Vec::new());
-    publish(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.0, b"INFO=1 WARN=0 ERROR=1\n");
-}
-#[test]
-fn error_propagates() {
-    struct Broken;
-    impl std::io::Write for Broken {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("blocked"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    assert!(publish(&[], &mut WriterSink(Broken)).is_err());
-}
-#[test]
-fn count_warn() {
-    assert_eq!(summarize(&[Record::new(Level::Warn, "x".into())]).warn, 1);
-}
-#[test]
-fn dynamic_sink() {
-    let mut sink = WriterSink(Vec::new());
-    publish_dyn(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.0, b"INFO=1 WARN=0 ERROR=1\n");
-}
-#[test]
-fn boxed_sink() {
-    let mut sink: Box<dyn SummarySink<Error = std::io::Error>> = Box::new(WriterSink(Vec::new()));
-    assert!(publish_dyn(&[], sink.as_mut()).is_ok());
-}
-#[test]
-fn real_file() {
-    let dir = TempDir::new();
-    let path = dir.0.join("out");
-    let mut sink = WriterSink(std::fs::File::create(&path).unwrap());
-    publish(&sample(), &mut sink).unwrap();
-    drop(sink);
-    assert_eq!(
-        std::fs::read_to_string(path).unwrap(),
-        "INFO=1 WARN=0 ERROR=1\n"
-    );
-}
-#[test]
-fn changed_format_sink() {
-    struct Counts(Vec<usize>);
-    impl SummarySink for Counts {
-        type Error = std::convert::Infallible;
-        fn emit(&mut self, s: &Summary) -> Result<(), Self::Error> {
-            self.0.push(s.info + s.warn + s.error);
-            Ok(())
-        }
-    }
-    let mut sink = Counts(vec![]);
-    publish(&sample(), &mut sink).unwrap();
-    assert_eq!(sink.0, [2]);
-}
+## 15. 演習・事後課題・設計課題
 
-struct TempDir(std::path::PathBuf);
-impl TempDir {
-    fn new() -> Self {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rustlecture-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-}
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+
+```sh
+cd lectures/06-traits-and-generics/exercises/starter
+cargo test --locked memory_output
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+診断例は五つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-## 12. 意図的なコンパイル失敗を読む
-
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
-
-```rust,compile_fail,E0191
-trait Sink{type Error;fn emit(&mut self)->Result<(),Self::Error>;}fn bad(_: &mut dyn Sink){} fn main(){}
-```
-
-期待する診断はE0191です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
-
-第6回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+| ファイル | 規則 |
+| --- | --- |
+| [rejected.rs](../examples/diagnostics/rejected.rs) | trait object の関連型を固定していない |
+| [generic_method_dyn.rs](../examples/diagnostics/generic_method_dyn.rs) | dyn 互換でない trait |
+| [orphan.rs](../examples/diagnostics/orphan.rs) | 孤児規則 |
+| [missing_bound.rs](../examples/diagnostics/missing_bound.rs) | 本体で使う操作が境界にない |
+| [unsatisfied_bound.rs](../examples/diagnostics/unsatisfied_bound.rs) | 渡した型が境界を満たさない |
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は `publish_dyn` の実装と、件数だけを保存する出力先の追加です。集計関数を変更せずに追加できたことを差分で示します。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+設計課題では、出力側と対になる入力側の trait を設計します。「ログの行を一つずつ返す `RecordSource`」を、メモリ上の `Vec<String>` と、`BufRead` を包むものの二通りで実装できるように定義してください。関連型で失敗を表すか、`Iterator` を返すメソッドにするか、`dyn RecordSource` として使えるようにするか、の三点について選んだ理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+## 16. まとめと次回
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+今回の要点は三つです。
 
-事後課題：publish_dynを実装し、関連型を指定したtrait objectを使う。さらに件数だけ保存する出力先を追加する。出力先追加のために集計関数を修正しなかったことを差分で説明する。
+- trait は必要な操作の約束。境界を書けば、本体はその操作だけで書け、検査は定義の時点で済む。
+- ジェネリクスは型ごとに展開される静的ディスパッチ、`dyn` は vtable による動的ディスパッチ。実行時に型を選ぶ必要があるときに `dyn` を使う。
+- 失敗の型のように「実装が一つに決める型」は関連型にする。`dyn` にするときは関連型を固定する。
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+今回扱わなかったものもあります。ジェネリックな関連型（GAT）、trait のスーパートレイトとアップキャスト、`async fn` を含む trait（第10回で触れます）、`Any` による実行時の型判定は、発展編の内容です。
 
-## 14. 説明できることと、次の課題
-
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
-
-今回の制約：汎用の依存性注入基盤や永続化保証は作らない。速度比較は未測定。Infallibleは実行環境の無故障保証ではない。
-
-次へつながる問いは「コレクション・イテレータ・クロージャを扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+次回はクロージャとイテレータです。`impl Iterator<Item = &Record>` という戻り値の型を第5節で書きました。`Iterator` は今回の地図にあった標準 trait の一つで、`map` や `filter` はその既定の実装です。クロージャ自身も `Fn`・`FnMut`・`FnOnce` という trait を実装した値として扱います。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://doc.rust-lang.org/book/ch10-02-traits.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 10.2 Defining Shared Behavior with Traits](https://doc.rust-lang.org/book/ch10-02-traits.html)：trait の定義、既定の実装、trait 境界、`impl Trait`。
+- [The Rust Programming Language 18.2 Using Trait Objects to Abstract over Shared Behavior](https://doc.rust-lang.org/book/ch18-02-trait-objects.html)：`dyn Trait` と動的ディスパッチ。
+- [The Rust Programming Language 20.2 Advanced Traits](https://doc.rust-lang.org/book/ch20-02-advanced-traits.html)：関連型、newtype による孤児規則の回避。
+- [The Rust Reference: Traits（Dyn compatibility）](https://doc.rust-lang.org/reference/items/traits.html#dyn-compatibility)：dyn 互換性の正式な条件。
+- [The Rust Reference: Trait and lifetime bounds](https://doc.rust-lang.org/reference/trait-bounds.html)：境界と `where` 句。
+- [Rust API Guidelines: Interoperability](https://rust-lang.github.io/api-guidelines/interoperability.html)：公開する型に実装しておくべき標準 trait。
+- [std::convert::Infallible](https://doc.rust-lang.org/std/convert/enum.Infallible.html)：失敗しない変換と never 型。
