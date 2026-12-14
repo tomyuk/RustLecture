@@ -1,25 +1,35 @@
 # 第4回 授業内演習
 
-ログをRecordとLevelで表し、処理の進行状態をJobStateへまとめる。空の完了結果と未完了を区別する。
+`logsum` に `model` module を足す。第3回の借用 `LineView` を所有する `Record` に変換し、処理の進み具合を `RunState` で表す。
 
 ## 実装の契約
 
-### state_label
+`src/line.rs` は第3回の完成例と同じ。自分の第3回の解答を使ってもよい。今回の対象は `src/model.rs` で、`Level::label` と型の定義は配布済み、七つの関数が `todo!` になっている。
 
-参照で状態を読み、全状態をmatchする。文字列リテラルを返すので所有するStringを作らない。
+### from_label
 
-### completed_count
+`Level::from_label` は大文字小文字を区別せずに表記を比べ、知らない表記には `None` を返す。比較のために新しい `String` を作らない（`eq_ignore_ascii_case`）。
 
-DoneのcountだけSomeで返す。0も正常な完了件数なのでNoneへ置き換えない。
+### from_view
+
+`Record::from_view` は `LineView` のレベルを `Level` に変換し、メッセージだけを `to_string` で複製する。レベルが不明なら `None`。
+
+### accept
+
+`RunState::accept` と `reject` は `self` を値で受け取り、件数を一つ増やした新しい状態を返す。`Pending` からは `Running` になる。`Finished` と `Failed` は変えない。
 
 ### finish
 
-引数レコード列の長さをDoneのデータにする。Pending等のフラグと件数を別に持たない。
+`RunState::finish` は `Running` の件数をそのまま `Finished` に移す。`Pending` のまま終えたら0件の完了とする。`fail` は未完了の状態だけを `Failed` にする。
+
+### read_records
+
+`content_lines`・`split_line`・`Record::from_view` を順につなぎ、受け付けた行を `Vec<Record>` に集めながら `RunState` を更新する。最後に `finish` する。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は1件成功・5件失敗・4件保留（成功する1件は `level_order_follows_severity`）。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
 5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。

@@ -728,22 +728,70 @@ fn main() {
 
 どの書き方でも、型に書けない制約は残ります。「件数は入力の行数以下」のような関係は、テストで確かめます。型で守ること、テストで確かめること、レビューで見ることを分けて考えるのが、この講座全体を通した方針です。
 
-## 11. 配布コードを読む
+## 11. 配布コードを読む：logsum に `model` を足す
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+第3回で作った `logsum` の `line` module は、一行を `LineView` という借用の形で切り分けました。今回はそこに `model` module を足し、行を所有する型 `Record` に変換して、処理全体の進み具合を `RunState` で表します。本文の `JobState` は考え方を示すための例で、配布コードではそれを「ログを読み進める処理」に当てはめた `RunState` を使います。
+
+完成例は [solutions/reference/src/model.rs](../solutions/reference/src/model.rs) にあります。
 
 | 名前 | 種類 | 役割 | この回の論点 |
 | --- | --- | --- | --- |
-| `Level` | `enum`（データなし） | 重要度 | `derive` 一式、`Copy` |
-| `Record` | `struct` | ログの一行 | 関連関数 `new`、メソッド `is_error` |
-| `JobState` | `enum`（データあり） | ジョブの状態 | 状態ごとのデータ |
-| `state_label` | 関数 | 表示用の名前 | すべてのバリアントを明示する `match` |
-| `completed_count` | 関数 | 完了件数 | `Option`、`_` を使ってよい場面 |
-| `finish` | 関数 | 完了状態を作る | 入力を借りて新しい状態を返す |
+| `Level` | `enum`（データなし） | 重要度 | `derive` 一式、`Copy`、並び順で比較できる `Ord` |
+| `Level::from_label` | 関連関数 | 表記からレベルを得る | 不明な表記を `None` で表す |
+| `Level::label` | メソッド | 出力用の表記 | `&'static str` を返せる理由 |
+| `Record` | `struct` | ログの一行 | `String` で所有する。`from_view` で複製を一か所に集める |
+| `RunState` | `enum`（データあり） | 処理の進み具合 | 状態ごとのデータ。終わった処理は再開しない |
+| `read_records` | 関数 | 本文全体を読む | `Option` の連鎖（`and_then`）と状態の更新 |
 
-`completed_count` でよくある誤りは、`Done` 以外のときに `Some(0)` を返すことです。「未完了」と「0件で完了」が区別できなくなります。`count_is_not_zero_sentinel` テストはこれを見つけます。
+`RunState` の遷移は四つのメソッド（`accept`・`reject`・`finish`・`fail`）で、どれも `self` を値で受け取り、新しい状態を返します。
 
-`state_label` でよくある誤りは、`_ => "unknown"` の腕を足すことです。今はテストが通りますが、状態を追加したときにコンパイラが教えてくれなくなります。
+<!-- standalone -->
+```rust
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum RunState {
+    Pending,
+    Running { accepted: usize, rejected: usize },
+    Finished { accepted: usize, rejected: usize },
+    Failed { line: usize, reason: String },
+}
+
+impl RunState {
+    // self を値で受け取るので、呼び出し元の古い状態は使えなくなる。
+    // 「古い状態を見ながら新しい状態を書く」取り違えが起きない。
+    fn accept(self) -> Self {
+        match self {
+            Self::Pending => Self::Running { accepted: 1, rejected: 0 },
+            Self::Running { accepted, rejected } => Self::Running { accepted: accepted + 1, rejected },
+            done => done, // Finished と Failed は変わらない
+        }
+    }
+
+    fn finish(self) -> Self {
+        match self {
+            Self::Pending => Self::Finished { accepted: 0, rejected: 0 },
+            Self::Running { accepted, rejected } => Self::Finished { accepted, rejected },
+            done => done,
+        }
+    }
+}
+
+fn main() {
+    let state = RunState::Pending.accept().accept().finish();
+    assert_eq!(state, RunState::Finished { accepted: 2, rejected: 0 });
+    // 終わった処理に accept しても、状態は変わらない。
+    assert_eq!(state.clone().accept(), state);
+    let failed = RunState::Failed { line: 3, reason: "壊れた行".into() };
+    assert_eq!(failed.clone().finish(), failed);
+}
+```
+
+`done => done` の腕は `_` と似ていますが、値を名前で受けてそのまま返しています。ここで `_` を使わず `done` と書くのは、元の値を返すためです。一方で、この書き方には第5節の注意がそのまま当てはまります。`RunState` に `Cancelled` を足したとき、この腕が新しい状態も黙って受け取ってしまいます。どの遷移関数でも「終わった状態」の扱いは同じなので、ここでは許容しています。`label` のように状態ごとに答えが違う関数では、すべてのバリアントを明示します。
+
+`Level::from_label` でよくある誤りは、`to_uppercase()` で新しい `String` を作ってから比べることです。動きますが、比較のたびに確保が起きます。`eq_ignore_ascii_case` は確保せずに比べられます。
+
+`RunState::accept` でよくある誤りは、`Finished` のあとに `accept` されたら `Running` に戻してしまうことです。事後課題の `finished_state_ignores_later_events` がこれを見つけます。
+
+`Record::from_view` は、第3回の借用 `LineView` から所有する `Record` を作ります。文字列を複製するのはここだけです。複製する場所を一か所に集めておくと、どこで確保が起きるかを追いやすくなります。
 
 ```sh
 cargo run --locked --manifest-path lectures/04-types-and-state-modeling/examples/demo/Cargo.toml
@@ -755,36 +803,36 @@ cargo run --locked --manifest-path lectures/04-types-and-state-modeling/examples
 | プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
 | [derives](../examples/demo/src/bin/derives.rs) | 3 | `Clone`・`Copy`・`PartialEq`・`Hash`・`Ord` の効果 |
-| [patterns](../examples/demo/src/bin/patterns.rs) | 7 | `if let`、`let-else`、`matches!`、let チェーン |
+| [patterns](../examples/demo/src/bin/patterns.rs) | 7 | `RunState` を例にした `if let`、`let-else`、`matches!`、let チェーン |
 | [smart_constructor](../examples/demo/src/bin/smart_constructor.rs) | 8 | 非公開フィールドと検査付きの `new` |
 | [typestate](../examples/demo/src/bin/typestate.rs) | 9 | 型引数で状態の遷移を制限する |
 
 ## 12. テストは何を確かめているか
 
-[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3回の10件は `tests/lesson03.rs` に回帰テストとして残してあり、今回の変更で第3回の振る舞いが壊れていないことも同時に確かめます。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `pending_label` | `Pending` は `"pending"` | 表示名の取り違え | 授業内 |
-| `running_label` | `Running` は `"running"` | 同上 | 授業内 |
-| `count_is_not_zero_sentinel` | 未完了は `None`、0件の完了は `Some(0)` | 0を「なし」の代わりに使う | 授業内 |
-| `finish_empty` | 空の入力で `Done { count: 0 }` | 空を失敗として扱う | 授業内 |
-| `finish_records` | 1件で `Done { count: 1 }` | 件数を数えない | 授業内 |
-| `done_label` | 件数があっても `"done"` | 件数で表示を変える | 授業内 |
-| `failed_label` | `Failed` は `"failed"` | `Failed` を扱わない | 事後課題 |
-| `failed_has_no_count` | `Failed` の件数は `None` | 失敗を0件の完了とみなす | 事後課題 |
-| `failed_reason_preserved` | 理由がそのまま残る | 理由を固定の文字列に置き換える | 事後課題 |
-| `nonzero_count` | `Done { count: 7 }` で `Some(7)` | 件数を常に0や1で返す | 事後課題 |
+| `level_from_label_ignores_case` | 大文字小文字を区別しない。不明は `None` | 完全一致で比べる。不明を `Info` にする | 授業内 |
+| `level_order_follows_severity` | `Info < Warn < Error` | バリアントの並びを変える | 授業内 |
+| `record_owns_message` | 元の行を捨てても使える | `Record` に参照を持たせる | 授業内 |
+| `record_rejects_unknown_level` | 不明なレベルは `None` | 既定値で埋める | 授業内 |
+| `state_counts_accept_and_reject` | 受理と拒否を別々に数える | 一つの件数にまとめる | 授業内 |
+| `read_records_skips_unknown_levels` | 読めない行を数えて続ける | 最初の不明な行で止まる | 授業内 |
+| `empty_input_finishes_with_zero` | 何も読まずに終えると0件の完了 | `Pending` のまま返す | 事後課題 |
+| `failed_state_does_not_resume` | 失敗後の `accept` は無視 | 失敗から再開する | 事後課題 |
+| `finished_state_ignores_later_events` | 完了後の `reject` は無視 | 完了から `Running` に戻る | 事後課題 |
+| `labels_round_trip` | `label` と `from_label` が往復する | 片方だけ表記を変える | 事後課題 |
 
-`count_is_not_zero_sentinel` は、一つのテストで二つの値を確かめています。`None` と `Some(0)` を同時に確かめることで、「`None` を返すべきところで0を返す」誤りと、その逆の誤りの両方を見つけます。
+`level_order_follows_severity` は、配布時点で成功します。`#[derive(PartialOrd, Ord)]` はバリアントを書いた順に大小を決めるので、`Level` の定義を変えない限り成り立つからです。このテストは「実装すること」ではなく「並び順を変えたら壊れること」を記録するために置いてあります。
 
 ## 13. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは1件成功・5件失敗・4件保留になります。成功する1件は前節の `level_order_follows_severity` です。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
 
 ```sh
 cd lectures/04-types-and-state-modeling/exercises/starter
-cargo test --locked count_is_not_zero_sentinel
+cargo test --locked level_from_label_ignores_case
 ```
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -803,9 +851,9 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は、`Failed` を扱うテストを通すことと、状態を一つ追加してコンパイラが示した修正箇所を記録することです。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は、終わった状態を扱うテストを通すことと、`RunState` に状態を一つ追加してコンパイラが示した修正箇所を記録することです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、ジョブに「再試行」を加えます。失敗したジョブは最大3回まで再試行でき、3回失敗したら諦める、という仕様を、`JobState` の変更として設計してください。再試行の回数をどのバリアントに持たせるか、上限をどこで守るか（スマートコンストラクタか、遷移の関数か）を決め、理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題は、要求文だけを渡す演習です。シグネチャも型もテストも自分で決めます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
 ## 14. まとめと次回
 
@@ -817,7 +865,7 @@ done
 
 今回扱わなかったものもあります。ジェネリックな `enum` の定義、`#[non_exhaustive]` 属性、`Box` を使った再帰的な `enum`（木構造）は、発展編の内容です。
 
-次回はエラー処理です。今回の `Option` は「値がないかもしれない」を表しました。次回の `Result` は「失敗したかもしれない、その理由はこれ」を表します。`Failed { reason: String }` の `reason` を、文字列ではなく型で表すと何がよくなるかも考えます。
+次回はエラー処理です。今回の `Level::from_label` や `Record::from_view` は、読めない行を `None` で表しました。`None` からは「区切りがなかった」のか「知らないレベルだった」のかが分かりません。次回の `Result` は「失敗したかもしれない、その理由はこれ」を表します。`RunState::Failed { reason: String }` の `reason` を、文字列ではなく型で表すと何がよくなるかも考えます。
 
 ## 一次資料
 

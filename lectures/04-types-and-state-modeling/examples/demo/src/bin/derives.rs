@@ -1,9 +1,12 @@
 //! 第3節：derive で何が使えるようになるか。
-use lecture04_demo::*;
+use logsum::model::*;
 use std::collections::{BTreeSet, HashSet};
 
 fn main() {
-    let a = Record::new(Level::Warn, "注意".into());
+    let a = Record {
+        level: Level::Warn,
+        message: "注意".into(),
+    };
 
     // Clone：明示的な複製。String の中身も複製される。
     let b = a.clone();

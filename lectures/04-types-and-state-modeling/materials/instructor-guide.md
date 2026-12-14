@@ -4,7 +4,7 @@ Author: Tomoyuki Kano
 
 ## 授業前
 
-事前準備、動作例の実行、配布時の期待された失敗を確認する。解答の公開時期は受講者の取り組みに合わせる。ログをRecordとLevelで表し、処理の進行状態をJobStateへまとめる。空の完了結果と未完了を区別する。
+事前準備、動作例の実行、配布時の期待された失敗を確認する。解答の公開時期は受講者の取り組みに合わせる。`logsum` に `model` module を足す。第3回の借用 `LineView` を所有する `Record` に変換し、処理の進み具合を `RunState` で表す。
 
 ## 120分の配分
 
@@ -18,19 +18,27 @@ Author: Tomoyuki Kano
 
 ## 支援の順序
 
-最初に関数の型と要求する結果を確認し、次に値や失敗の経路を図にする。コンパイルが通らない場合と、通るが期待値が違う場合を分ける。
+最初に関数の型と要求する結果を確認し、次に値や失敗の経路を図にする。コンパイルが通らない場合と、通るが期待値が違う場合を分ける。前回の課題が終わっていない受講者には、配布 starter から始めてよいことを伝える。
 
-### state_labelで詰まったら
+### from_labelで詰まったら
 
-参照で状態を読み、全状態をmatchする。文字列リテラルを返すので所有するStringを作らない。
+`Level::from_label` は大文字小文字を区別せずに表記を比べ、知らない表記には `None` を返す。比較のために新しい `String` を作らない（`eq_ignore_ascii_case`）。
 
-### completed_countで詰まったら
+### from_viewで詰まったら
 
-DoneのcountだけSomeで返す。0も正常な完了件数なのでNoneへ置き換えない。
+`Record::from_view` は `LineView` のレベルを `Level` に変換し、メッセージだけを `to_string` で複製する。レベルが不明なら `None`。
+
+### acceptで詰まったら
+
+`RunState::accept` と `reject` は `self` を値で受け取り、件数を一つ増やした新しい状態を返す。`Pending` からは `Running` になる。`Finished` と `Failed` は変えない。
 
 ### finishで詰まったら
 
-引数レコード列の長さをDoneのデータにする。Pending等のフラグと件数を別に持たない。
+`RunState::finish` は `Running` の件数をそのまま `Finished` に移す。`Pending` のまま終えたら0件の完了とする。`fail` は未完了の状態だけを `Failed` にする。
+
+### read_recordsで詰まったら
+
+`content_lines`・`split_line`・`Record::from_view` を順につなぎ、受け付けた行を `Vec<Record>` に集めながら `RunState` を更新する。最後に `finish` する。
 
 ## 誤解を確かめる問い
 

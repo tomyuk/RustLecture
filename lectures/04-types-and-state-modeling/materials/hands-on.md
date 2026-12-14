@@ -18,7 +18,7 @@ cargo --version
 
 ## 1. まず結果を予測する
 
-examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。ログをRecordとLevelで表し、処理の進行状態をJobStateへまとめる。空の完了結果と未完了を区別する。
+examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。`logsum` に `model` module を足す。第3回の借用 `LineView` を所有する `Record` に変換し、処理の進み具合を `RunState` で表す。
 
 標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。
 
@@ -26,16 +26,18 @@ examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にす�
 
 ```sh
 cargo run --locked --manifest-path examples/demo/Cargo.toml
-cargo test --locked --manifest-path examples/demo/Cargo.toml
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-state=done count=Some(1)
+INFO: 起動しました
+WARN: 再試行します
+ERROR: 設定ファイル config.toml が見つかりません
+状態: Finished { accepted: 3, rejected: 1 }
 ```
 
-動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -75,14 +77,14 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は1件成功・5件失敗・4件保留（成功する1件は `level_order_follows_severity`）。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml pending_label
-cargo test --locked --manifest-path exercises/starter/Cargo.toml running_label
+cargo test --locked --manifest-path exercises/starter/Cargo.toml level_from_label_ignores_case
+cargo test --locked --manifest-path exercises/starter/Cargo.toml record_owns_message
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -99,6 +101,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-Failedのラベルと件数の扱いを完成させる。その後Cancelledという状態を自分で追加し、matchの修正箇所と追加テストを記録する。既存4件だけで追加状態の検証が済んだとは扱わない。
+RunState の終わった状態（Finished と Failed）が後続の操作で変わらないことを確かめるテストを通す。そのうえで RunState に Cancelled を一つ追加し、コンパイラが示した修正箇所（match の扱い漏れ）を列挙して、それぞれをどう直したかを記録する。`_` を使った腕がある場所では、なぜ警告が出なかったかも説明する。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

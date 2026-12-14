@@ -1,18 +1,26 @@
 # 第4回 解答と設計理由
 
-先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs。
+先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs、前回までの回帰テストはreference/tests/lessonNN.rs。
 
-## state_label
+## from_label
 
-参照で状態を読み、全状態をmatchする。文字列リテラルを返すので所有するStringを作らない。
+`Level::from_label` は大文字小文字を区別せずに表記を比べ、知らない表記には `None` を返す。比較のために新しい `String` を作らない（`eq_ignore_ascii_case`）。
 
-## completed_count
+## from_view
 
-DoneのcountだけSomeで返す。0も正常な完了件数なのでNoneへ置き換えない。
+`Record::from_view` は `LineView` のレベルを `Level` に変換し、メッセージだけを `to_string` で複製する。レベルが不明なら `None`。
+
+## accept
+
+`RunState::accept` と `reject` は `self` を値で受け取り、件数を一つ増やした新しい状態を返す。`Pending` からは `Running` になる。`Finished` と `Failed` は変えない。
 
 ## finish
 
-引数レコード列の長さをDoneのデータにする。Pending等のフラグと件数を別に持たない。
+`RunState::finish` は `Running` の件数をそのまま `Finished` に移す。`Pending` のまま終えたら0件の完了とする。`fail` は未完了の状態だけを `Failed` にする。
+
+## read_records
+
+`content_lines`・`split_line`・`Record::from_view` を順につなぎ、受け付けた行を `Vec<Record>` に集めながら `RunState` を更新する。最後に `finish` する。
 
 ## 解答の検証
 
