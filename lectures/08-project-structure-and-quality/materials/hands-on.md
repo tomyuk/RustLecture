@@ -18,7 +18,7 @@ cargo --version
 
 ## 1. まず結果を予測する
 
-examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。ログの解析・集計・入出力をモジュールへ分け、コマンドの入口から成功と失敗を確認する。
+examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。`logsum` を、ライブラリと薄いバイナリに分けた構成にする。引数は `clap` の derive で宣言済み。`app` module で、複数ファイルの読み込み・合算・集計・抽出・出力をつなぐ。
 
 標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。第8回は入力パスが必須、第9回はファイルの順番が結果に影響する。
 
@@ -26,16 +26,17 @@ examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にす�
 
 ```sh
 cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/sample.log
-cargo test --locked --manifest-path examples/demo/Cargo.toml
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-INFO=2 WARN=1 ERROR=1
+files=1 INFO=2 WARN=1 ERROR=1 rejected=0
+   1 再試行
+   1 接続失敗
 ```
 
-動作例の通常テストは10件。第8回には公開文書のdoc-testも1件ある。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -74,15 +75,15 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは1件成功・5件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は1件成功・5件失敗・4件保留。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 第8回の引数不正の1件は、配布済みのmainで既に扱っているため初期状態から成功する。他の回に機械的に成功件数を合わせない。
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml text_summary
-cargo test --locked --manifest-path exercises/starter/Cargo.toml empty_text
+cargo test --locked --manifest-path exercises/starter/Cargo.toml text_report
+cargo test --locked --manifest-path exercises/starter/Cargo.toml json_report
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -99,6 +100,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-missing_file、too_many_args、writer_failure、empty_fileを有効化し、READMEに実行方法、入力形式、終了コード、既知の制約を書く。最終課題の受け入れ条件に照らして不足を一つ補う。
+残り4件のテストを通す。そのうえで `--format csv` を加える。`level,count` の見出しに続けて `INFO`・`WARN`・`ERROR`・`rejected` の4行を出力する。値の追加を `cli.rs` の `Format` で受け、`output.rs` に `write_csv` を足し、`app::report` で分岐させる。`Vec<u8>` に書かせる単体テストと、バイナリを起動する統合テストを1件ずつ追加する。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

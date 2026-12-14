@@ -29,3 +29,10 @@ pub mod parse;
 pub mod query;
 pub mod sink;
 pub mod summary;
+
+// よく使う型を crate の根から再公開する。利用者は `logsum::Record` と書け、
+// 型がどの module にあるかを知らずに済む。module を分け直しても、この名前は変わらない。
+pub use error::{LoadError, ParseError};
+pub use model::{Level, Record};
+pub use parse::{Parsed, Policy};
+pub use summary::Summary;

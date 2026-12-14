@@ -2,11 +2,11 @@
 
 Author: Tomoyuki Kano
 
-目安1〜2時間。第10回の最終課題準備は講座全体の別枠も使う。
+目安1〜2時間。最終課題（第13回発表）の準備は講座全体の別枠も使う。
 
 ## 要件
 
-missing_file、too_many_args、writer_failure、empty_fileを有効化し、READMEに実行方法、入力形式、終了コード、既知の制約を書く。最終課題の受け入れ条件に照らして不足を一つ補う。
+残り4件のテストを通す。そのうえで `--format csv` を加える。`level,count` の見出しに続けて `INFO`・`WARN`・`ERROR`・`rejected` の4行を出力する。値の追加を `cli.rs` の `Format` で受け、`output.rs` に `write_csv` を足し、`app::report` で分岐させる。`Vec<u8>` に書かせる単体テストと、バイナリを起動する統合テストを1件ずつ追加する。
 
 starter内でcargo test --locked -- --ignoredを実行すると保留4件だけを動かせる。成功したら4件のignore属性を外し、通常のcargo test --lockedで配布10件と追加テストを実行する。ignore解除後に--ignoredだけを実行して0件になっても完了確認にはならない。
 

@@ -1,21 +1,31 @@
 # 第8回 授業内演習
 
-ログの解析・集計・入出力をモジュールへ分け、コマンドの入口から成功と失敗を確認する。
+`logsum` を、ライブラリと薄いバイナリに分けた構成にする。引数は `clap` の derive で宣言済み。`app` module で、複数ファイルの読み込み・合算・集計・抽出・出力をつなぐ。
 
 ## 実装の契約
 
-### summarize_text
+`src` の他のmoduleは第7回の完成例と同じで、今回新しく加わる `cli.rs`（引数の宣言）と `output.rs`（テキストとJSONの出力）も配布済み。自分の第7回の解答を使ってもよい。対象は `src/app.rs` の四つの関数。
 
-parserへ文字列を渡し、成功したレコードをengineへ渡す。ファイルへ依存しない入口を公開する。
+### merge
 
-### run_path
+`Vec<Parsed>` の所有権を受け取り、`records` と `rejected` を `append` で一つの `Parsed` へ移す。文字列を複製しない。ファイルの順序を保つ。
 
-inputの読取、summarize_text、outputの書込を順に呼ぶ。解析前に成功メッセージを出力しない。
+### load_all
+
+`args.paths` を順に `parse::load(path, args.policy())` で読む。失敗には `with_context` でパスを含む文脈を付け、`Result<Vec<_>, _>` へ `collect` して最初の失敗で止める。
+
+### report
+
+`Summary::from_parsed` で全件を集計し、頻出メッセージだけを `at_least(.., args.min_level.into())` で絞ってから `top_messages(.., args.top)` で選ぶ。`args.format` で `write_text` か `write_json` を呼び分ける。ファイルには触れない。
+
+### run
+
+`merge(load_all(args)?)` の結果を `report` へ渡すだけにする。途中で標準出力へ直接書かない。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは1件成功・5件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は1件成功・5件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
 5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
@@ -25,14 +35,18 @@ inputの読取、summarize_text、outputの書込を順に呼ぶ。解析前に�
 
 ## 設計課題
 
-出力形式に JSON を加える。`log-summary --json PATH` で `{"info":1,"warn":1,"error":1}` を出力する。
+`logsum` を、CLIを経由せずに他のプログラムから使うライブラリとして見直す。今の `lib.rs` はすべての module を `pub mod` で公開し、よく使う型だけを `pub use` で根に再公開している。
 
-- 形式を選ぶ処理をどのモジュールに置くかを決める。`output.rs` に `enum Format` を足すか、新しいモジュールを作るか。
-- 公開APIの変え方を二案以上比べる。`run_path` に引数を足す、`run_path_with(path, format, out)` を新しく作る、`Options` 構造体を受け取る、など。既存の `run_path` の利用者（統合テスト）に影響が出るかどうかを書く。
-- 引数の解析を `main.rs` に置くか、ライブラリに置いてテストするかを決める。
-- 統合テストを二つ以上追加する。`--json` で正しい JSON が出ること、知らないオプションで終了コード2になることを含める。外部クレート（serde_json、clap）は使わない。
+要求は次のとおり。関数名・引数・戻り値の型は自分で決める。
 
-比べる観点は、既存の利用者への影響、テストの書きやすさ、形式をもう一つ（CSV など）足すときの変更量。
+- パスの一覧と不正な行の扱いを受け取り、合算した集計結果を返す入口を、crate の根に一つ作る。失敗はパスを含む型付きのエラーで返し、`anyhow` を公開APIに出さない。
+- その入口のドキュメントに、使い方の例をドキュメントテストとして書く。
+- `pub mod` のうち、どれを `pub(crate)` か非公開に下げられるかを一覧にする。下げた場合に `tests/lessonNN.rs` のどれが外から使えなくなるかも書く（実際に下げなくてよい）。
+- 入口の振る舞いを、`tests/` に統合テストとして二つ以上書く。成功と、存在しないファイルの失敗を含める。
+
+比べる観点は、利用者が覚える名前の数、内部の module を分け直したときに利用者のコードが変わるかどうか、CLIとライブラリでエラーの型をそろえるかどうか。
+
+評価の観点：入口のシグネチャが所有権と失敗の型を説明できているか（40%）、ドキュメントテストと統合テストが成功と失敗の両方を確かめているか（30%）、公開範囲の一覧が理由つきで書かれているか（30%）。
 
 ## 提出
 

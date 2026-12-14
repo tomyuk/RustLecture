@@ -1,5 +1,6 @@
-//! 第8節：引数の解析を手で書く。clap を使うと、この部分がほぼ宣言だけになる。
-use lecture08_demo::summarize_text;
+//! 第8節：引数の解析を手で書く。clap を使うと、この部分がほぼ宣言だけになる（bin/clap_args.rs）。
+use logsum::parse::{Policy, parse_text};
+use logsum::summary::Summary;
 use std::process::ExitCode;
 
 /// 解析した引数。
@@ -50,7 +51,8 @@ fn main() -> ExitCode {
         }
     };
     let text = options.text.unwrap_or_default();
-    match summarize_text(&text) {
+    // parse_text は Result<Parsed, ParseError> を返す。map で集計に変える。
+    match parse_text(&text, Policy::Stop).map(|parsed| Summary::from_parsed(&parsed)) {
         Ok(s) if options.format == Format::Json => {
             println!(
                 r#"{{"info":{},"warn":{},"error":{}}}"#,

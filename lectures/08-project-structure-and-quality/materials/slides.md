@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 変更と検証を続けられるプロジェクトにするにはどうするか。
 
-ログの解析・集計・入出力をモジュールへ分け、コマンドの入口から成功と失敗を確認する。
+`logsum` を、ライブラリと薄いバイナリに分けた構成にする。引数は `clap` の derive で宣言済み。`app` module で、複数ファイルの読み込み・合算・集計・抽出・出力をつなぐ。
 
 ---
 
@@ -34,19 +34,19 @@ moduleはcrate内部の名前と公開範囲を整理する単位です。crate�
 
 ## 5. 公開しないものを決める
 
-lib.rsのmod parserは、parserモジュールを内部で宣言します。外へ見せたいParseErrorはpub useで再公開し、外側の利用者に内部のファイル構成を意識させずに使える入口を作ります。engine::summarizeはpub(crate)なので、同じcrateの中からだけ使えます。
+lib.rsのpub mod parseは、parseモジュールを宣言して公開します。よく使うRecordやSummaryはpub useでcrateの根へ再公開し、利用者が内部のファイル構成を意識せずに使える名前を作ります。output::escapeはpubを付けていないので、output moduleの中（とその子のtests module）からだけ使えます。
 
 ---
 
 ## 6. CLIは利用者との契約を持つ
 
-このCLIはパスを一つだけ受け取ります。正常終了は0、読み取り・解析・出力の失敗は1、引数の数の不正は2です。集計結果は標準出力、説明すべき失敗は標準エラーへ書きます。利用者がパイプやスクリプトから扱う場合にも、この区別が役立ちます。
+logsumは一つ以上のパスと、--skip・--min-level・--top・--formatを受け取ります。引数はclapのderiveで宣言します。正常終了は0、読み取り・解析・出力の失敗は1、使い方の誤り（clapが報告）は2です。集計結果は標準出力、説明すべき失敗は標準エラーへ書きます。利用者がパイプやスクリプトから扱う場合にも、この区別が役立ちます。
 
 ---
 
 ## 7. 純粋な計算のテストと、入口のテスト
 
-summarize_textは文字列だけで呼べるので、空入力や不正形式をファイルなしで確認できます。CLIの統合テストでは、ビルドされた実行ファイルを別プロセスで起動し、終了コード、標準出力、標準エラーを確かめます。片方だけではもう片方の契約を確認しきれません。
+parse_textやapp::reportはファイルなしで呼べるので、空入力や不正形式を文字列やParsedから確認できます。CLIの統合テストでは、ビルドされた実行ファイルを別プロセスで起動し、終了コード、標準出力、標準エラーを確かめます。片方だけではもう片方の契約を確認しきれません。
 
 ---
 
@@ -58,7 +58,7 @@ summarize_textは文字列だけで呼べるので、空入力や不正形式を
 
 ## 9. 出力の失敗を出口まで扱う
 
-ファイル入力と解析が成功しても、出力先が閉じられているなどで書き込みが失敗することがあります。run_pathは書き込みのResultを返し、mainは明示的にflushの失敗も扱います。stdoutの正常表示だけを成功の条件へしないためです。
+ファイル入力と解析が成功しても、出力先が閉じられているなどで書き込みが失敗することがあります。app::runは書き込みの失敗をanyhow::Resultで返し、mainは明示的にflushの失敗も扱います。stdoutの正常表示だけを成功の条件へしないためです。
 
 ---
 
@@ -88,9 +88,13 @@ summarize_textは文字列だけで呼べるので、空入力や不正形式を
 
 ## 14. 演習の契約
 
-`summarize_text`：parserへ文字列を渡し、成功したレコードをengineへ渡す。ファイルへ依存しない入口を公開する。
+`merge`：`Vec<Parsed>` の所有権を受け取り、`records` と `rejected` を `append` で一つの `Parsed` へ移す。文字列を複製しない。ファイルの順序を保つ。
 
-`run_path`：inputの読取、summarize_text、outputの書込を順に呼ぶ。解析前に成功メッセージを出力しない。
+`load_all`：`args.paths` を順に `parse::load(path, args.policy())` で読む。失敗には `with_context` でパスを含む文脈を付け、`Result<Vec<_>, _>` へ `collect` して最初の失敗で止める。
+
+`report`：`Summary::from_parsed` で全件を集計し、頻出メッセージだけを `at_least(.., args.min_level.into())` で絞ってから `top_messages(.., args.top)` で選ぶ。`args.format` で `write_text` か `write_json` を呼び分ける。ファイルには触れない。
+
+`run`：`merge(load_all(args)?)` の結果を `report` へ渡すだけにする。途中で標準出力へ直接書かない。
 
 ---
 
@@ -110,7 +114,7 @@ E0603を予測する。拒否された行だけでなく、その前の型や利
 
 ## 17. 事後課題
 
-missing_file、too_many_args、writer_failure、empty_fileを有効化し、READMEに実行方法、入力形式、終了コード、既知の制約を書く。最終課題の受け入れ条件に照らして不足を一つ補う。
+残り4件のテストを通す。そのうえで `--format csv` を加える。`level,count` の見出しに続けて `INFO`・`WARN`・`ERROR`・`rejected` の4行を出力する。値の追加を `cli.rs` の `Format` で受け、`output.rs` に `write_csv` を足し、`app::report` で分岐させる。`Vec<u8>` に書かせる単体テストと、バイナリを起動する統合テストを1件ずつ追加する。
 
 ---
 

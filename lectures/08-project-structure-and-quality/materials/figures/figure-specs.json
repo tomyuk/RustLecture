@@ -4,16 +4,16 @@
     "入力から出力まで、責任の境界を読む",
     [
       [
-        "main / input",
-        "引数・読取・終了コード"
+        "main / cli",
+        "引数の宣言と解析・終了コード"
       ],
       [
-        "parser / engine",
-        "妥当性検証と集計を分ける"
+        "app",
+        "読み込み・集計・抽出・出力をつなぐ"
       ],
       [
-        "output / Write",
-        "結果を出し、失敗も返す"
+        "parse / summary / query / output",
+        "判断の中身。入出力は引数で受け取る"
       ]
     ]
   ],
@@ -40,16 +40,16 @@
     "内部の構成と、公開する名前を分ける",
     [
       [
-        "内部module",
-        "parser / engine / input / output"
+        "module（pub mod）",
+        "line / model / parse / summary / query / output / app"
       ],
       [
-        "lib.rsの公開入口",
-        "summarize_text / run_path"
+        "lib.rsの再公開（pub use）",
+        "Record・Level・Summary・Parsed・Policy・ParseError"
       ],
       [
-        "外部の利用者",
-        "内部ファイルへ直接依存しない"
+        "module内の非公開",
+        "output::escape などの補助関数"
       ]
     ]
   ]

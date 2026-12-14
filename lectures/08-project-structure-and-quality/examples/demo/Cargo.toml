@@ -1,17 +1,21 @@
 [package]
-name="lecture08-demo"
-version="0.1.0"
-edition="2024"
-rust-version="1.85"
-publish=false
-default-run="lecture08-demo"
+name = "lecture08-demo"
+version = "0.8.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+default-run = "lecture08-demo"
 
 [workspace]
 
+[dependencies]
+logsum = { path = "../../solutions/reference" }
+anyhow = "=1.0.105"
+clap = { version = "=4.6.10", features = ["derive"] }
+
 [lints.rust]
 unsafe_code = "forbid"
-missing_docs = "warn"
 
 [features]
-# cargo run --features verbose で有効になる。依存クレートを足さない、名前だけの機能。
+# cargo run --bin features --features verbose で有効になる。依存クレートを足さない、名前だけの機能。
 verbose = []
