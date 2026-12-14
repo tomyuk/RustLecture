@@ -1,17 +1,17 @@
 {
   "mode": "fast",
   "execution_surface": "local host",
-  "passed": true,
+  "passed": false,
   "commands": [
     {
       "name": "artifacts and own-code policy",
       "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/usr/local/bin/python3",
         "shared/scripts/check-course-artifacts.py"
       ],
       "cwd": ".",
-      "passed": true,
-      "exit_code": 0
+      "passed": false,
+      "exit_code": 1
     },
     {
       "name": "lesson 11 fmt",

@@ -147,7 +147,7 @@ fn main() {
 }
 ```
 
-![抽出と集計で、何を保持するか。入力 &[Record]：元の所有者から借りる。select / filter：Vec<&Record>または遅延した流れ。count / fold：レベル別の件数を保持する](figures/pipeline.png)
+![抽出と集計で、何を保持するか。入力のスライス：元の所有者から借りる。select / filter：Vec<&Record>または遅延した流れ。count / fold：レベル別の件数を保持する](figures/pipeline.png)
 
 図2：アダプタの段では要素を一つずつ流すだけで、何も溜めない。結果を保持するのは最後の `collect` や `fold`。
 

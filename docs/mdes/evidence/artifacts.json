@@ -1,7 +1,7 @@
 {
   "passed": true,
   "scope": "artifact structure and own-code policy only; not proof of Issue/Branch/PR/act/release execution",
-  "checks": 191,
+  "checks": 158,
   "results": [
     {
       "name": "manifest reference sha256",
@@ -204,512 +204,7 @@
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy project/log-summary/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/07-collections-and-iterators/materials/figures/stable-output.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/07-collections-and-iterators/materials/figures/iteration-modes.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/07-collections-and-iterators/materials/figures/pipeline.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/07-collections-and-iterators/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/07-collections-and-iterators/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/07-collections-and-iterators/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/maximum-update-flow.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/variables-binding-mutability-inference.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tail-expression-semicolon.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/cargo-command-flow.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-08.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-09.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-15.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-14.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-16.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-13.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-07.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-06.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-12.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-04.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-10.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-11.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-05.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/examples/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/06-traits-and-generics/materials/figures/dispatch.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/06-traits-and-generics/materials/figures/error-preserved.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/06-traits-and-generics/materials/figures/sink-boundary.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/06-traits-and-generics/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/06-traits-and-generics/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/06-traits-and-generics/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/state-data.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/match-exhaustive.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/absence-zero.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/04-types-and-state-modeling/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/04-types-and-state-modeling/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/04-types-and-state-modeling/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/move-and-clone.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/scope-and-drop.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/function-ownership-flow.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/ownership-design-choices.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-07.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-06.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-04.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-05.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/02-ownership-and-moves/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/02-ownership-and-moves/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/02-ownership-and-moves/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/lifetime-contract.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/borrow-owner.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/borrow-period.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/03-borrowing-and-lifetimes/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/03-borrowing-and-lifetimes/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/03-borrowing-and-lifetimes/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/prototype-production.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/requirements-contract.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/delegation-boundary.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/11-ai-specification-and-delegation/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/11-ai-specification-and-delegation/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/11-ai-specification-and-delegation/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/work-release.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/mdes-cycle.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/current-evidence.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/13-ai-review-and-mdes-sustain/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/13-ai-review-and-mdes-sustain/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/13-ai-review-and-mdes-sustain/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/10-async-and-final-review/materials/figures/cancellation-boundary.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/10-async-and-final-review/materials/figures/overlap-waits.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/10-async-and-final-review/materials/figures/future-runtime.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/10-async-and-final-review/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/10-async-and-final-review/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/10-async-and-final-review/examples/demo/Cargo.toml",
+      "name": "own-crate unsafe policy lectures/05-error-handling/exercises/starter/Cargo.toml",
       "passed": true,
       "detail": ""
     },
@@ -729,27 +224,7 @@
       "detail": ""
     },
     {
-      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
       "name": "own-crate unsafe policy lectures/05-error-handling/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/05-error-handling/exercises/starter/Cargo.toml",
       "passed": true,
       "detail": ""
     },
@@ -759,62 +234,42 @@
       "detail": ""
     },
     {
-      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/review-three-proposals.png",
+      "name": "own-crate unsafe policy lectures/13-ai-review-and-mdes-sustain/exercises/starter/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/independent-verification.png",
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/mdes-cycle.png",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/evidence-chain.png",
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/work-release.png",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-01.png",
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/current-evidence.png",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-02.png",
+      "name": "own-crate unsafe policy lectures/13-ai-review-and-mdes-sustain/solutions/reference/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-03.png",
+      "name": "own-crate unsafe policy lectures/13-ai-review-and-mdes-sustain/examples/demo/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/solutions/reference/Cargo.toml",
+      "name": "own-crate unsafe policy lectures/09-concurrency/exercises/starter/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/exercises/starter/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/demo/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/extra-clone/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/filter-first/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/panic-on-invalid/Cargo.toml",
+      "name": "PNG lectures/09-concurrency/materials/figures/shared-or-channel.png",
       "passed": true,
       "detail": ""
     },
@@ -829,32 +284,7 @@
       "detail": ""
     },
     {
-      "name": "PNG lectures/09-concurrency/materials/figures/shared-or-channel.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-01.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-02.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-03.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
       "name": "own-crate unsafe policy lectures/09-concurrency/solutions/reference/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/09-concurrency/exercises/starter/Cargo.toml",
       "passed": true,
       "detail": ""
     },
@@ -864,37 +294,257 @@
       "detail": ""
     },
     {
-      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/test-layers.png",
+      "name": "own-crate unsafe policy lectures/10-async-and-final-review/exercises/starter/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/public-api.png",
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/future-runtime.png",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/module-boundaries.png",
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/overlap-waits.png",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-01.png",
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/cancellation-boundary.png",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-02.png",
+      "name": "own-crate unsafe policy lectures/10-async-and-final-review/solutions/reference/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-03.png",
+      "name": "own-crate unsafe policy lectures/10-async-and-final-review/examples/demo/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy lectures/08-project-structure-and-quality/solutions/reference/Cargo.toml",
+      "name": "own-crate unsafe policy lectures/04-types-and-state-modeling/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/state-data.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/absence-zero.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/match-exhaustive.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/04-types-and-state-modeling/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/04-types-and-state-modeling/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/03-borrowing-and-lifetimes/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/lifetime-contract.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/borrow-period.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/borrow-owner.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/03-borrowing-and-lifetimes/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/03-borrowing-and-lifetimes/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tail-expression-semicolon.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/maximum-update-flow.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/cargo-command-flow.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/variables-binding-mutability-inference.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-13.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-15.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-11.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-14.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-12.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-10.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-04.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-16.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/examples/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/01-rust-and-cargo/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/independent-verification.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/review-three-proposals.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/evidence-chain.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/panic-on-invalid/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/filter-first/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/extra-clone/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/demo/Cargo.toml",
       "passed": true,
       "detail": ""
     },
@@ -904,14 +554,199 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/module-boundaries.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/public-api.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/test-layers.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/08-project-structure-and-quality/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "own-crate unsafe policy lectures/08-project-structure-and-quality/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/07-collections-and-iterators/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/pipeline.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/stable-output.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/iteration-modes.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/07-collections-and-iterators/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/07-collections-and-iterators/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/11-ai-specification-and-delegation/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/delegation-boundary.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/requirements-contract.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/prototype-production.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/11-ai-specification-and-delegation/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/11-ai-specification-and-delegation/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/06-traits-and-generics/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/sink-boundary.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/dispatch.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/error-preserved.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/06-traits-and-generics/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/06-traits-and-generics/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/02-ownership-and-moves/exercises/starter/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/ownership-design-choices.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/function-ownership-flow.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/scope-and-drop.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/move-and-clone.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/tables/table-04.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/02-ownership-and-moves/solutions/reference/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy lectures/02-ownership-and-moves/examples/demo/Cargo.toml",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "own-crate unsafe policy project/log-summary/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
       "name": "local Markdown references",
       "passed": true,
-      "detail": "1085 references; "
+      "detail": "1180 references; "
     },
     {
       "name": "lesson 11 frozen contract hash",

@@ -6,7 +6,7 @@
     {
       "name": "artifacts and own-code policy",
       "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/usr/local/bin/python3",
         "shared/scripts/check-course-artifacts.py"
       ],
       "cwd": ".",
@@ -16,8 +16,8 @@
     {
       "name": "lesson 1 original verification",
       "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
-        "/Users/tomyuk/Projects/RustLecture/lectures/01-rust-and-cargo/scripts/verify-materials.py"
+        "/usr/local/bin/python3",
+        "/home/claude/rustlecture/lectures/01-rust-and-cargo/scripts/verify-materials.py"
       ],
       "cwd": ".",
       "passed": true,
@@ -26,8 +26,8 @@
     {
       "name": "lesson 2 original verification",
       "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
-        "/Users/tomyuk/Projects/RustLecture/lectures/02-ownership-and-moves/scripts/verify-materials.py"
+        "/usr/local/bin/python3",
+        "/home/claude/rustlecture/lectures/02-ownership-and-moves/scripts/verify-materials.py"
       ],
       "cwd": ".",
       "passed": true,
@@ -36,7 +36,7 @@
     {
       "name": "lessons 3-10 and final-project",
       "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/usr/local/bin/python3",
         "shared/scripts/verify-course.py"
       ],
       "cwd": ".",
@@ -46,7 +46,7 @@
     {
       "name": "AI lessons and fixed regressions",
       "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/usr/local/bin/python3",
         "shared/scripts/verify-ai-course.py"
       ],
       "cwd": ".",
