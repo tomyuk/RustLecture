@@ -18,24 +18,25 @@ cargo --version
 
 ## 1. まず結果を予測する
 
-examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。複数ファイルを独立したスレッドで解析し、入力順の結果をまとめる。共有カウンタとチャネル方式を比較する。
+examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。`logsum` の複数ファイルの読み込みを並行にする。`thread::scope` でファイルごとにスレッドを立てる版と、rayon の `par_iter` で書く版を作り、`--mode` で順次版と切り替えて同じ出力になることを確かめる。
 
 標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。第8回は入力パスが必須、第9回はファイルの順番が結果に影響する。
 
 ## 2. 動く例を実行する
 
 ```sh
-cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/sample.log ../../shared/data/sample.log
-cargo test --locked --manifest-path examples/demo/Cargo.toml
+cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/sample.log --mode rayon
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-records=8
+files=1 INFO=2 WARN=1 ERROR=1 rejected=0
+   1 再試行
+   1 接続失敗
 ```
 
-動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -75,14 +76,14 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は0件成功・6件失敗・4件保留。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml empty_batch
-cargo test --locked --manifest-path exercises/starter/Cargo.toml all_records
+cargo test --locked --manifest-path exercises/starter/Cargo.toml scoped_keeps_input_order
+cargo test --locked --manifest-path exercises/starter/Cargo.toml rayon_keeps_input_order
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -99,6 +100,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-shared_countを実装し、成功、チャネルとの一致、ファイル不在、空入力を確認する。部分的に失敗したときでも、作ったスレッドをすべてjoinしてから返す理由を説明する。
+残り4件のテストを通す。そのうえで三つ目の方式 `load_channel(paths: &[PathBuf], policy: Policy) -> Result<Vec<Parsed>, LoadError>` を加える。`thread::scope` の中で `mpsc::channel` を使い、各スレッドが `(入力の位置, 結果)` を送り、受信側で入力順に並べ直す。`load_scoped` と同じ入力で同じ結果になるテストと、失敗が入力順で最初のものになるテストを追加し、`drop` で送信側を閉じる位置を説明する。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

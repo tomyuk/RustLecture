@@ -1,12 +1,12 @@
 //! 第8節：スレッド数を固定し、仕事をチャネルで配る。
-use lecture09_demo::*;
+use logsum::parse::{Policy, parse_text};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
 const WORKERS: usize = 3;
 
 fn main() {
-    // 仕事：10 個の「ファイルの中身」。parallel と違い、件数が増えてもスレッドは 3 本のまま。
+    // 仕事：10 個の「ファイルの中身」。ファイルごとにスレッドを立てる load_scoped と違い、件数が増えてもスレッドは 3 本のまま。
     let jobs: Vec<String> = (0..10)
         .map(|i| format!("INFO|job{i}\nERROR|job{i}"))
         .collect();
@@ -25,7 +25,7 @@ fn main() {
                     // ロックは recv の間だけ。let で受けた時点で guard は drop される。
                     let job = job_rx.lock().unwrap().recv();
                     let Ok((index, text)) = job else { break }; // 送信側が閉じたら終わり
-                    let count = parse_text(&text).map(|r| r.len());
+                    let count = parse_text(&text, Policy::Stop).map(|p| p.records.len());
                     let _ = result_tx.send((index, id, count));
                 }
             })
