@@ -18,25 +18,24 @@ cargo --version
 
 ## 1. まず結果を予測する
 
-examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。UTF-8ログを読み、最初の不正行で停止して、行番号と理由を返す。ファイル不在は解析不正と別の種類で保持する。
+examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。`logsum` に `error` と `parse` module を足す。読めない行の理由を型で返し、不正な行で止めるか記録して続けるかを `Policy` で選べるようにする。ライブラリのエラー型は `thiserror` で定義し、CLIの `main` は `anyhow` で文脈を足す。
 
 標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。
 
 ## 2. 動く例を実行する
 
 ```sh
-cargo run --locked --manifest-path examples/demo/Cargo.toml
-cargo test --locked --manifest-path examples/demo/Cargo.toml
+cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/invalid.log --skip
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-records=2
-line 2: unknown level
+受け付けた行: 1
+読み飛ばした行: 2行目: 不明なレベル "DEBUG" です
 ```
 
-動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -76,14 +75,14 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は0件成功・6件失敗・4件保留。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml valid
-cargo test --locked --manifest-path exercises/starter/Cargo.toml delimiter
+cargo test --locked --manifest-path exercises/starter/Cargo.toml parse_line_accepts_valid
+cargo test --locked --manifest-path exercises/starter/Cargo.toml parse_line_reports_reason_and_line
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -100,6 +99,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-空ファイル、空行、ファイル不在、CRLFを確認する4件を有効にする。独自に不正UTF-8または権限エラーを再現できる環境では、その確認条件と限界も記す。OS依存の失敗を移植可能な必須テストへ混ぜない。
+注釈行・既定の方針・From による変換・続ける方針の4件のテストを通す。そのうえで ParseErrorKind に種類を一つ追加し（たとえば、メッセージが長すぎる行を拒否する TooLong）、parse_line・テスト・CLIの表示がどう変わったかを記録する。Policy::Skip で実行したときの表示も確かめる。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

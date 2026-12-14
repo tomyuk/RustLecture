@@ -4,7 +4,7 @@ Author: Tomoyuki Kano
 
 ## 授業前
 
-事前準備、動作例の実行、配布時の期待された失敗を確認する。解答の公開時期は受講者の取り組みに合わせる。UTF-8ログを読み、最初の不正行で停止して、行番号と理由を返す。ファイル不在は解析不正と別の種類で保持する。
+事前準備、動作例の実行、配布時の期待された失敗を確認する。解答の公開時期は受講者の取り組みに合わせる。`logsum` に `error` と `parse` module を足す。読めない行の理由を型で返し、不正な行で止めるか記録して続けるかを `Policy` で選べるようにする。ライブラリのエラー型は `thiserror` で定義し、CLIの `main` は `anyhow` で文脈を足す。
 
 ## 120分の配分
 
@@ -18,19 +18,19 @@ Author: Tomoyuki Kano
 
 ## 支援の順序
 
-最初に関数の型と要求する結果を確認し、次に値や失敗の経路を図にする。コンパイルが通らない場合と、通るが期待値が違う場合を分ける。
+最初に関数の型と要求する結果を確認し、次に値や失敗の経路を図にする。コンパイルが通らない場合と、通るが期待値が違う場合を分ける。前回の課題が終わっていない受講者には、配布 starter から始めてよいことを伝える。
 
 ### parse_lineで詰まったら
 
-split_onceで形式を分け、列挙したレベル以外を拒否し、空メッセージを拒否する。入力の行番号をエラーへ残す。
+split_onceで最初の | だけを分け、左右を trim する。区切りがなければ `MissingSeparator`、どちらかが空なら `EmptyField`、レベルが不明なら `UnknownLevel(表記)` を、渡された行番号と一緒に `ParseError` で返す。
 
 ### parse_textで詰まったら
 
-linesの各行へ1始まりの番号を付け、Resultのcollectで最初のErrを返す。空ファイルでは行がないので成功する。
+lines と enumerate で行番号（1始まり、空行と `#` 行も数える）を付け、空行と `#` 行は読み飛ばす。`(parse_line の結果, policy)` の組で `match` し、`Stop` なら最初の `Err` を返し、`Skip` なら `Parsed::rejected` に集めて続ける。
 
-### load_recordsで詰まったら
+### loadで詰まったら
 
-read_to_stringのI/O失敗とparse_textの解析失敗を?で伝播し、FromでLoadErrorへ包む。失敗を空のVecに変換しない。
+fs::read_to_string の失敗は `map_err` で `LoadError::Io { path, source }` にしてファイル名を残す。解析の失敗は `?` が `#[from]` の `From` で `LoadError::Parse` に変換する。
 
 ## 誤解を確かめる問い
 

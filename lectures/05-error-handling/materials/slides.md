@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 失敗を、呼び出し側が判断できる情報として渡すにはどうするか。
 
-UTF-8ログを読み、最初の不正行で停止して、行番号と理由を返す。ファイル不在は解析不正と別の種類で保持する。
+`logsum` に `error` と `parse` module を足す。読めない行の理由を型で返し、不正な行で止めるか記録して続けるかを `Policy` で選べるようにする。ライブラリのエラー型は `thiserror` で定義し、CLIの `main` は `anyhow` で文脈を足す。
 
 ---
 
@@ -88,11 +88,11 @@ std::fs::read_to_stringはファイル全体を読み、UTF-8のStringへ変え�
 
 ## 14. 演習の契約
 
-`parse_line`：split_onceで形式を分け、列挙したレベル以外を拒否し、空メッセージを拒否する。入力の行番号をエラーへ残す。
+`parse_line`：split_onceで最初の | だけを分け、左右を trim する。区切りがなければ `MissingSeparator`、どちらかが空なら `EmptyField`、レベルが不明なら `UnknownLevel(表記)` を、渡された行番号と一緒に `ParseError` で返す。
 
-`parse_text`：linesの各行へ1始まりの番号を付け、Resultのcollectで最初のErrを返す。空ファイルでは行がないので成功する。
+`parse_text`：lines と enumerate で行番号（1始まり、空行と `#` 行も数える）を付け、空行と `#` 行は読み飛ばす。`(parse_line の結果, policy)` の組で `match` し、`Stop` なら最初の `Err` を返し、`Skip` なら `Parsed::rejected` に集めて続ける。
 
-`load_records`：read_to_stringのI/O失敗とparse_textの解析失敗を?で伝播し、FromでLoadErrorへ包む。失敗を空のVecに変換しない。
+`load`：fs::read_to_string の失敗は `map_err` で `LoadError::Io { path, source }` にしてファイル名を残す。解析の失敗は `?` が `#[from]` の `From` で `LoadError::Parse` に変換する。
 
 ---
 
@@ -112,7 +112,7 @@ E0277を予測する。拒否された行だけでなく、その前の型や利
 
 ## 17. 事後課題
 
-空ファイル、空行、ファイル不在、CRLFを確認する4件を有効にする。独自に不正UTF-8または権限エラーを再現できる環境では、その確認条件と限界も記す。OS依存の失敗を移植可能な必須テストへ混ぜない。
+注釈行・既定の方針・From による変換・続ける方針の4件のテストを通す。そのうえで ParseErrorKind に種類を一つ追加し（たとえば、メッセージが長すぎる行を拒否する TooLong）、parse_line・テスト・CLIの表示がどう変わったかを記録する。Policy::Skip で実行したときの表示も確かめる。
 
 ---
 

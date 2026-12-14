@@ -1,5 +1,6 @@
-//! 第7節：main から失敗を返し、終了コードと原因の連鎖を表示する。
-use lecture05_demo::*;
+//! 第8節：main から失敗を返し、終了コードと原因の連鎖を表示する。
+use logsum::error::*;
+use logsum::parse::*;
 use std::error::Error;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -17,7 +18,7 @@ fn report(error: &dyn Error) {
 /// 種類ごとに終了コードを変える。シェルや CI はこの数字で失敗の種類を判断できる。
 fn code_for(error: &LoadError) -> u8 {
     match error {
-        LoadError::Io(_) => 2,
+        LoadError::Io { .. } => 2,
         LoadError::Parse(_) => 3,
     }
 }
@@ -29,9 +30,9 @@ fn main() -> ExitCode {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("shared/data/sample.log"));
 
-    match load_records(&path) {
-        Ok(records) => {
-            println!("records={}", records.len());
+    match load(&path, Policy::Stop) {
+        Ok(parsed) => {
+            println!("records={}", parsed.records.len());
             ExitCode::SUCCESS
         }
         Err(error) => {

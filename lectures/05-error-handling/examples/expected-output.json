@@ -1,4 +1,7 @@
 {
-  "arguments": [],
-  "stdout": "records=2\nline 2: unknown level\n"
+  "arguments": [
+    "shared/data/invalid.log",
+    "--skip"
+  ],
+  "stdout": "受け付けた行: 1\n読み飛ばした行: 2行目: 不明なレベル \"DEBUG\" です\n"
 }

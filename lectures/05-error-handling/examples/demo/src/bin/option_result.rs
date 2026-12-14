@@ -1,5 +1,6 @@
 //! 第4節：Option と Result の間を行き来する変換。
-use lecture05_demo::*;
+use logsum::model::Record;
+use logsum::parse::*;
 
 fn main() {
     let lines = ["INFO|起動", "WARN|注意"];
