@@ -1,10 +1,8 @@
 {
   "lesson": 12,
   "passed": true,
-  "checks": 30,
-  "warnings": [
-    "style: 1.26 markers per 1,000 characters (limit 1.0)"
-  ],
+  "checks": 33,
+  "warnings": [],
   "results": [
     {
       "name": "examples/demo:fmt",
@@ -92,6 +90,18 @@
       "passed": true
     },
     {
+      "name": "compare example 1 (java)",
+      "passed": true
+    },
+    {
+      "name": "compare example 2 (python)",
+      "passed": true
+    },
+    {
+      "name": "compare example 3 (ruby)",
+      "passed": true
+    },
+    {
       "name": "no boilerplate paragraphs",
       "passed": true
     },
@@ -102,12 +112,12 @@
     {
       "name": "primary references (>=3)",
       "passed": true,
-      "detail": "4 links"
+      "detail": "8 links"
     },
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "74 local references"
+      "detail": "73 local references"
     },
     {
       "name": "PNG:independent-verification.png",

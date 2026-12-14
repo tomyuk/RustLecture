@@ -2,11 +2,11 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改訂: 2026-12-14 / 120分 / Rust edition 2024
 
-生成物の説明に依存せず、何を根拠に正しさを判断するか。
+生成物の説明に頼らず、何を根拠に正しさを判断するか。
 
-同じ機能要求に対する複数の合成候補を、固定した受け入れテストと差分で評価する。入力不正の隠蔽、panic、不要な複製を異なる問題として調べる。
+第11回で凍結した `--fail-on` の契約を変えずに、AIから受け取った三つの提案（差分）と、不具合を含む `gate.rs` を検証する。契約を `--include-ignored` まで含めて実行し、失敗を読み、反例を小さくして原因を直し、回帰テストを別のファイルに置く。
 
 ## 読む順序
 
@@ -18,14 +18,16 @@ Author: Tomoyuki Kano
 
 ## 配置
 
-- materials/：詳細本文、PNG図表、スライド原稿、講師進行、検証。
-- examples/demo/：完成した動作例とテスト。
+- materials/：講義本文、PNG図、スライド原稿、講師進行、検証。
+- examples/demo/：完成した動作例と、反例を縮める例（minimize）。
+- examples/proposals/：第11回の starter に当てる三つの差分。
 - examples/diagnostics/：意図的な失敗例と期待する診断。
-- exercises/starter/：受講者が実装する独立したCargoプロジェクト。
-- solutions/reference/：完成例、全10テスト、実行入口。
+- exercises/starter/：不具合を含む `gate.rs` を持つ Cargo プロジェクト。
+- solutions/reference/：完成例、凍結した契約、回帰テスト。
+- contracts/：凍結した受け入れ契約（第11回と同じ）。
 - assignments/：事前・事後課題と提出テンプレート。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態は check 成功、`cargo test --test requirements` は5件成功・1件失敗・4件保留。失敗は starter の不具合によるもので、配布時に意図した状態。
 
 [シラバス](syllabus.md) / [スライド](materials/slides.md) / [講師ガイド](materials/instructor-guide.md) / [検証記録](materials/validation.md)
 
@@ -33,4 +35,4 @@ Author: Tomoyuki Kano
 
 ## MDESとの接続
 
-[この回のManifest・Design・Evolve・Sustain](mdes.md)と[全体の監査](../../docs/mdes-alignment-audit.md)を参照する。教材の整備と実際の統合・リリースの適合は別に確認する。
+[この回の Manifest・Design・Evolve・Sustain](mdes.md)と[全体の監査](../../docs/mdes-alignment-audit.md)を参照する。用語は本文の中で説明している。

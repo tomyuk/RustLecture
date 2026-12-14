@@ -39,7 +39,7 @@ def main():
             copy=Path(tmp)/'starter';shutil.copytree(starter,copy,ignore=shutil.ignore_patterns('target'))
             p=run(['patch','-p1','--quiet','-i',str(diff)],copy)
             if p.returncode:record('proposal applies '+tag,False,p.stdout+p.stderr);continue
-            env={**os.environ,'CARGO_TARGET_DIR':os.path.join(tempfile.gettempdir(),'rustlecture-proposal-target')}  # never the starter's own target
+            env={**os.environ,'CARGO_TARGET_DIR':os.path.join(tempfile.gettempdir(),'rustlecture-proposal-target-'+tag)}  # never the starter's own target
             r=run(['cargo','test','--offline','--locked','--test','requirements','--','--include-ignored'],copy,env);out=r.stdout+r.stderr
             if failing:ok=r.returncode==101 and all(f'    {name}' in out for name in failing)
             else:ok=r.returncode==0
