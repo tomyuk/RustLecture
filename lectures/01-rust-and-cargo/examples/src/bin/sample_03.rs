@@ -2,13 +2,21 @@ fn summarize(values: &[i32]) -> (usize, i64, Option<i32>) {
     let mut count = 0;
     let mut total = 0_i64;
     let mut maximum = None;
-    for &value in values {
+    for value in values {
+        // value は要素への参照（&i32）。* で参照の先の整数を読み、i32 として使う
+        let value = *value;
         count += 1;
         total += i64::from(value);
-        maximum = Some(match maximum {
-            Some(current) if current > value => current,
-            _ => value,
-        });
+        maximum = match maximum {
+            None => Some(value),
+            Some(current) => {
+                if current > value {
+                    Some(current)
+                } else {
+                    Some(value)
+                }
+            }
+        };
     }
     (count, total, maximum)
 }

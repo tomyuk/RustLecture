@@ -375,6 +375,41 @@ fn main() {
 
 関数の引数が値を受け取る形でも、その型が`Copy`なら呼び出し元の値は使い続けられます。「関数へ渡すと必ず元の名前が使えなくなる」と一般化しないでください。
 
+### 7.5 第1回の集計を、パターンとマッチガードで短く書く
+
+第1回の`summarize`は、ループの中で`let value = *value;`と書いて参照の先の整数を取り出し、最大値の更新では`match`の分岐をすべて書きました。`i32`が`Copy`だと分かった今なら、同じ処理を短く書けます。
+
+```rust
+fn summarize(values: &[i32]) -> (usize, i64, Option<i32>) {
+    let mut count = 0;
+    let mut total = 0_i64;
+    let mut maximum = None;
+    // &value はパターン。&i32 を受け取り、Copy な i32 を value に取り出す
+    for &value in values {
+        count += 1;
+        total += i64::from(value);
+        // if current > value はマッチガード。条件を満たすときだけこの分岐を選ぶ
+        maximum = Some(match maximum {
+            Some(current) if current > value => current,
+            _ => value,
+        });
+    }
+    (count, total, maximum)
+}
+
+fn main() {
+    assert_eq!(summarize(&[5, -2, 8]), (3, 11, Some(8)));
+    assert_eq!(summarize(&[]), (0, 0, None));
+    println!("{:?}", summarize(&[-5, -2]));
+}
+```
+
+`for &value in values`の`&value`は、`let`や`match`の左辺と同じパターンです。ループが渡す`&i32`の「参照の形」に合わせて`&`を書くと、その中身の`i32`が`value`に束縛されます。中身をコピーして取り出すので、使えるのは`Copy`な型だけです。`String`の列に対して`for &text in texts`と書くと、参照の先から所有権を持ち出そうとしてコンパイルエラーになります。7.2で見た「コピーできるかどうか」が、書ける構文を決めています。
+
+最大値の更新は、内側の`match`で整数を一つ選び、外側の`Some(...)`で包みます。`Some(current) if current > value`の`if`はマッチガードと呼ばれる追加の条件で、「値があり、かつその値の方が大きい」ときだけこの分岐を選びます。`_`は、それまでの分岐に一致しなかったすべての場合を受けます。`None`の場合も、`current`が`value`以下の場合も、`_`の分岐で今回の`value`を選びます。
+
+短い形と、第1回で書いた分岐をすべて並べた形は、同じ結果を返します。どちらを選ぶかは読みやすさの判断です。分岐ごとの意味を確かめたいときは長い形、関係が読み取れるようになったら短い形、と使い分けて構いません。
+
 ## 8. Clone：複製する必要を明示する
 
 ### 8.1 Stringを二つ、独立して持ちたい
