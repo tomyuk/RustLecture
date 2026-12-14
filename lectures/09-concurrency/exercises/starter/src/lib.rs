@@ -1,3 +1,9 @@
+//! 第9回の題材：複数のログファイルをスレッドで並行に読み、結果をまとめる。
+//!
+//! 同じ集計を二つの方式で書いている。
+//! `shared_count` は `Arc<Mutex<_>>` で一つのカウンタを共有し、
+//! `channel_count` は `mpsc` で各スレッドの結果を受信側へ送る。
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Level {
     Info,

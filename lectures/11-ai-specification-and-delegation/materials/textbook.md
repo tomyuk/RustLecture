@@ -10,13 +10,17 @@ Author: Tomoyuki Kano
 
 中心の問いは「AIへ何を委ね、何を仕様と検証の基準として残すか。」です。既存のログ集計CLIへ最小レベル指定を追加する。既定の利用方法、全行の厳密な検証、終了コード、出力形式を保存しながら、要求をAIへ渡せる作業単位にする。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。ソースを短くすることだけを目標にせず、値の持ち主、関数の契約、失敗を扱う場所を確認します。
+この本文は、授業中の参照と授業後の自習を兼ねています。授業ではすべての段落を読み上げず、コードを読む、実行結果を予測する、実行して確かめる、理由を説明する、の順で演習を中心に進めます。Python・Ruby・JavaでAIの提案をレビューした経験があれば、それと比べながら読むと、Rustで型とテストが肩代わりする部分が見えやすくなります。
 
 ### 授業の配分
 
-![授業の配分の表](figures/tables/table-01.png)
-
-[表のテキスト版](figures/tables/table-01.md)
+| 時間 | 内容 |
+| --- | --- |
+| 0〜15分 | 既存のCLIの仕様とAI協働の責任 |
+| 15〜35分 | Manifest、受け入れ条件、非目標 |
+| 35〜55分 | DesignとADR、Prototypeの分離 |
+| 55〜100分 | 演習：依頼文、Test First、機能追加 |
+| 100〜120分 | 差分の確認とDesignへのフィードバック |
 
 ## 1. AI協働で、責任の境界を明確にする
 
@@ -48,7 +52,7 @@ ADRには、全行検証と、対象行だけ検証する代替案を比較し�
 
 ![探索の成果を、そのまま本実装にしない。Prototype：未知の点を小さく検証する。Designへ戻す：結果・制約・採用しない要素を記録。本実装：別Issue/BranchでTest First](figures/prototype-production.png)
 
-図：探索の成果を、そのまま本実装にしない。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図：探索の成果を、そのまま本実装にしない。
 
 ## 5. AIへ渡す文脈を、量ではなく役割で選ぶ
 
@@ -76,7 +80,7 @@ AIが「テスト済み」と言ったら、何を、どの版で、どのコマ
 
 ![依頼する作業と、変更する権限を分ける。渡す文脈：関連コード・契約・テスト。任せる範囲：局所的な実装と検証。人が確認する判断：仕様変更・外部操作・採否](figures/delegation-boundary.png)
 
-図：依頼する作業と、変更する権限を分ける。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図：依頼する作業と、変更する権限を分ける。
 
 ### 小さな独立例で判断の範囲を分ける
 
@@ -134,9 +138,10 @@ fn main() { assert!(!accepted(true, false, true)); assert!(accepted(true, true, 
 
 ## 9. 今回のAPIを一つずつ読む
 
-![9. 今回のAPIを一つずつ読むの表](figures/tables/table-02.png)
-
-[表のテキスト版](figures/tables/table-02.md)
+| API | 契約と実装上の要点 |
+| --- | --- |
+| `parse_args` | 旧形式PATHと、新形式--min-level LEVEL PATHを受け付ける。既定はINFO。未知のレベル、引数不足・過多、--min-level単独を拒否する。パスはOsStringから保持する。 |
+| `summarize_filtered` | まず全行をparse_textで検証し、その後、minimum以上だけ集計する。抽出で除外される行の不正も、元の行番号を付けてErrにする。 |
 
 以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
 
@@ -262,13 +267,9 @@ pub fn write_summary(out: &mut dyn std::io::Write, s: &Summary) -> std::io::Resu
 
 旧形式PATHと、新形式--min-level LEVEL PATHを受け付ける。既定はINFO。未知のレベル、引数不足・過多、--min-level単独を拒否する。パスはOsStringから保持する。
 
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
 #### summarize_filtered
 
 まず全行をparse_textで検証し、その後、minimum以上だけ集計する。抽出で除外される行の不正も、元の行番号を付けてErrにする。
-
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
 
 ## 10. 動作例を入口から実行する
 
@@ -319,9 +320,18 @@ cargo run --locked --manifest-path lectures/11-ai-specification-and-delegation/e
 
 ## 11. テストは何を確かめているか
 
-![11. テストは何を確かめているかの表](figures/tables/table-03.png)
-
-[表のテキスト版](figures/tables/table-03.md)
+| テスト名 | 期待する振る舞い | 段階 |
+| --- | --- | --- |
+| `legacy_arguments` | 旧形式PATHの互換性 | 授業内 |
+| `explicit_minimum` | WARNの明示指定 | 授業内 |
+| `reject_unknown_level` | 未知のレベルを拒否 | 授業内 |
+| `selection` | WARN以上の集計 | 授業内 |
+| `strict_before_filter` | 除外対象を含む全行検証 | 授業内 |
+| `empty_input` | 空入力の0件 | 授業内 |
+| `preserve_message_rules` | 空メッセージと未知レベルを拒否 | 事後課題 |
+| `no_matching_records` | 対象0件の集計 | 事後課題 |
+| `argument_count` | 引数不足・予約オプションを拒否 | 事後課題 |
+| `output_failure` | 出力故障のResult | 事後課題 |
 
 空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
 
@@ -425,7 +435,26 @@ fn output_failure() {
 次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
 
 ```rust,compile_fail,E0004
-enum Level{Info,Warn,Error} fn label(x:Level)->u8{match x{Level::Info=>0}} fn main(){let _=label(Level::Warn);}
+// 期待する診断: error[E0004]（non-exhaustive patterns: `Level::Warn` and `Level::Error` not covered）
+// AI に委任したコードでも、enum のすべての値を扱う義務はコンパイラが検査する。
+// 仕様にある三つのレベルのうち、Info しか扱っていない。
+// 直し方: Warn と Error の腕を足す。_ でまとめると、レベルを足したときの検出が失われる。
+enum Level {
+    Info,
+    Warn,
+    Error,
+}
+
+fn label(x: Level) -> u8 {
+    match x {
+        Level::Info => 0,
+    }
+}
+
+fn main() {
+    let _ = label(Level::Warn);
+    let _ = Level::Error;
+}
 ```
 
 期待する診断はE0004です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
@@ -459,8 +488,11 @@ rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected
 
 ## 一次資料
 
-- [Rustの公式資料](https://doc.rust-lang.org/cargo/commands/cargo-test.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Cargo Book: cargo test](https://doc.rust-lang.org/cargo/commands/cargo-test.html)：テストの選択、`--ignored`、統合テストの実行。
+- [The Rust Programming Language 11. Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html)：単体テストと統合テストの書き方。Test First の期待値をどこに置くかの前提。
+- [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)：既存の契約（公開API）を変更前に書き出すときの観点。
+- [The rustdoc book: Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html)：仕様の例を、実行できるテストとして残す方法。
+- [配布コード](../solutions/README.md)：今回の題材の仕様と実装。公式資料の例は一般的な使い方で、この課題の仕様そのものではない。
 
 ## 添付標準との対応
 

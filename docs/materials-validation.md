@@ -26,7 +26,7 @@ python3 shared/scripts/verify-course.py
 
 ## 図表の編集と再生成
 
-各回のmaterials/figures/figure-specs.jsonとfigures/tables/table-*.mdを編集する。例として第3回は次を実行する。
+各回のmaterials/figures/figure-specs.jsonを編集する。表はtextbook.md内のMarkdownを直接編集する。例として第3回は次を実行する。
 
 ```sh
 python3 shared/scripts/render-lesson.py 3

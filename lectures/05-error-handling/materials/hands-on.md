@@ -20,7 +20,7 @@ cargo --version
 
 examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。UTF-8ログを読み、最初の不正行で停止して、行番号と理由を返す。ファイル不在は解析不正と別の種類で保持する。
 
-標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。第8回は入力パスが必須、第9回はファイルの順番が結果に影響する。
+標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。
 
 ## 2. 動く例を実行する
 
@@ -36,18 +36,38 @@ records=2
 line 2: unknown level
 ```
 
-動作例の通常テストは10件。第8回には公開文書のdoc-testも1件ある。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+
+
+## 2.5 本文の節に対応する実行例
+
+- `boxed_error`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin boxed_error`
+- `exit_code`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin exit_code`
+- `option_result`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin option_result`
+- `policies`：`cargo run --locked --manifest-path examples/demo/Cargo.toml --bin policies`
+
+実行する前に出力を予測し、ソースのコメントと照らし合わせる。
 
 ## 3. コンパイル診断を予測してから見る
 
-examples/diagnostics/rejected.rsを開き、可否、問題になりそうな行、その理由を書く。その後、次を実行する。意図的に失敗するコマンドである。
+examples/diagnostics/ には意図的にコンパイルできない例が4つある。各ファイルの先頭コメントに期待する診断が書いてあるので、まず本体だけを読み、拒否される行と理由を予測して書く。その後、次を実行する。意図的に失敗するコマンドである。
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  echo "== $file"
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-期待する診断はE0277。修正用のコピーを作り、本文の独立した確認例や完成例と比較して直す。拒否された規則を説明し、単に警告や検査を消す方法で終わらせない。
+| ファイル | 期待する診断 |
+| --- | --- |
+| `rejected.rs` | E0277 |
+| `missing_from.rs` | E0277 |
+| `non_exhaustive.rs` | E0004 |
+| `mismatched_err.rs` | E0308 |
+
+修正はコピーで行い、配布用の失敗例は残す。エラーが消えたことだけでなく、元の意図を保っているかを説明する。
 
 ## 4. スターターの初期状態を確認する
 
@@ -58,7 +78,6 @@ cargo test --locked --manifest-path exercises/starter/Cargo.toml
 
 初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
 
-第8回の引数不正の1件は、配布済みのmainで既に扱っているため初期状態から成功する。他の回に機械的に成功件数を合わせない。
 
 ## 5. 一つずつ成功させる
 

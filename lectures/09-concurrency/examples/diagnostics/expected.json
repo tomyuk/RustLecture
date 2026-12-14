@@ -1,3 +1,6 @@
 {
-  "rejected.rs": "E0277"
+  "rejected.rs": "E0277",
+  "refcell_shared.rs": "E0277",
+  "spawn_borrow.rs": "E0373",
+  "moved_twice.rs": "E0382"
 }

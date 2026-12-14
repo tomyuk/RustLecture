@@ -1,3 +1,6 @@
 {
-  "rejected.rs": "E0382"
+  "rejected.rs": "E0382",
+  "fn_mut_as_fn.rs": "E0594",
+  "fn_once_as_fn_mut.rs": "E0525",
+  "collect_unknown.rs": "E0283"
 }

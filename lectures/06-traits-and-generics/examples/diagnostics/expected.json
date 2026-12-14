@@ -1,3 +1,7 @@
 {
-  "rejected.rs": "E0191"
+  "rejected.rs": "E0191",
+  "generic_method_dyn.rs": "E0038",
+  "orphan.rs": "E0117",
+  "missing_bound.rs": "E0369",
+  "unsatisfied_bound.rs": "E0277"
 }

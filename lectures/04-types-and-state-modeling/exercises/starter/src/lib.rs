@@ -1,3 +1,8 @@
+//! 第4回の題材：ログの一行と、集計ジョブの状態を型で表す。
+//!
+//! 状態ごとに持つデータが違うので、フラグと任意のフィールドの組ではなく、
+//! データ付きの enum で表す。「完了していないのに件数がある」状態は、作ること自体ができない。
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Level {
     Info,

@@ -2,558 +2,689 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「複数の処理を同時に動かすとき、データをどう受け渡すか。」です。複数ファイルを独立したスレッドで解析し、入力順の結果をまとめる。共有カウンタとチャネル方式を比較する。
+これまでのプログラムは、ファイルを一つずつ順に読んでいました。ファイルが多ければ、読み込みを同時に進めたくなります。今回の問いは「複数の処理を同時に動かすとき、データをどう受け渡すか」です。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。ソースを短くすることだけを目標にせず、値の持ち主、関数の契約、失敗を扱う場所を確認します。
+Rustの並行処理は、第2回から使ってきた所有権と借用の規則の延長にあります。スレッドへ値を渡すのは所有権の移動で、複数のスレッドから同じ値を読むのは共有参照です。そこに `Send` と `Sync` という二つの trait が加わり、「この型はスレッドをまたいで渡せるか」「共有できるか」をコンパイラが検査します。その結果、データ競合（同じメモリへの同期されない同時アクセス）はコンパイルが通った時点で起こらなくなります。
 
-### 授業の配分
+ただし、防げるのはデータ競合までです。デッドロックや、処理の順序に依存する論理的な誤りは、型では防げません。この線引きも今回の内容です。
 
-![授業の配分の表](figures/tables/table-01.png)
+この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-[表のテキスト版](figures/tables/table-01.md)
+| 時間 | 内容 |
+| --- | --- |
+| 0〜15分 | 最終課題の進捗確認 |
+| 15〜40分 | スレッドの起動と終了、`move`、`thread::scope`、`Send` と `Sync` |
+| 40〜65分 | `Arc` と `Mutex`、チャネル、`Rc` との違い |
+| 65〜105分 | 演習：複数ファイルの並行集計 |
+| 105〜120分 | 失敗の扱い、スレッド数の上限、残る競合 |
 
-## 1. 並行実行できる処理と、最後に決めること
+この回を終えると、次のことができるようになります。
 
-別ファイルの読み取りと解析は、それぞれの入力だけで実行できます。一方、利用者へ返す結果の順序と、失敗をどの順で報告するかは全体として決める必要があります。単にthread::spawnを付けるだけでは、その契約は決まりません。
+- スレッドを起動し、`join` で終了と結果（成功・失敗・パニック）を受け取れる。
+- `thread::spawn` と `thread::scope` の違いを、借用できるかどうかで説明できる。
+- `Send` と `Sync` の意味を、`Rc`・`RefCell`・`Arc`・`Mutex` を例に説明できる。
+- 共有状態とメッセージ送信を、目的に応じて選べる。
+- 型で防げる競合と、防げない競合を区別して説明できる。
 
-本課題は小さなファイルを最大32個までとし、一ファイルにつき一スレッドを作る教材です。無制限のスレッド生成を実務の推奨設計とはしません。大量の入力を扱う場合には、上限付きのワーカープールなど、別の実行管理が必要です。
+## 1. スレッドを起動し、終わりを待つ
 
-## 2. moveクロージャで、ワーカーへ値を渡す
+`std::thread::spawn` にクロージャを渡すと、新しいOSスレッドでそのクロージャが動きます。戻り値の `JoinHandle<T>` は、そのスレッドの終わりを待つための値です。
 
-thread::spawnへ渡すクロージャが、外側の短命なパスへの参照を持ったままだと、呼び出し元の終了後に参照先がなくなる問題があります。pathsの各PathBufを複製してクロージャへmoveし、ワーカーが自分の入力パスを保持できるようにします。
+<!-- standalone -->
+```rust
+use std::thread;
 
-ここで複製するのはパスの表現であり、ファイル内容ではありません。また、moveという語が、CPU上で別のスレッドへ即座に処理を移す命令を表すわけでもありません。捕捉の所有関係と、スレッドを起動する操作を分けて読んでください。
+fn main() {
+    // spawn はすぐに戻る。クロージャは別のスレッドで動き始める
+    let handle = thread::spawn(|| {
+        let sum: u64 = (1..=1_000).sum();
+        sum // クロージャの戻り値が、join の結果になる
+    });
+
+    println!("main は待たずに先へ進む");
+
+    // join は終わるまで待ち、Result<T, パニックの中身> を返す
+    let sum = handle.join().expect("ワーカーはパニックしない");
+    println!("sum = {sum}");
+}
+```
+
+`join` の戻り値は `Result` です。スレッドの中でパニックが起きると、そのスレッドだけが巻き戻されて終わり、`join` が `Err` を返します。パニックは起動元へ自動では伝わりません。
+
+<!-- standalone -->
+```rust
+use std::thread;
+
+fn main() {
+    let handle = thread::spawn(|| -> u32 {
+        let lines: Vec<&str> = Vec::new();
+        lines[0].len() as u32 // 空の Vec を添字で読むのでパニックする
+    });
+    match handle.join() {
+        Ok(n) => println!("ok: {n}"),
+        Err(_) => println!("ワーカーがパニックした。main は動き続ける"),
+    }
+}
+```
+
+（実行すると、標準エラーにパニックのメッセージが出た後で、`main` の行が表示されます。）
+
+`main` が終わると、プロセス全体が終わり、まだ動いているスレッドも止められます。`join` を忘れると、スレッドの仕事が途中で捨てられたり、結果を受け取れなかったりします。
+
+## 2. `move` と `'static`：スレッドへ値を渡す
+
+`thread::spawn` のクロージャには `'static` という条件が付いています。起動したスレッドは、起動元の関数より長く生きるかもしれません。そのため、起動元のローカル変数への参照を持たせることはできません。
+
+<!-- standalone -->
+```rust
+use std::thread;
+
+fn main() {
+    let lines = vec!["INFO|a".to_string(), "ERROR|b".to_string()];
+    // move を付けると、クロージャが lines の所有権を持って行く
+    let handle = thread::spawn(move || lines.len());
+    println!("{}", handle.join().unwrap());
+    // ここで lines を使うと E0382。所有権はもうスレッドへ移っている
+}
+```
+
+`move` を付けないと、クロージャは `lines` を借用しようとして E0373 になります（[spawn_borrow.rs](../examples/diagnostics/spawn_borrow.rs)）。
+
+よくある誤解は、`move` を付ければ別スレッドで動くのだと思い込むことです。別スレッドで動かすのは `thread::spawn` です。`move` はクロージャが外の変数を「借用」ではなく「所有」して取り込むという指定で、スレッドとは関係なく、普通のクロージャにも付けられます。
+
+一つの値を二つのスレッドへ `move` することはできません。一つ目で所有権が移ってしまうからです（[moved_twice.rs](../examples/diagnostics/moved_twice.rs)、E0382）。スレッドごとに別の値を渡すか、第5節の `Arc` で所有を共有します。配布コードの `parallel` が `paths.iter().cloned()` で `PathBuf` を一つずつ複製しているのは、スレッドごとに自分のパスを持たせるためです。
+
+<!-- standalone -->
+```rust
+use std::path::PathBuf;
+use std::thread;
+
+fn main() {
+    let paths = vec![PathBuf::from("a.log"), PathBuf::from("b.log")];
+    let handles: Vec<_> = paths
+        .iter()
+        .cloned() // &PathBuf を PathBuf に複製する
+        .map(|path| thread::spawn(move || path.display().to_string()))
+        .collect(); // ここで全スレッドを起動しきる
+    for handle in handles {
+        println!("{}", handle.join().unwrap());
+    }
+    println!("元の paths も使える: {}", paths.len());
+}
+```
 
 ![独立して処理し、入力順に結果をまとめる。入力パスの列：最大32個。各ワーカーがパスを所有。スレッドごとのResult：ファイル読取と解析は独立に進む。全ハンドルをjoin：入力順で統合し、失敗も返す](figures/worker-results.png)
 
-図：独立して処理し、入力順に結果をまとめる。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図1：配布コードの `parallel` の形。各ワーカーが自分のパスを所有し、全ハンドルを入力順に `join` する。
 
-## 3. joinで終了と結果を観測する
+`collect` の位置にも意味があります。`map` だけでは何も起動しません。イテレータは遅延評価なので、`for handle in paths.iter().map(spawn)` と書いて中で `join` すると、「一つ起動して終わるまで待つ」の繰り返しになり、逐次処理と同じになります。
 
-spawnはJoinHandleを返します。ハンドルを落とすだけでは、ワーカーを停止して終了待ちをしたことにはなりません。joinして、ワーカーの返した値と、パニックが起きなかったかを確認します。
+## 3. `thread::scope`：借用をスレッドへ渡す
 
-本例ではワーカーがResult<Vec<Record>,LoadError>を返すため、joinの結果には外側のスレッド成功・失敗と、内側の入力成功・失敗があります。Ok(Ok(...))、Ok(Err(...))、Err(...)の三経路を区別します。どの層の失敗を扱っているかを指して説明してください。
+`'static` の条件は「スレッドが起動元より長く生きるかもしれない」ことから来ていました。それなら、スレッドが必ず先に終わると保証できれば、借用を渡せるはずです。`std::thread::scope` がその保証を与えます。
 
-## 4. 先に失敗しても、後のハンドルを捨てない
+<!-- standalone -->
+```rust
+use std::thread;
 
-最初のワーカーが入力エラーを返したところで?を使って関数を終えると、残りのハンドルをjoinせずに捨てる可能性があります。処理自体は別スレッドで継続するので、呼び出し元が「終わった」と思う状態とずれます。
+fn main() {
+    let lines = vec!["INFO|起動", "ERROR|失敗", "WARN|注意", "ERROR|再試行"];
+    let (front, back) = lines.split_at(2); // どちらも lines への借用
 
-parallelは最初の失敗を覚えておき、すべてのjoinを済ませてからErrを返します。成功した一部のレコードは内部で集めても、最終的に失敗なら正常な全件結果として返しません。部分成功が必要なら、別の戻り値の契約を設計します。
+    // scope の閉じ括弧で、中で起動したスレッドはすべて join される
+    let total = thread::scope(|s| {
+        let a = s.spawn(|| front.iter().filter(|l| l.starts_with("ERROR")).count());
+        let b = s.spawn(|| back.iter().filter(|l| l.starts_with("ERROR")).count());
+        a.join().unwrap() + b.join().unwrap()
+    });
+
+    println!("errors = {total}");
+    println!("lines はまだ使える: {}", lines.len());
+}
+```
+
+`move` も `clone` もなく、`front` と `back` をそのまま借用しています。`scope` から戻った時点ですべてのスレッドが終わっているので、借用が `lines` より長く残ることはありません。
+
+一つのデータを分割して並行に処理する、という用途では `thread::scope` が最も素直な書き方です。`Arc` を使う必要もありません。配布コードの `parallel` は、事前課題との対応のために `spawn` で書いてあります。`scope` で書き直すのは設計課題の一つです。
+
+## 4. `Send` と `Sync`
+
+スレッドをまたいで値を扱えるかどうかは、二つの trait で決まります。どちらもメソッドを持たない目印の trait（マーカートレイト）で、コンパイラが型の構成から自動で実装します。
+
+| trait | 意味 | 実装しない代表例 |
+| --- | --- | --- |
+| `Send` | 値の所有権を別のスレッドへ移してよい | `Rc<T>` |
+| `Sync` | `&T` を複数のスレッドで同時に持ってよい | `Cell<T>`、`RefCell<T>`、`Rc<T>` |
+
+二つの関係は、「`T: Sync` であることと、`&T: Send` であることは同じ」と定義されています。共有参照をほかのスレッドへ渡せる、というのが `Sync` の中身です。
+
+`thread::spawn` は、クロージャとその戻り値に `Send + 'static` を要求します。`Rc` を `move` で渡すと E0277 になります（[rejected.rs](../examples/diagnostics/rejected.rs)）。
+
+<!-- standalone -->
+```rust
+use std::rc::Rc;
+use std::sync::Arc;
+use std::thread;
+
+fn main() {
+    let local = Rc::new(5);
+    let alias = Rc::clone(&local); // 参照カウントを非原子的に +1
+    println!("Rc: {} owners", Rc::strong_count(&alias));
+    // thread::spawn(move || println!("{alias}")); // E0277: Rc<i32> cannot be sent
+
+    let shared = Arc::new(5);
+    let other = Arc::clone(&shared); // 参照カウントを原子的に +1
+    let handle = thread::spawn(move || *other * 2);
+    println!("Arc: {}", handle.join().unwrap());
+}
+```
+
+`Rc` が `Send` でない理由は、参照カウントの増減が普通の整数演算だからです。二つのスレッドが同時に `clone` すると、片方の加算が失われて、まだ使われている値が解放されるおそれがあります。`Arc`（Atomically Reference Counted）はカウントを原子的な命令で増減するので、少し遅い代わりにスレッド間で使えます。
+
+`RefCell` は、借用の規則を実行時に検査する型でした。その検査に使うカウンタも非原子的なので、`RefCell` は `Sync` ではありません。`thread::scope` で `&RefCell` を二つのスレッドへ渡すと E0277 になります（[refcell_shared.rs](../examples/diagnostics/refcell_shared.rs)）。
+
+自分で定義した構造体も、フィールドがすべて `Send` なら `Send`、すべて `Sync` なら `Sync` になります。構造体に `Rc` のフィールドを一つ足すと、その構造体はスレッドへ渡せなくなります。エラーメッセージは、どのフィールドが原因かを「within `Record`, the trait `Send` is not implemented for `Rc<..>`」の形で示します。
+
+## 5. 共有状態：`Arc` と `Mutex`
+
+複数のスレッドが同じ値を書き換えたいときは、二つの役割を組み合わせます。
+
+- `Arc<T>`：値の所有者を複数にする。最後の所有者が落ちたときに解放する。
+- `Mutex<T>`：中の値に、同時に一つのスレッドだけが触れるようにする。
+
+単一スレッドで使っていた `Rc<RefCell<T>>` と、役割が一対一で対応します。
+
+| 役割 | 単一スレッド | 複数スレッド |
+| --- | --- | --- |
+| 所有を共有する | `Rc<T>` | `Arc<T>` |
+| 共有したまま変更する | `RefCell<T>`（`borrow_mut`） | `Mutex<T>`（`lock`） |
+| 規則に違反したとき | `borrow_mut` がパニック | `lock` が待つ |
+| 整数一つだけなら | `Cell<usize>` | `AtomicUsize` |
+
+<!-- standalone -->
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let count = Arc::new(Mutex::new(0_usize));
+    let handles: Vec<_> = (0..4)
+        .map(|i| {
+            let count = Arc::clone(&count); // 所有者を一つ増やしてスレッドへ渡す
+            thread::spawn(move || {
+                let found = (i + 1) * 10; // ロックの外で重い処理をする想定
+                let mut total = count.lock().unwrap(); // MutexGuard<usize>
+                *total += found;
+                // total がここで drop され、ロックが外れる
+            })
+        })
+        .collect();
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    println!("total = {}", count.lock().unwrap()); // 10+20+30+40 = 100
+}
+```
+
+`lock()` が返す `MutexGuard` は、ロックを持っていることを表す値です。ガードが生きている間だけ中身に触れられ、ガードが `drop` されるとロックが外れます。ロックを外し忘れる、という誤りが構造上起こりません。JavaやPythonで `unlock` や `release` を `finally` に書く必要があったものを、所有権の終わり（`drop`）が肩代わりしています。
+
+`lock()` の戻り値が `Result` なのは、ロックを持ったスレッドがパニックすると、そのロックが「汚染（poisoned）」されるからです。中の値が更新の途中で放置されたかもしれない、という印です。配布コードの `shared_count` は、これを `"poisoned"` という失敗に変換しています。
+
+Javaの `Mutex` に相当するのは `synchronized` や `ReentrantLock` ですが、守られる値とロックは別々の変数です。ロックを取らずにフィールドへ触っても、コンパイラは止めません。
+
+<!-- compare -->
+```java
+class Main {
+    static int unsafeCount = 0;
+    static int safeCount = 0;
+    static final Object lock = new Object();
+
+    public static void main(String[] args) throws InterruptedException {
+        Runnable work = () -> {
+            for (int i = 0; i < 100_000; i++) {
+                unsafeCount++; // 同期なし。コンパイルは通る
+                synchronized (lock) { safeCount++; }
+            }
+        };
+        Thread a = new Thread(work), b = new Thread(work);
+        a.start(); b.start(); a.join(); b.join();
+        System.out.println("safe=" + safeCount + " unsafe<=200000: " + (unsafeCount <= 200_000));
+    }
+}
+```
+
+`unsafeCount` は実行するたびに 200000 より小さい値になりえます。Rustで `static mut` や共有参照越しに同じことを書こうとすると、`unsafe` を使わない限りコンパイルが通りません。この講座の全クレートは `unsafe_code = "forbid"` なので、そもそも書けません。
+
+## 6. ロックの範囲、デッドロック、`RwLock` とアトミック
+
+ロックを持っている間、ほかのスレッドは待たされます。ロック中にファイルを読むと、その間ほかのスレッドは何もできません。`shared_count` が `load_records` をロックの外で呼び、加算だけをロックの中で行っているのはこのためです。
+
+ガードの寿命は、変数に束縛するかどうかで変わります。
+
+<!-- standalone -->
+```rust
+use std::sync::Mutex;
+
+fn main() {
+    let queue = Mutex::new(vec![1, 2, 3]);
+
+    // 式の中で一時的に使ったガードは、その文の終わりで drop される
+    let first = queue.lock().unwrap().first().copied();
+    println!("{first:?}");
+
+    // 変数に束縛したガードは、ブロックの終わりまで生きる
+    {
+        let mut guard = queue.lock().unwrap();
+        guard.push(4);
+    } // ここでロックが外れる
+
+    // 明示的に早く外したいときは drop を呼ぶ
+    let mut guard = queue.lock().unwrap();
+    guard.retain(|n| n % 2 == 0);
+    drop(guard);
+
+    println!("{:?}", queue.lock().unwrap());
+}
+```
+
+二つのロックを使うときは、取る順番に注意が要ります。スレッドAが `a` を持って `b` を待ち、スレッドBが `b` を持って `a` を待つと、どちらも永久に進みません。これがデッドロックで、型の検査では防げません。対策は、全員が同じ順番でロックを取ると決めることです。
+
+<!-- standalone -->
+```rust
+use std::sync::Mutex;
+use std::thread;
+
+fn main() {
+    let errors = Mutex::new(0);
+    let warnings = Mutex::new(0);
+    thread::scope(|s| {
+        for _ in 0..2 {
+            s.spawn(|| {
+                // どのスレッドも errors → warnings の順で取る。逆順で取るスレッドがあると止まりうる
+                let mut e = errors.lock().unwrap();
+                let mut w = warnings.lock().unwrap();
+                *e += 1;
+                *w += 2;
+            });
+        }
+    });
+    println!("{} {}", errors.lock().unwrap(), warnings.lock().unwrap());
+}
+```
+
+用途によっては `Mutex` より適した型があります。読むことが多く書くことが少ない値には `RwLock` を使います。読み取りのロックは同時に何本でも取れて、書き込みのロックは一本だけです。整数一つを数えるだけなら、ロックの要らない `AtomicUsize` で足ります。
+
+<!-- standalone -->
+```rust
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
+fn main() {
+    let lines = ["ERROR|a", "INFO|b", "ERROR|c", "ERROR|d"];
+    let errors = AtomicUsize::new(0);
+    thread::scope(|s| {
+        for chunk in lines.chunks(2) {
+            let errors = &errors; // AtomicUsize は Sync なので、借用を渡せる
+            s.spawn(move || {
+                let n = chunk.iter().filter(|l| l.starts_with("ERROR")).count();
+                // 独立したカウンタには Relaxed で足りる
+                errors.fetch_add(n, Ordering::Relaxed);
+            });
+        }
+    });
+    println!("errors = {}", errors.load(Ordering::Relaxed));
+}
+```
+
+`Ordering` は、その操作の前後にあるほかのメモリ操作との順序をどこまで保証するかの指定です。独立したカウンタなら `Relaxed`、ある値を書いたことを旗で知らせるなら `Release` と `Acquire` の組を使います。詳しい規則は発展編の内容で、迷ったら `Mutex` を使うのが安全です。動作例の [atomic_rwlock](../examples/demo/src/bin/atomic_rwlock.rs) で `RwLock` と並べて動かせます。
+
+## 7. メッセージ：チャネルで結果を送る
+
+共有状態の代わりに、各スレッドが自分の結果を「送る」方式もあります。`std::sync::mpsc::channel` は、送信側 `Sender` と受信側 `Receiver` の組を作ります。mpsc は multiple producer, single consumer の略で、送信側は複製でき、受信側は一つです。
 
 ![どこで合計を更新するかを比較する。Arc<Mutex<usize>>：各ワーカーが短いロックで加算。mpscチャネル：各ワーカーは件数を送信する。受信側：一箇所で合計。全送信者の終了も管理](figures/shared-or-channel.png)
 
-図：どこで合計を更新するかを比較する。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図2：同じ集計を、共有したカウンタへの加算と、結果の送信の二通りで書く。
 
-## 5. 完了順と入力順は違う
+<!-- standalone -->
+```rust
+use std::sync::mpsc;
+use std::thread;
 
-ワーカーの完了順はOSのスケジューリングやファイルの大きさによって変わります。parallelはハンドルを入力順に保持し、その順にjoinしてレコードを追加するため、結果も入力ファイル順になります。早く終わった順が必要なら別の設計です。
+fn main() {
+    let files = vec!["INFO|a\nERROR|b", "WARN|c", "ERROR|d\nERROR|e\nINFO|f"];
+    let (tx, rx) = mpsc::channel();
+    for (index, text) in files.into_iter().enumerate() {
+        let tx = tx.clone(); // スレッドごとに送信側を複製する
+        thread::spawn(move || {
+            let count = text.lines().count();
+            tx.send((index, count)).unwrap(); // 値の所有権ごと送る
+        });
+    }
+    drop(tx); // 手元の送信側を落とさないと、下の for が終わらない
 
-入力順にjoinして待っても、先に作った他のワーカーは実行を進めています。joinを入力順にすることと、ファイル処理を最初から逐次実行することは同じではありません。テストは処理時間より、結果の内容と順序を確認します。
+    // 全送信側が drop されると、rx の反復が終わる
+    let mut results: Vec<_> = rx.iter().collect();
+    results.sort(); // 届く順はスレッドの終了順。入力順に並べ直す
+    println!("{results:?}");
+}
+```
 
-## 6. ArcとMutexは、違う責任を持つ
+チャネルで送った値は所有権ごと移るので、送った後の値に送信側は触れません。共有もロックも要らないのが、この方式の利点です。Goの「メモリを共有して通信するのではなく、通信によってメモリを共有する」という考え方と同じです。
 
-Arcは参照カウントによって所有を共有し、最後の所有者まで値を生存させます。Mutexは同時のアクセスを調整し、ロックを取得した間に中身を操作します。Arcだけで中の値を自由に変更できるわけではなく、Mutexだけで離れたスレッドへ所有権を共有できるとも限りません。
+よくある誤りは `drop(tx)` を忘れることです。`for result in rx` は、送信側がすべて落ちるまで「まだ届くかもしれない」と待ち続けます。元の `tx` を `main` が持ったままだと、全スレッドが終わってもループが終わらず、プログラムが止まって見えます。
 
-shared_countではArc<Mutex<usize>>を各ワーカーへ複製します。Arc::cloneは参照カウントを増やす操作で、カウンタ本体を別々に複製する意味ではありません。第2回のString::cloneとの違いを、ここで改めて確認します。
+`mpsc::channel` は送信側が待たされない（上限のない）チャネルです。受信が追いつかないと、メモリにいくらでも溜まります。`mpsc::sync_channel(n)` は容量 `n` の上限付きチャネルで、満杯になると送信側が待ちます。生産が速く消費が遅い場面では、上限付きにしておくと溜まりすぎを防げます。
 
-## 7. ロック範囲を、必要な更新へ絞る
+<!-- standalone -->
+```rust
+use std::sync::mpsc;
+use std::thread;
 
-ファイルを読む前からロックし、そのまま解析すると、他のワーカーはI/O待ちの間もカウンタへ近付けません。本例は読取・解析をロック外で済ませ、件数を加える短い範囲だけロックします。MutexGuardがスコープを出ると解放されます。
+fn main() {
+    // 容量 2。受信側が取り出すまで、3 つ目の send は待たされる
+    let (tx, rx) = mpsc::sync_channel::<u32>(2);
+    let producer = thread::spawn(move || {
+        for n in 1..=5 {
+            tx.send(n).unwrap();
+        }
+    });
+    let received: Vec<u32> = rx.iter().collect();
+    producer.join().unwrap();
+    println!("{received:?}");
+}
+```
 
-lockはResultを返し、別の利用者がロック中にパニックしたことをpoisonとして知らせる場合があります。教材では無条件にunwrapせず失敗として伝えます。データ競合を防いでも、複数ロックの取得順によるデッドロックや、更新条件の論理的な誤りまで消えるわけではありません。
+| 観点 | 共有状態（`Arc<Mutex<T>>`） | メッセージ（`mpsc`） |
+| --- | --- | --- |
+| データの持ち主 | 全スレッドで一つを共有 | 送るたびに受信側へ移る |
+| 待ちが起きる場所 | `lock` | 受信（上限付きなら送信も） |
+| 結果の順序 | 加算の順は不定、合計は同じ | 届く順は不定、並べ直しが要る |
+| 向いている場面 | 一つの集計表を更新し続ける | 独立した結果を集める |
 
-## 8. チャネルとSend・Sync
+## 8. スレッド数を制限する
 
-channel_countは各ワーカーから件数または失敗を送ります。受信側だけが合計を更新するので、共有カウンタのロックは不要になります。送信側の元のtxをdropし、複製した送信者も全員終了すると、受信の反復が終わります。元の送信者を残すと、もう値が来ないのに待ち続ける原因になります。
+配布コードの `parallel` は、ファイル一つにスレッドを一つ起動します。ファイルが千個あればスレッドも千本で、OSの資源を使い切るおそれがあります。`MAX_FILES` で33個以上を断っているのは、その単純な防御です。
 
-Sendはスレッド間で値を渡せる性質、Syncは共有参照をスレッド間で使うための性質です。RcがSendではない診断例から、その型を使う文脈を確認します。「Arcに包めばどんな中身でも安全」とは言えず、中身にも必要な条件があります。
+数が多いときは、スレッドの本数を固定し、仕事をチャネルで配る「ワーカープール」にします。
+
+<!-- standalone -->
+```rust
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+
+fn main() {
+    let (job_tx, job_rx) = mpsc::channel::<u32>();
+    // Receiver は一つしかないので、ワーカーで分け合うために Arc<Mutex<_>> で包む
+    let job_rx = Arc::new(Mutex::new(job_rx));
+    let (result_tx, result_rx) = mpsc::channel();
+
+    let workers: Vec<_> = (0..3)
+        .map(|_| {
+            let job_rx = Arc::clone(&job_rx);
+            let result_tx = result_tx.clone();
+            thread::spawn(move || {
+                loop {
+                    // let 文の終わりでガードが drop される。ロックは recv の間だけ
+                    let job = job_rx.lock().unwrap().recv();
+                    let Ok(n) = job else { break };
+                    result_tx.send(n * n).unwrap();
+                }
+            })
+        })
+        .collect();
+    drop(result_tx);
+
+    for n in 1..=10 {
+        job_tx.send(n).unwrap();
+    }
+    drop(job_tx); // 仕事の送信を閉じると、各ワーカーの recv が Err になって終わる
+
+    let total: u32 = result_rx.iter().sum();
+    for worker in workers {
+        worker.join().unwrap();
+    }
+    println!("sum of squares = {total}"); // 385
+}
+```
+
+受信を `let job = ...;` という独立した文に分けているのには理由があります。`while let Ok(n) = job_rx.lock().unwrap().recv() { ... }` と書くと、条件式の中で作られたガードはループ本体の終わりまで生き続けます。本体を処理している間もロックが外れず、ほかのワーカーは仕事を受け取れません。結果は正しいまま逐次処理と同じ速さになるので、テストでは気付けない誤りです。動作例の [worker_pool](../examples/demo/src/bin/worker_pool.rs) は、これに結果の並べ直しを加えたものです。
+
+実務では、このプールを自分で書くより、データ並列のライブラリ rayon を使うことが多いでしょう。`paths.par_iter().map(load_records).collect()` のように、イテレータの `iter` を `par_iter` に変えるだけで、CPUの数に合わせたスレッドで処理します。この講座では外部クレートを演習に使わないので、紹介にとどめます。
+
+なお、ファイルの読み込みのようにI/Oを待つ時間が長い処理では、スレッドを増やしても速くなるとは限りません。ディスクが一つなら、読み込みはそこで順番待ちになります。この講座では速度を測っていないので、並行化を「速くなる」とは書いていません。I/O待ちを多数さばく方法は、次回の非同期処理で扱います。
+
+## 9. 失敗とパニックを取りこぼさない
+
+並行処理の失敗には三種類あります。仕事そのものの失敗（ファイルがない）、スレッドのパニック、そして起動の上限です。
+
+`join` の結果は二重の `Result` になります。外側の `Ok`/`Err` がスレッドの終わり方（正常終了かパニックか）、内側が仕事の結果です。
 
 ![エラーを見付けても、終了管理を続ける。一部のワーカーが失敗：最初の失敗を記録する。残りのハンドル：すべてjoinして終了を観測する。呼び出し元へ返す：Err。部分結果を成功とはしない](figures/drain-before-return.png)
 
-図：エラーを見付けても、終了管理を続ける。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図3：失敗を見付けても、残りのハンドルをすべて `join` してから `Err` を返す。
 
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：所有する値をワーカーへ渡す
+`parallel` は、最初の失敗を覚えたうえで、残りのスレッドもすべて `join` します。失敗を見つけた時点で `return` すると、残りのスレッドは誰にも待たれないまま動き続けます（`JoinHandle` を落としてもスレッドは止まりません）。
 
 <!-- standalone -->
 ```rust
+use std::thread;
+
 fn main() {
-    let text = String::from("記録");
-    let handle = std::thread::spawn(move || text.len());
-    assert_eq!(handle.join().unwrap(), 6);
-}
-```
-
-クロージャはtextを所有するので、短命な外側の参照に依存しません。joinは単なる待機ではなく、ワーカーの値またはパニックを受け取る入口でもあります。ここでは固定の小例なのでunwrapしていますが、本体の外部入力では失敗を分類して返します。
-
-#### 確認例2：送信者が全員終わると受信が終わる
-
-<!-- standalone -->
-```rust
-fn main() {
-    let (tx, rx) = std::sync::mpsc::channel();
-    let worker = std::thread::spawn(move || tx.send(3).unwrap());
-    let values: Vec<_> = rx.into_iter().collect();
-    worker.join().unwrap();
-    assert_eq!(values, [3]);
-}
-```
-
-この例はtxそのものを一つのワーカーへ移しています。複数へcloneする本体では、元のtxも明示的にdropして受信終了の条件を満たします。送信者が生きたまま受信し続ける問題と、メッセージが一つ失敗する問題は別の原因として調べます。
-
-#### 確認例3：Guardの範囲を短くする
-
-<!-- standalone -->
-```rust
-fn main() {
-    let total = std::sync::Mutex::new(0);
-    let prepared = [1, 2, 3].len();
-    { let mut guard = total.lock().unwrap(); *guard += prepared; }
-    assert_eq!(*total.lock().unwrap(), 3);
-}
-```
-
-準備した値を加える範囲だけGuardを保持しています。本体のファイル読取はこの範囲の外へ置きます。括弧の外へ出るとロックが解放されることを、二回目のlockへ進める点と対応させて読んでください。複数ロックの安全な順序までこの小例が証明しているわけではありません。
-
-#### 確認例4：入力順にjoinしてもワーカーは動く
-
-<!-- standalone -->
-```rust
-fn main() {
-    let handles: Vec<_> = [3, 1, 2].into_iter().map(|n| std::thread::spawn(move || n * 2)).collect();
-    let result: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
-    assert_eq!(result, [6, 2, 4]);
-}
-```
-
-作った後のハンドルを入力順に並べたため、結果もその順で集まります。完了がどの順だったかは、このassertからは分かりません。速度やスケジューリングの観測と、出力順の契約を分けます。失敗が起きる本体では、途中で早期に抜けて残りを捨てないことも必要です。
-
-## 9. 今回のAPIを一つずつ読む
-
-![9. 今回のAPIを一つずつ読むの表](figures/tables/table-02.png)
-
-[表のテキスト版](figures/tables/table-02.md)
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
-    Info,
-    Warn,
-    Error,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
-}
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
-    }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
-    }
-}
-
-use std::{fmt, io, path::Path};
-#[derive(Debug, PartialEq, Eq)]
-pub struct ParseError {
-    pub line: usize,
-    pub reason: &'static str,
-}
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.reason)
-    }
-}
-impl std::error::Error for ParseError {}
-#[derive(Debug)]
-pub enum LoadError {
-    Io(io::Error),
-    Parse(ParseError),
-}
-impl fmt::Display for LoadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io(e) => write!(f, "input: {e}"),
-            Self::Parse(e) => e.fmt(f),
-        }
-    }
-}
-impl std::error::Error for LoadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io(e) => Some(e),
-            Self::Parse(e) => Some(e),
-        }
-    }
-}
-impl From<io::Error> for LoadError {
-    fn from(e: io::Error) -> Self {
-        Self::Io(e)
-    }
-}
-impl From<ParseError> for LoadError {
-    fn from(e: ParseError) -> Self {
-        Self::Parse(e)
-    }
-}
-pub fn parse_line(line: &str, number: usize) -> Result<Record, ParseError> {
-    let fail = |reason| ParseError {
-        line: number,
-        reason,
-    };
-    let (level, message) = line
-        .split_once('|')
-        .ok_or_else(|| fail("missing delimiter"))?;
-    let level = match level {
-        "INFO" => Level::Info,
-        "WARN" => Level::Warn,
-        "ERROR" => Level::Error,
-        _ => return Err(fail("unknown level")),
-    };
-    if message.is_empty() {
-        return Err(fail("empty message"));
-    }
-    Ok(Record::new(level, message.to_owned()))
-}
-pub fn parse_text(text: &str) -> Result<Vec<Record>, ParseError> {
-    text.lines()
-        .enumerate()
-        .map(|(i, line)| parse_line(line, i + 1))
-        .collect()
-}
-pub fn load_records(path: &Path) -> Result<Vec<Record>, LoadError> {
-    let text = std::fs::read_to_string(path)?;
-    Ok(parse_text(&text)?)
-}
-
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex, mpsc},
-    thread,
-};
-pub const MAX_FILES: usize = 32;
-#[derive(Debug)]
-pub enum BatchError {
-    TooManyFiles,
-    WorkerPanic,
-    Load { index: usize, source: LoadError },
-}
-pub fn parallel(paths: &[PathBuf]) -> Result<Vec<Record>, BatchError> {
-    if paths.len() > MAX_FILES {
-        return Err(BatchError::TooManyFiles);
-    }
-    let handles: Vec<_> = paths
+    let inputs = ["10", "x", "30", "y"];
+    let handles: Vec<_> = inputs
         .iter()
-        .cloned()
-        .map(|path| thread::spawn(move || load_records(&path)))
+        .map(|s| {
+            let s = s.to_string();
+            thread::spawn(move || s.parse::<u32>())
+        })
         .collect();
-    let mut records = Vec::new();
-    let mut failure = None;
+
+    let mut sum = 0;
+    let mut first_failure = None;
     for (index, handle) in handles.into_iter().enumerate() {
         match handle.join() {
-            Ok(Ok(mut part)) => records.append(&mut part),
-            Ok(Err(source)) => {
-                if failure.is_none() {
-                    failure = Some(BatchError::Load { index, source });
-                }
-            }
-            Err(_) => {
-                if failure.is_none() {
-                    failure = Some(BatchError::WorkerPanic);
-                }
-            }
-        }
-    }
-    match failure {
-        Some(error) => Err(error),
-        None => Ok(records),
-    }
-}
-pub fn shared_count(paths: &[PathBuf]) -> Result<usize, String> {
-    if paths.len() > MAX_FILES {
-        return Err(String::from("too many files"));
-    }
-    let count = Arc::new(Mutex::new(0_usize));
-    let handles: Vec<_> = paths
-        .iter()
-        .cloned()
-        .map(|path| {
-            let count = Arc::clone(&count);
-            thread::spawn(move || -> Result<(), String> {
-                let records = load_records(&path).map_err(|e| e.to_string())?;
-                let mut total = count.lock().map_err(|_| String::from("poisoned"))?;
-                *total += records.len();
-                Ok(())
-            })
-        })
-        .collect();
-    let mut failure = None;
-    for handle in handles {
-        match handle.join() {
-            Ok(Ok(())) => {}
+            Ok(Ok(n)) => sum += n,
             Ok(Err(e)) => {
-                failure.get_or_insert(e);
+                // 最初の失敗だけを残し、残りの join は続ける
+                first_failure.get_or_insert((index, e));
             }
-            Err(_) => {
-                failure.get_or_insert(String::from("worker panic"));
-            }
+            Err(_) => println!("worker {index} panicked"),
         }
     }
-    if let Some(error) = failure {
-        return Err(error);
+    match first_failure {
+        Some((index, e)) => println!("失敗: index={index} {e}"),
+        None => println!("sum = {sum}"),
     }
-    let total = *count.lock().map_err(|_| String::from("poisoned"))?;
-    Ok(total)
-}
-pub fn channel_count(paths: &[PathBuf]) -> Result<usize, String> {
-    if paths.len() > MAX_FILES {
-        return Err(String::from("too many files"));
-    }
-    let (tx, rx) = mpsc::channel();
-    let handles: Vec<_> = paths
-        .iter()
-        .cloned()
-        .map(|path| {
-            let tx = tx.clone();
-            thread::spawn(move || {
-                let result = load_records(&path)
-                    .map(|r| r.len())
-                    .map_err(|e| e.to_string());
-                let _ = tx.send(result);
-            })
-        })
-        .collect();
-    drop(tx);
-    let mut total = 0;
-    let mut failure = None;
-    for result in rx {
-        match result {
-            Ok(n) => total += n,
-            Err(e) => {
-                failure.get_or_insert(e);
-            }
-        }
-    }
-    for handle in handles {
-        if handle.join().is_err() {
-            failure.get_or_insert(String::from("worker panic"));
-        }
-    }
-    failure.map_or(Ok(total), Err)
 }
 ```
 
-### 実装を追う順序
+一つでも失敗したら、部分的な結果を成功として返さない、というのが今回の契約です。テストの `invalid_input` は、三つ目のファイルが不正なときに `Load { index: 2, .. }` が返ることを確かめます。
 
-#### parallel
+## 10. Python・Rubyのスレッドとの違い
 
-パスを所有するクロージャでワーカーを作り、全ハンドルを入力順にjoinする。エラーを覚えても残りのjoinを続け、失敗時には部分結果を正常結果として返さない。
+PythonとRubyの標準的な実装（CPython、CRuby）には、インタプリタ全体に一つのロック（GIL、GVL）があります。スレッドを増やしても、Pythonのコードを同時に実行するのは一本だけです。その代わり、リストへの `append` のような単一の操作は途中で割り込まれません。
 
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
+<!-- compare -->
+```python
+import threading
 
-#### shared_count
+count = 0
+lock = threading.Lock()
 
-ファイル読取と解析はロックの外で行い、件数の加算だけMutexGuardの範囲へ入れる。Arcは所有の共有、Mutexはアクセスの調整という役割を分ける。
 
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
+def work() -> None:
+    global count
+    for _ in range(10_000):
+        with lock:  # ロックで守る値と、ロックそのものは別の変数
+            count += 1
 
-## 10. 動作例を入口から実行する
 
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
+threads = [threading.Thread(target=work) for _ in range(4)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+print(count)
+```
 
+`count += 1` は読み込み・加算・書き込みの三つの操作なので、GILがあってもロックなしでは値が失われえます。`with lock` を書き忘れても、Pythonは何も言いません。CPython 3.13 からはGILを外したビルドも選べるようになり、この差はさらに大きくなります。
+
+RubyではスレッドとQueueを組み合わせて、チャネルと同じ形を書けます。
+
+<!-- compare -->
+```ruby
+queue = Queue.new
+threads = ["INFO|a\nERROR|b", "WARN|c"].each_with_index.map do |text, index|
+  Thread.new { queue << [index, text.lines.size] }
+end
+threads.each(&:join)
+results = []
+results << queue.pop until queue.empty?
+p results.sort
+```
+
+RustのGILにあたるものはありません。スレッドは本当に同時に動きます。その代わりに、同時に動いても安全かどうかを `Send` と `Sync` で検査しています。
+
+## 11. 型が防ぐもの、防がないもの
+
+Rustが型で防ぐのはデータ競合です。同期のない同時アクセスは、`unsafe` なしには書けません。一方、次のような誤りは型では防げません。
+
+- デッドロック（第6節）。
+- 確認と実行の間に、ほかのスレッドが割り込むこと（check-then-act）。
+- 結果の順序を前提にしてしまうこと（第7節の並べ直し忘れ）。
+
+<!-- standalone -->
 ```rust
-use lecture09_reference::*;
-fn main() -> std::process::ExitCode {
-    let paths: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(Into::into).collect();
-    match parallel(&paths) {
-        Ok(records) => {
-            println!("records={}", records.len());
-            std::process::ExitCode::SUCCESS
+use std::sync::Mutex;
+use std::thread;
+
+fn main() {
+    let stock = Mutex::new(1); // 在庫 1 個
+
+    thread::scope(|s| {
+        for name in ["A", "B"] {
+            let stock = &stock;
+            s.spawn(move || {
+                // 確認と更新を一つのロックの中で行う。
+                // 「lock して確認 → unlock → lock して減らす」と分けると、
+                // 二人とも在庫ありと判断して、在庫が -1 になりうる
+                let mut n = stock.lock().unwrap();
+                if *n > 0 {
+                    *n -= 1;
+                    println!("{name}: 確保");
+                } else {
+                    println!("{name}: 在庫なし");
+                }
+            });
         }
-        Err(error) => {
-            eprintln!("{error:?}");
-            std::process::ExitCode::from(1)
-        }
-    }
+    });
+    println!("残り {}", stock.lock().unwrap());
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+ロックを二回に分けても、コンパイルは通ります。それぞれのアクセスは正しく同期されているからです。ロックの範囲が「意味のある一まとまりの操作」を覆っているかどうかは、設計の問題として人が決めます。
+
+## 12. 配布コードを読む
+
+完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+
+| 関数 | 方式 | 結果の順序 | 失敗の扱い |
+| --- | --- | --- | --- |
+| `parallel` | ファイルごとに `spawn`、入力順に `join` | 入力順 | 最初の失敗を `BatchError` で返す。残りも `join` する |
+| `shared_count` | `Arc<Mutex<usize>>` へ加算 | 合計のみ | 最初の失敗を `String` で返す |
+| `channel_count` | `mpsc` で件数を送信 | 合計のみ | 受信した失敗と、`join` で見つけたパニック |
+
+`parallel` でよくある誤りは、`?` で早く戻ることです。`handle.join().unwrap()?` のように書くと、最初の失敗で残りのハンドルが落とされます。テストは通りますが、契約の「全ハンドルを入力順に join する」を満たしません。
+
+`shared_count` でよくある誤りは、ロックを取ってからファイルを読むことです。結果は正しいままですが、ロック中は他のスレッドが加算できず、並行に読む意味がなくなります。テストではこの誤りを見つけられないので、レビューで確かめます。
 
 ```sh
-cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml -- shared/data/sample.log shared/data/sample.log
+cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml --bin scoped
 ```
 
-第9回はパスなしなら入力0個としてrecords=0です。複数ファイルを処理する操作はハンズオンへ記載しています。
+動作例には、本文の節に対応する実行プログラムが四つあります。
 
-## 11. テストは何を確かめているか
+| プログラム | 対応する節 | 内容 |
+| --- | --- | --- |
+| [scoped](../examples/demo/src/bin/scoped.rs) | 3 | `thread::scope` で借用を分けて渡す |
+| [rc_vs_arc](../examples/demo/src/bin/rc_vs_arc.rs) | 4〜5 | `Rc<RefCell>` と `Arc<Mutex>` で同じカウンタ |
+| [atomic_rwlock](../examples/demo/src/bin/atomic_rwlock.rs) | 6 | `AtomicUsize` と `RwLock` |
+| [worker_pool](../examples/demo/src/bin/worker_pool.rs) | 8 | 本数を固定したワーカーと、結果の並べ直し |
 
-![11. テストは何を確かめているかの表](figures/tables/table-03.png)
+## 13. テストは何を確かめているか
 
-[表のテキスト版](figures/tables/table-03.md)
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `empty_batch` | 入力なしで空の結果 | 空のときにスレッドを待ち続ける | 授業内 |
+| `all_records` | 全ファイルの件数を集める | 一部のスレッドを `join` しない | 授業内 |
+| `input_order` | 結果が入力順 | 終わった順につなげる | 授業内 |
+| `missing_input` | 存在しないファイルで `Load { index: 0 }` | 失敗を握りつぶす | 授業内 |
+| `invalid_input` | 3番目の不正で `Load { index: 2 }` | 失敗の位置を取り違える | 授業内 |
+| `bounded_workers` | 33個で `TooManyFiles` | 上限を検査せずに起動する | 授業内 |
+| `shared_success` | 共有カウンタで3件 | ロックの中で加算しない | 事後課題 |
+| `same_as_channel` | 共有方式とチャネル方式が一致 | 二方式で集計がずれる | 事後課題 |
+| `shared_failure` | 存在しないファイルで `Err` | 失敗したスレッドを数えずに成功を返す | 事後課題 |
+| `shared_empty` | 入力なしで0 | 空のときにロック済みの値を読めない | 事後課題 |
 
-### 実際のテストコード
+テストは結果の値を確かめます。並行に動いたかどうか、ロックの範囲が狭いかどうかは、テストからは見えません。これらはコードを読んで説明する項目として、提出物に含めます。
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+## 14. 演習・事後課題・設計課題
 
-```rust
-use lecture09_reference::*;
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
 
-fn files(dir: &TempDir) -> Vec<std::path::PathBuf> {
-    let a = dir.0.join("a");
-    let b = dir.0.join("b");
-    std::fs::write(&a, "INFO|起動\n").unwrap();
-    std::fs::write(&b, "WARN|注意\nERROR|失敗\n").unwrap();
-    vec![a, b]
-}
-#[test]
-fn empty_batch() {
-    assert!(parallel(&[]).unwrap().is_empty());
-}
-#[test]
-fn all_records() {
-    let dir = TempDir::new();
-    assert_eq!(parallel(&files(&dir)).unwrap().len(), 3);
-}
-#[test]
-fn input_order() {
-    let dir = TempDir::new();
-    let records = parallel(&files(&dir)).unwrap();
-    assert_eq!(records[0].message, "起動");
-    assert_eq!(records[2].message, "失敗");
-}
-#[test]
-fn missing_input() {
-    let dir = TempDir::new();
-    assert!(matches!(
-        parallel(&[dir.0.join("missing")]),
-        Err(BatchError::Load { index: 0, .. })
-    ));
-}
-#[test]
-fn invalid_input() {
-    let dir = TempDir::new();
-    let mut paths = files(&dir);
-    let bad = dir.0.join("bad");
-    std::fs::write(&bad, "BAD|x").unwrap();
-    paths.push(bad);
-    assert!(matches!(
-        parallel(&paths),
-        Err(BatchError::Load { index: 2, .. })
-    ));
-}
-#[test]
-fn bounded_workers() {
-    assert!(matches!(
-        parallel(&vec![std::path::PathBuf::from("x"); 33]),
-        Err(BatchError::TooManyFiles)
-    ));
-}
-#[test]
-fn shared_success() {
-    let dir = TempDir::new();
-    assert_eq!(shared_count(&files(&dir)).unwrap(), 3);
-}
-#[test]
-fn same_as_channel() {
-    let dir = TempDir::new();
-    let paths = files(&dir);
-    assert_eq!(shared_count(&paths), channel_count(&paths));
-}
-#[test]
-fn shared_failure() {
-    let dir = TempDir::new();
-    assert!(shared_count(&[dir.0.join("missing")]).is_err());
-}
-#[test]
-fn shared_empty() {
-    assert_eq!(shared_count(&[]).unwrap(), 0);
-}
-
-struct TempDir(std::path::PathBuf);
-impl TempDir {
-    fn new() -> Self {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rustlecture-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-}
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+```sh
+cd lectures/09-concurrency/exercises/starter
+cargo test --locked input_order
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-## 12. 意図的なコンパイル失敗を読む
-
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
-
-```rust,compile_fail,E0277
-use std::{rc::Rc,thread};fn main(){let n=Rc::new(1);thread::spawn(move||println!("{n}"));}
-```
-
-期待する診断はE0277です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
-
-第9回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+| ファイル | 規則 |
+| --- | --- |
+| [rejected.rs](../examples/diagnostics/rejected.rs) | `Rc` は `Send` でない |
+| [refcell_shared.rs](../examples/diagnostics/refcell_shared.rs) | `RefCell` は `Sync` でない |
+| [spawn_borrow.rs](../examples/diagnostics/spawn_borrow.rs) | `spawn` のクロージャはローカル変数を借用できない |
+| [moved_twice.rs](../examples/diagnostics/moved_twice.rs) | 一つの値を二つのスレッドへ `move` できない |
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は `shared_count` の実装と、一部のファイルが失敗した場合の動作の検証です。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+設計課題では、`parallel` を `thread::scope` で書き直します。`paths` を `cloned()` せずに借用のまま渡せるか、`MAX_FILES` の上限をワーカー数の上限に置き換えられるか、の二点を試し、元の版と比べた利点と制約を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+## 15. まとめと次回
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+今回の要点は三つです。
 
-事後課題：shared_countを実装し、成功、チャネルとの一致、ファイル不在、空入力を確認する。部分的に失敗したときでも、作ったスレッドをすべてjoinしてから返す理由を説明する。
+- スレッドへ値を渡すのは所有権の移動。借用を渡したいときは `thread::scope`。
+- `Send` は「移せる」、`Sync` は「共有参照を渡せる」。`Rc` と `RefCell` は単一スレッド用で、複数スレッドでは `Arc` と `Mutex`（またはアトミック）を使う。
+- 型が防ぐのはデータ競合まで。ロックの順番、ロックの範囲、結果の順序は設計で守る。
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+今回扱わなかったものもあります。`Condvar`、`Barrier`、`OnceLock` と `LazyLock`、メモリ順序（`Ordering`）の詳しい規則、ロックを使わないデータ構造は、発展編の内容です。
 
-## 14. 説明できることと、次の課題
-
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
-
-今回の制約：最大32ファイル、ファイル全体読取。一スレッドずつの生成に失敗するOS資源枯渇は独自エラーへ変換していない。パニック経路の故障注入や性能比較は未実施。
-
-次へつながる問いは「非同期処理と総合レビューを扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+次回は非同期処理です。スレッドは一本ごとにOSの資源を使うので、数千の接続を待つような場面には向きません。`async` と `await` は、少ないスレッドで多くの待ちをさばく仕組みです。`tokio::spawn` にも今回と同じ `Send + 'static` の条件が付きます。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://doc.rust-lang.org/book/ch16-00-concurrency.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 16. Fearless Concurrency](https://doc.rust-lang.org/book/ch16-00-concurrency.html)：スレッド、チャネル、`Mutex`、`Send` と `Sync`。
+- [std::thread::scope](https://doc.rust-lang.org/std/thread/fn.scope.html)：借用を渡せるスコープ付きスレッド。
+- [std::marker::Sync](https://doc.rust-lang.org/std/marker/trait.Sync.html)：`T: Sync` と `&T: Send` の関係。
+- [std::sync::Mutex](https://doc.rust-lang.org/std/sync/struct.Mutex.html)：ロックと汚染（poisoning）。
+- [std::sync::mpsc](https://doc.rust-lang.org/std/sync/mpsc/index.html)：`channel` と `sync_channel`。
+- [The Rustonomicon: Send and Sync](https://doc.rust-lang.org/nomicon/send-and-sync.html)：二つの trait の正式な意味。
+- [Rust Atomics and Locks（Mara Bos）](https://marabos.nl/atomics/)：メモリ順序とロックの実装を扱う、発展編向けの資料。

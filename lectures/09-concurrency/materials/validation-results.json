@@ -1,7 +1,8 @@
 {
   "lesson": 9,
   "passed": true,
-  "checks": 36,
+  "checks": 58,
+  "warnings": [],
   "results": [
     {
       "name": "examples/demo:fmt",
@@ -61,11 +62,55 @@
       "passed": true
     },
     {
+      "name": "demo bin:atomic_rwlock",
+      "passed": true
+    },
+    {
+      "name": "demo bin:rc_vs_arc",
+      "passed": true
+    },
+    {
+      "name": "demo bin:scoped",
+      "passed": true
+    },
+    {
+      "name": "demo bin:worker_pool",
+      "passed": true
+    },
+    {
       "name": "CLI missing input exit1",
       "passed": true
     },
     {
       "name": "diagnostic:rejected.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:rejected.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:refcell_shared.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:refcell_shared.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:spawn_borrow.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:spawn_borrow.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:moved_twice.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:moved_twice.rs",
       "passed": true
     },
     {
@@ -85,24 +130,99 @@
       "passed": true
     },
     {
-      "name": "textbook source:lib.rs",
+      "name": "standalone example 5",
       "passed": true
     },
     {
-      "name": "textbook source:main.rs",
+      "name": "standalone example 6",
       "passed": true
     },
     {
-      "name": "textbook tests match",
+      "name": "standalone example 7",
+      "passed": true
+    },
+    {
+      "name": "standalone example 8",
+      "passed": true
+    },
+    {
+      "name": "standalone example 9",
+      "passed": true
+    },
+    {
+      "name": "standalone example 10",
+      "passed": true
+    },
+    {
+      "name": "standalone example 11",
+      "passed": true
+    },
+    {
+      "name": "standalone example 12",
+      "passed": true
+    },
+    {
+      "name": "standalone example 13",
+      "passed": true
+    },
+    {
+      "name": "standalone example 14",
+      "passed": true
+    },
+    {
+      "name": "standalone example 15",
+      "passed": true
+    },
+    {
+      "name": "compare example 1 (java)",
+      "passed": true
+    },
+    {
+      "name": "compare example 2 (python)",
+      "passed": true
+    },
+    {
+      "name": "compare example 3 (ruby)",
+      "passed": true
+    },
+    {
+      "name": "no boilerplate paragraphs",
+      "passed": true
+    },
+    {
+      "name": "tables are inline Markdown, not images",
+      "passed": true
+    },
+    {
+      "name": "primary references (>=3)",
+      "passed": true,
+      "detail": "7 links"
+    },
+    {
+      "name": "example code blocks in textbook (>=15)",
+      "passed": true
+    },
+    {
+      "name": "demo binaries (>=3)",
+      "passed": true,
+      "detail": "4 binaries"
+    },
+    {
+      "name": "diagnostics (>=3)",
+      "passed": true,
+      "detail": "4 files"
+    },
+    {
+      "name": "language comparison blocks",
       "passed": true
     },
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "71 local references"
+      "detail": "85 local references"
     },
     {
-      "name": "PNG tables replace all Markdown tables",
+      "name": "PNG:shared-or-channel.png",
       "passed": true
     },
     {
@@ -114,35 +234,7 @@
       "passed": true
     },
     {
-      "name": "PNG:shared-or-channel.png",
-      "passed": true
-    },
-    {
-      "name": "PNG:table-01.png",
-      "passed": true
-    },
-    {
-      "name": "PNG:table-02.png",
-      "passed": true
-    },
-    {
-      "name": "PNG:table-03.png",
-      "passed": true
-    },
-    {
-      "name": "3 diagrams and 3 tables",
-      "passed": true
-    },
-    {
-      "name": "table cells:table-01",
-      "passed": true
-    },
-    {
-      "name": "table cells:table-02",
-      "passed": true
-    },
-    {
-      "name": "table cells:table-03",
+      "name": "at least 3 diagrams",
       "passed": true
     },
     {

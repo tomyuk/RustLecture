@@ -1,6 +1,6 @@
 # RustLecture
 
-Python・Javaなどの開発経験者向けRust講座。全13回、各120分。
+Python・Ruby・Javaなどの開発経験者向けRust講座。全13回、各120分。
 
 Author: Tomoyuki Kano
 

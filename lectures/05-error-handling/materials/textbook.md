@@ -2,423 +2,744 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「失敗を、呼び出し側が判断できる情報として渡すにはどうするか。」です。UTF-8ログを読み、最初の不正行で停止して、行番号と理由を返す。ファイル不在は解析不正と別の種類で保持する。
+第4回では、ログの一行を `Record` という型で表しました。ところが実際のログファイルには、区切りのない行、知らない重要度、空のメッセージが混じります。ファイルそのものが見つからないこともあります。今回の問いは「失敗を、呼び出し側が判断できる情報として渡すにはどうするか」です。
 
-この本文は授業中の参照と授業後の自習を兼ねます。すべての段落を120分で読み上げる前提ではありません。既存のPython・Javaの経験と照合し、コードを読む、実行結果を予測する、実行・コンパイルで確かめる、理由を説明する、という順に進めてください。ソースを短くすることだけを目標にせず、値の持ち主、関数の契約、失敗を扱う場所を確認します。
+Rustには例外がありません。失敗しうる関数は `Result<T, E>` を返し、成功の値と失敗の値のどちらかを持ちます。失敗は普通の戻り値なので、関数のシグネチャを見れば「この関数は失敗しうるか」「どんな失敗か」が分かります。`?` 演算子を使えば、失敗をそのまま呼び出し元へ渡す処理は一文字で書けます。
 
-### 授業の配分
+Python・Ruby・Javaの例外に慣れていると、最初は書く量が増えたように感じます。その代わりに、どこで失敗が起き、どこで処理されるかがコードの上に残ります。今回はその見返りを具体的に確かめます。
 
-![授業の配分の表](figures/tables/table-01.png)
+この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-[表のテキスト版](figures/tables/table-01.md)
+| 時間 | 内容 |
+| --- | --- |
+| 0〜15分 | 第4回の確認：型で状態を表す |
+| 15〜40分 | 失敗の三分類、`Result` と `?`、例外との比較 |
+| 40〜65分 | 独自エラー型、`From` による変換、`main` からの失敗 |
+| 65〜105分 | 演習：ファイル読み込みとレコード検証 |
+| 105〜120分 | 止めるか続けるかの方針、`Box<dyn Error>`、外部クレートの紹介 |
 
-## 1. 失敗を戻り値の一部として扱う
+この回を終えると、次のことができるようになります。
 
-ファイルがない、区切りがない、未知のレベルがあるという問題は、呼び出し元が報告や再試行を判断したい失敗です。Result<T,E>は成功のTと失敗のEを型で区別します。例外が発生しないことを祈って通常値だけ返すのではなく、何が起こり得るかを入口へ表します。
+- 入力の不正、入出力の失敗、プログラムの不具合を区別し、それぞれ `Result` と `panic!` のどちらで扱うか決められる。
+- `?` の動きを、`match` と `From::from` に展開して説明できる。
+- 呼び出し側が必要とする情報（行番号、種類、原因）を持つエラー型を設計できる。
+- 利用者向けの表示（`Display`）と開発者向けの表示（`Debug`）を分けられる。
+- 不正な行で止める方針と、集めて続ける方針を、要件に応じて選べる。
 
-一方、テストの期待値が違うようなプログラム上の不具合と、外部入力の不正は同じものではありません。すべてをpanicで止めるか、すべてを黙って無視するかの二択にはしません。
+## 1. 失敗には三種類ある
 
-## 2. 入力形式の契約を先に決める
+ログを読む処理で起こりうる失敗を並べると、性質の違う三つに分かれます。
 
-一行はLEVEL|messageです。レベルはINFO、WARN、ERRORの大文字だけを受け付けます。最初の | で分け、それより後の | はメッセージの一部です。空メッセージと空行は不正、空ファイルは0件の正常入力です。空白を勝手に削除せず、messageの内容を保持します。
+| 種類 | 例 | 原因の所在 | Rustでの扱い |
+| --- | --- | --- | --- |
+| 入力の不正 | `BAD|x`、区切りのない行 | 外部のデータ | `Result` で返す |
+| 入出力の失敗 | ファイルがない、権限がない | 実行環境 | `Result` で返す |
+| プログラムの不具合 | 範囲外の添字、満たされるはずの前提が崩れた | 自分のコード | `panic!` で止める |
 
-テキストのlinesは通常のLFとCRLFを扱い、末尾の改行だけで余分な空レコードを作りません。ただし途中の空行は実在する行なのでエラーになります。CSV全般の引用符やエスケープを実装したわけではありません。
+前の二つは、プログラムが正しくても起こります。利用者が間違ったファイルを渡すことは想定の範囲内で、プログラムはそれを報告して適切に終わるべきです。だから `Result` で返し、呼び出し側に判断を任せます。
+
+三つ目は、起きたらコードを直すべき事態です。処理を続けると、壊れた状態のまま誤った結果を出すかもしれません。`panic!` はその場で処理を止め、どこで前提が崩れたかを表示します。
 
 ![入力の失敗を、発生した境界で区別する。パスから読む：read_to_string → io::Error。各行を解析する：parse_text → 行番号付きParseError。呼び出し元へ返す：LoadError::Io / LoadError::Parse](figures/input-boundary.png)
 
-図：入力の失敗を、発生した境界で区別する。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
+図1：失敗は、それが発生した境界（ファイルの読み込み、行の解析）ごとに型を分けて返す。
 
-## 3. 独自エラー型に判断材料を持たせる
+## 2. `Result` は値、例外は制御の流れ
 
-ParseErrorにはlineとreasonがあります。画面に出す文章だけへ潰すと、呼び出し側は行番号を文字列から再解析しなければなりません。構造化した情報を保持し、Displayで表示を決めることで、内部の判断と利用者向けの表現を分けます。
+`Result<T, E>` は、標準ライブラリで次のように定義された普通の `enum` です。
 
-今回のreasonは固定の静的文字列です。未知のレベルの原文などをさらに記録したければ、所有するStringを持つエラーや種類を表すenumへ拡張できます。その場合、保存する個人情報やログ内容の必要性も考えます。
+```rust
+enum Result<T, E> {
+    Ok(T),
+    Err(E),
+}
+```
 
-## 4. ?は失敗を無視せず、呼び出し元へ渡す
+失敗しうる関数は、これを戻り値として返します。呼び出し側は `match` で両方の場合を書きます。
 
-?はOkなら中の値を使い、Errなら必要な変換をして現在の関数から返す構文です。エラーを表示して続行する命令ではありません。どの関数が早期に終わるかを、関数の境界と一緒に読んでください。
+<!-- standalone -->
+```rust
+fn parse_level(text: &str) -> Result<u8, String> {
+    match text {
+        "INFO" => Ok(0),
+        "WARN" => Ok(1),
+        "ERROR" => Ok(2),
+        other => Err(format!("unknown level: {other}")),
+    }
+}
 
-load_recordsではread_to_stringとparse_textという異なる失敗源を扱います。From<io::Error>とFrom<ParseError>をLoadErrorへ用意し、IoとParseの選択肢で原因を区別します。?を使うから原因が消えるのではなく、変換先の設計で何を保持するかが決まります。
+fn main() {
+    for input in ["WARN", "DEBUG"] {
+        // Result は値なので、match で場合分けする。Err の場合を書き忘れるとコンパイルエラー
+        match parse_level(input) {
+            Ok(level) => println!("{input} -> {level}"),
+            Err(reason) => println!("{input} -> 失敗: {reason}"),
+        }
+    }
+}
+```
+
+Pythonで同じことを書くと、失敗は例外として関数の外へ飛び出します。シグネチャには現れません。
+
+<!-- compare -->
+```python
+def parse_level(text: str) -> int:
+    levels = {"INFO": 0, "WARN": 1, "ERROR": 2}
+    if text not in levels:
+        raise ValueError(f"unknown level: {text}")
+    return levels[text]
+
+
+def summarize(lines: list[str]) -> int:
+    # parse_level が例外を投げることは、この関数の見た目からは分からない
+    return sum(parse_level(line) for line in lines)
+
+
+try:
+    print(summarize(["INFO", "WARN", "DEBUG"]))
+except ValueError as e:
+    print("失敗:", e)
+```
+
+`summarize` を読んだだけでは、この関数が `ValueError` を投げうることは分かりません。例外を捕まえる `try` がどこにあるかは、呼び出しの連鎖をさかのぼって探すことになります。
+
+Javaの検査例外（checked exception）は、この問題に対する一つの答えでした。`throws IOException` をシグネチャに書かせ、捕まえるか宣言するかをコンパイラが強制します。
+
+<!-- compare -->
+```java
+import java.io.*;
+import java.nio.file.*;
+
+class Main {
+    // 検査例外はシグネチャに現れる
+    static String read(Path path) throws IOException {
+        return Files.readString(path);
+    }
+
+    // 非検査例外（RuntimeException）は現れない
+    static int parseLevel(String text) {
+        return switch (text) {
+            case "INFO" -> 0;
+            case "ERROR" -> 2;
+            default -> throw new IllegalArgumentException("unknown level: " + text);
+        };
+    }
+
+    public static void main(String[] args) {
+        try {
+            read(Path.of("absent.log"));
+        } catch (IOException e) {
+            System.out.println("I/O: " + e.getClass().getSimpleName());
+        }
+        try {
+            parseLevel("DEBUG");
+        } catch (IllegalArgumentException e) {
+            System.out.println("引数: " + e.getMessage());
+        }
+    }
+}
+```
+
+Javaでは、検査例外と非検査例外で扱いが分かれ、ラムダ式の中では検査例外が書きにくい、といった事情から、非検査例外に寄せる設計も広く使われています。Rustの `Result` は、検査例外の「シグネチャに現れる」性質を持ちながら、ただの値なので、変数に入れる、`Vec` に集める、クロージャから返す、といった操作が普通にできます。
+
+## 3. `unwrap`・`expect`・`panic!` を使う場所
+
+`Result` や `Option` から値を取り出す最短の方法は `unwrap` です。`Err` や `None` だったときはパニックします。`expect` は同じ動きで、パニック時のメッセージを指定できます。
+
+<!-- standalone -->
+```rust
+fn main() {
+    // 固定の文字列なので、解析が成功することはコードを見れば分かる
+    let port: u16 = "8080".parse().expect("定数は正しい数値");
+    println!("port = {port}");
+
+    // 外部から来る値にはこの書き方をしない。Result のまま扱う
+    let from_user = "80a80";
+    match from_user.parse::<u16>() {
+        Ok(p) => println!("port = {p}"),
+        Err(e) => println!("ポート番号として読めない: {e}"),
+    }
+}
+```
+
+使い分けの基準は、第1節の分類そのものです。失敗したらプログラムの誤り、と言える場所では `expect` を使い、なぜ失敗しないと言えるのかをメッセージに書きます。外部の入力や環境に由来する失敗には使いません。
+
+よくある誤解は、`unwrap` を「とりあえず動かすための仮の書き方」だと思い込むことです。仮のつもりの `unwrap` は、そのまま残って本番でパニックします。テストコードの中では `unwrap` を使ってかまいません。失敗したらテストの失敗として報告されるからです。
+
+`panic!` は、前提が崩れたことを検出したときに自分で呼びます。`assert!` は「条件が偽ならパニック」の省略形で、関数の前提を書くのに使います。
+
+<!-- standalone -->
+```rust
+/// 平均を求める。空のスライスは呼び出し側で除外しておく約束。
+fn average(values: &[u32]) -> u32 {
+    // 約束が破られたら、それは呼び出し側のコードの誤り。Result ではなく panic で知らせる
+    assert!(!values.is_empty(), "average: 空のスライスは渡さない約束");
+    values.iter().sum::<u32>() / values.len() as u32
+}
+
+fn main() {
+    let samples = vec![3, 5, 7];
+    if !samples.is_empty() {
+        println!("average = {}", average(&samples));
+    }
+}
+```
+
+この約束を `Result` で表す設計もありえます。空の入力が利用者のデータから普通に来うるなら `Result` に、呼び出し側のコードだけが渡しうるなら `assert!` に、と第1節の分類で決めます。
+
+## 4. `Option` と `Result` を行き来する
+
+`Option<T>` は「値がないかもしれない」、`Result<T, E>` は「失敗したかもしれない、その理由は `E`」です。値がないことが失敗にあたる場面では、`Option` を `Result` に変換して理由を付けます。
+
+<!-- standalone -->
+```rust
+fn split(line: &str) -> Result<(&str, &str), String> {
+    // split_once は Option を返す。ok_or_else で None に理由を付けて Result にする
+    line.split_once('|')
+        .ok_or_else(|| format!("区切りがない: {line:?}"))
+}
+
+fn main() {
+    println!("{:?}", split("INFO|起動"));
+    println!("{:?}", split("INFO 起動"));
+
+    // 逆に Result → Option は ok()。理由を捨てて「あれば使う」
+    let numbers: Vec<u32> = ["1", "x", "3"]
+        .iter()
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    println!("{numbers:?}");
+}
+```
+
+`ok_or` と `ok_or_else` の違いは、失敗の値を作るタイミングです。`ok_or(format!(..))` は成功したときにも文字列を作ってしまいます。作るのに手間がかかる値なら、失敗したときだけ動くクロージャを渡す `ok_or_else` にします。
+
+`Result` の中身を変換するメソッドもそろっています。
+
+| メソッド | 変えるもの | 使いどころ |
+| --- | --- | --- |
+| `map(f)` | `Ok` の値 | 成功した値を加工する |
+| `map_err(f)` | `Err` の値 | 失敗の型を変える、文脈を足す |
+| `and_then(f)` | `Ok` の値から次の `Result` へ | 失敗しうる処理をつなぐ |
+| `ok()` | `Result` → `Option` | 失敗の理由が要らない |
+| `unwrap_or(v)` | 失敗時の代わりの値 | 既定値で続けてよい |
+| `unwrap_or_else(f)` | 失敗時の代わりの値（遅延） | 代わりの値を作るのに手間がかかる |
+
+<!-- standalone -->
+```rust
+fn port_of(entry: &str) -> Result<u16, String> {
+    entry
+        .split_once(':')
+        .ok_or("':' がない".to_string()) // Option → Result
+        .and_then(|(_, port)| port.parse::<u16>().map_err(|e| e.to_string())) // 次の失敗しうる処理
+        .map(|p| p.max(1)) // 成功した値を加工
+}
+
+fn main() {
+    println!("{:?}", port_of("localhost:8080"));
+    println!("{:?}", port_of("localhost"));
+    println!("{:?}", port_of("localhost:http"));
+    println!("{}", port_of("x").unwrap_or(80));
+}
+```
+
+## 5. `?` 演算子
+
+`?` は、「`Ok` なら中身を取り出して続け、`Err` なら関数から返す」という `match` の省略形です。
 
 ![?で成功と失敗の経路を読む。Resultを受け取る：Ok(value) または Err(error)。Okなら次へ進む：値を使って解析・集計を続ける。Errなら関数から戻る：必要な型へ変換して原因を渡す](figures/result-flow.png)
 
-図：?で成功と失敗の経路を読む。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
-
-## 5. Ok、Err、Optionを混同しない
-
-第3回のsplit_recordは形式を取り出せないとNoneでした。第5回では取り出せなかった理由と行番号が必要なのでErrを使います。Optionは値の不在を表し、Resultはこの処理が成功したかを表します。用途が違うので、どちらが常に優れているという順序ではありません。
-
-split_onceのOptionをok_or_elseでResultへ変換すると、区切りがなかった場合にその位置のエラーを作れます。エラーを作るクロージャは、今回必要な値を受け取る小さな関数として読み、詳しいキャプチャの議論は第7回で行います。
-
-## 6. 最初の不正行で止める方針
-
-parse_textは各行のResultをcollectします。Result<Vec<Record>,ParseError>という型により、全行が成功すればVec、最初の不正があればそのErrになります。途中までの成功を正常な全件結果として返すことはありません。
-
-不正な行だけを飛ばして継続する方式も用途によって妥当です。その場合は成功結果と不正行の一覧、読み取り途中の失敗をどう返すかを設計し直す必要があります。今回のstrictな方針と、無言でfilter_mapする処理を混ぜないでください。
-
-## 7. ファイル境界と文字コード
-
-std::fs::read_to_stringはファイル全体を読み、UTF-8のStringへ変えます。パスが存在しない場合だけでなく、読み取り権限やUTF-8として不正な内容などもio::Errorになります。解析する前に失敗する入口です。
-
-全体をメモリへ読むので、非常に大きなファイルへの対応を保証していません。教材は小さなローカルファイルを対象にします。ストリーミングや入力サイズ制限が必要なら、BufReadなどを使う設計へ進めますが、それは今回の簡潔な関数とは別の条件です。
-
-## 8. panicとunwrapをどこで使うか
-
-配布の固定例を作った後のexpectや、テスト内のunwrapは、教材の前提が崩れたことを分かりやすくするために使っています。一方、外部ファイルや入力内容を読む本体ではResultを返し、通常想定する失敗をunwrapでパニックへ変えません。
-
-「unwrapが一つでもあれば悪い」「Resultなら何でも安全」という採点はしません。どの前提を守った上で呼び、失敗したとき誰が判断するべきかを説明します。診断演習では、戻り値が失敗を表せない関数で?を使うと拒否される理由も確認します。
-
-![不正行を正常な結果へ混ぜない。1行目：INFO|ok：成功したレコード。2行目：BAD|x：行番号2とunknown level。関数全体の結果：Err。途中結果を全件成功とはしない](figures/strict-policy.png)
-
-図：不正行を正常な結果へ混ぜない。矢印や枠は処理または所有関係を説明するもので、特定のメモリアドレスや性能の測定結果ではありません。本文と対応する名前を指しながら読んでください。
-
-### 小さな確認例で規則を分けて確かめる
-
-以下の例は、個別の構文と契約を確認する独立したプログラムです。完成したツール全体の検証とは区別してください。
-
-#### 確認例1：?を使わずに、伝播を展開する
+図2：`?` の二つの経路。`Ok` なら値を取り出して次の行へ、`Err` なら変換して関数から戻る。
 
 <!-- standalone -->
 ```rust
-fn parse_count(text: &str) -> Result<u32, std::num::ParseIntError> {
-    let value = match text.parse::<u32>() { Ok(value) => value, Err(error) => return Err(error) };
-    Ok(value + 1)
+use std::num::ParseIntError;
+
+// ? を使った書き方
+fn sum_pair(a: &str, b: &str) -> Result<u32, ParseIntError> {
+    let x: u32 = a.parse()?;
+    let y: u32 = b.parse()?;
+    Ok(x + y)
 }
+
+// ? を展開した書き方（意味はほぼ同じ）
+fn sum_pair_expanded(a: &str, b: &str) -> Result<u32, ParseIntError> {
+    let x: u32 = match a.parse() {
+        Ok(v) => v,
+        Err(e) => return Err(From::from(e)), // ここで失敗の型が変換される
+    };
+    let y: u32 = match b.parse() {
+        Ok(v) => v,
+        Err(e) => return Err(From::from(e)),
+    };
+    Ok(x + y)
+}
+
 fn main() {
-    assert_eq!(parse_count("3").unwrap(), 4);
-    assert!(parse_count("x").is_err());
+    println!("{:?}", sum_pair("2", "3"));
+    println!("{:?}", sum_pair_expanded("2", "x"));
 }
 ```
 
-matchは成功した値を次の計算へ渡し、失敗なら現在の関数からErrを返します。?の動きを考えるとき、何の関数が終わるかをこの展開と照合できます。この小例はu32::MAXでの加算を安全に扱う一般的なAPIではなく、与えた入力での失敗伝播の説明です。
+展開した形にある `From::from(e)` が重要です。`?` は失敗を返す前に、関数の戻り値の失敗型へ変換します。この変換の仕組みは第7節で使います。
 
-#### 確認例2：空ファイルと空行を分ける
+`?` は戻り値が `Result`（または `Option`）の関数の中でしか使えません。戻り値が `u32` の関数で使うと E0277 になります（[rejected.rs](../examples/diagnostics/rejected.rs)）。失敗を返す先がないからです。
+
+`Option` を返す関数の中では、`Option` に `?` を使えます。`None` なら関数から `None` を返します。ただし、`Result` を返す関数の中で `Option` に `?` を使うことはできません。`ok_or` で理由を付けて `Result` にしてから `?` を使います。
+
+## 6. 呼び出し側が判断できるエラー型
+
+失敗の型を `String` にすると、書くのは簡単ですが、呼び出し側は文字列を読むことしかできません。「何行目で失敗したか」を取り出すには文字列を解析し直すことになります。今回の配布コードは、行番号と理由を持つ構造体を使います。
 
 <!-- standalone -->
 ```rust
-fn main() {
-    assert_eq!("".lines().count(), 0);
-    assert_eq!("\n".lines().collect::<Vec<_>>(), [""]);
-    assert_eq!("INFO|ok\n".lines().collect::<Vec<_>>(), ["INFO|ok"]);
-    assert_eq!("INFO|ok\r\n".lines().collect::<Vec<_>>(), ["INFO|ok"]);
-}
-```
+use std::fmt;
 
-今回の入力契約で、空ファイルは0件、空行は不正とした理由を、実際のlinesの結果へ対応させます。末尾の改行を持つ通常のファイルを不正にしない一方、途中の空行を無言で除去しません。文字列分割の選択が仕様に影響する例です。
-
-#### 確認例3：Resultのcollectが返すもの
-
-<!-- standalone -->
-```rust
-fn main() {
-    let good: Result<Vec<u32>, _> = ["1", "2"].into_iter().map(str::parse).collect();
-    assert_eq!(good.unwrap(), [1, 2]);
-    let bad: Result<Vec<u32>, _> = ["1", "x", "3"].into_iter().map(str::parse).collect();
-    assert!(bad.is_err());
-}
-```
-
-型注釈によってVec<Result<...>>ではなくResult<Vec<...>,...>を集めています。最初の失敗で結果全体がErrになるため、1だけを正常な全件結果として返しません。継続して複数の失敗を集めたい場合には、別の戻り値と走査を設計します。
-
-#### 確認例4：表示と分類を別々に使う
-
-<!-- standalone -->
-```rust
-#[derive(Debug)] enum Error { Empty, Unknown }
-fn check(text: &str) -> Result<(), Error> {
-    match text { "" => Err(Error::Empty), "INFO" => Ok(()), _ => Err(Error::Unknown) }
-}
-fn main() {
-    assert!(matches!(check(""), Err(Error::Empty)));
-    assert!(matches!(check("BAD"), Err(Error::Unknown)));
-}
-```
-
-呼び出し側が失敗の種類で判断するなら、分類できる型を残すと使いやすくなります。本課題のParseErrorは行番号と固定理由、LoadErrorはIoとParseで分類します。必要な判断材料を型に残したうえで、人向けのDisplayを実装する順で考えます。
-
-## 9. 今回のAPIを一つずつ読む
-
-![9. 今回のAPIを一つずつ読むの表](figures/tables/table-02.png)
-
-[表のテキスト版](figures/tables/table-02.md)
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
-    Info,
-    Warn,
-    Error,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
-}
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
-    }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
-    }
+#[derive(Debug, PartialEq, Eq)] // Debug：開発者向けの表示。テストの assert_eq! にも必要
+struct ParseError {
+    line: usize,
+    reason: &'static str,
 }
 
-use std::{fmt, io, path::Path};
-#[derive(Debug, PartialEq, Eq)]
-pub struct ParseError {
-    pub line: usize,
-    pub reason: &'static str,
-}
+// Display：利用者向けの表示。{} と to_string() で使われる
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "line {}: {}", self.line, self.reason)
     }
 }
+
+// Error trait を実装すると、ほかのエラーの原因になれ、Box<dyn Error> にも入る
 impl std::error::Error for ParseError {}
+
+fn check(line: &str, number: usize) -> Result<(), ParseError> {
+    if line.contains('|') {
+        Ok(())
+    } else {
+        Err(ParseError {
+            line: number,
+            reason: "missing delimiter",
+        })
+    }
+}
+
+fn main() {
+    let error = check("INFO", 3).unwrap_err();
+    println!("{error}"); // line 3: missing delimiter
+    println!("{error:?}"); // ParseError { line: 3, reason: "missing delimiter" }
+    assert_eq!(error.line, 3); // 呼び出し側は行番号をフィールドとして取り出せる
+}
+```
+
+`Display` と `Debug` の役割は分けて考えます。`Display` はエラーメッセージとして利用者に見せる文で、`Debug` はデバッグやテストの失敗表示で使う、構造がそのまま見える表示です。
+
+失敗の種類が複数あるときは `enum` にします。配布コードの `LoadError` は、ファイルの読み込みの失敗と、解析の失敗を区別します。
+
+<!-- standalone -->
+```rust
+use std::{error::Error, fmt, io};
+
 #[derive(Debug)]
-pub enum LoadError {
+struct ParseError {
+    line: usize,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: invalid", self.line)
+    }
+}
+
+impl Error for ParseError {}
+
+#[derive(Debug)]
+enum LoadError {
     Io(io::Error),
     Parse(ParseError),
 }
+
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(e) => write!(f, "input: {e}"),
-            Self::Parse(e) => e.fmt(f),
+            LoadError::Io(_) => write!(f, "ファイルを読めない"),
+            LoadError::Parse(_) => write!(f, "形式が正しくない"),
         }
     }
 }
-impl std::error::Error for LoadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+
+impl Error for LoadError {
+    // 包んでいる元のエラーを返す。原因の連鎖をたどれるようになる
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Io(e) => Some(e),
-            Self::Parse(e) => Some(e),
+            LoadError::Io(e) => Some(e),
+            LoadError::Parse(e) => Some(e),
         }
     }
 }
-impl From<io::Error> for LoadError {
-    fn from(e: io::Error) -> Self {
-        Self::Io(e)
-    }
-}
-impl From<ParseError> for LoadError {
-    fn from(e: ParseError) -> Self {
-        Self::Parse(e)
-    }
-}
-pub fn parse_line(line: &str, number: usize) -> Result<Record, ParseError> {
-    let fail = |reason| ParseError {
-        line: number,
-        reason,
-    };
-    let (level, message) = line
-        .split_once('|')
-        .ok_or_else(|| fail("missing delimiter"))?;
-    let level = match level {
-        "INFO" => Level::Info,
-        "WARN" => Level::Warn,
-        "ERROR" => Level::Error,
-        _ => return Err(fail("unknown level")),
-    };
-    if message.is_empty() {
-        return Err(fail("empty message"));
-    }
-    Ok(Record::new(level, message.to_owned()))
-}
-pub fn parse_text(text: &str) -> Result<Vec<Record>, ParseError> {
-    text.lines()
-        .enumerate()
-        .map(|(i, line)| parse_line(line, i + 1))
-        .collect()
-}
-pub fn load_records(path: &Path) -> Result<Vec<Record>, LoadError> {
-    let text = std::fs::read_to_string(path)?;
-    Ok(parse_text(&text)?)
-}
-```
 
-### 実装を追う順序
-
-#### parse_line
-
-split_onceで形式を分け、列挙したレベル以外を拒否し、空メッセージを拒否する。入力の行番号をエラーへ残す。
-
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
-#### parse_text
-
-linesの各行へ1始まりの番号を付け、Resultのcollectで最初のErrを返す。空ファイルでは行がないので成功する。
-
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
-#### load_records
-
-read_to_stringのI/O失敗とparse_textの解析失敗を?で伝播し、FromでLoadErrorへ包む。失敗を空のVecに変換しない。
-
-まず呼び出し元が用意する入力と、その所有・借用の形を確認します。次に本体が何を更新し、最後にどの値を戻すかを追ってください。戻り値を利用する側のテストを開き、仕様として期待している結果と、単にコンパイルを成立させる条件を分けて読みます。
-
-## 10. 動作例を入口から実行する
-
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
-
-```rust
-use lecture05_reference::*;
 fn main() {
-    let records = parse_text("INFO|起動\nWARN|注意").expect("固定例は有効");
-    println!("records={}", records.len());
-    println!("{}", parse_text("INFO|ok\nBAD|x").unwrap_err());
+    let errors = [
+        LoadError::Io(io::Error::new(io::ErrorKind::NotFound, "absent.log")),
+        LoadError::Parse(ParseError { line: 2 }),
+    ];
+    for error in &errors {
+        // 種類で処理を分けられる
+        let hint = match error {
+            LoadError::Io(_) => "パスを確かめる",
+            LoadError::Parse(_) => "ファイルの中身を確かめる",
+        };
+        println!("{error} / 原因: {} / {hint}", error.source().unwrap());
+    }
 }
 ```
 
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
+`enum` にした効果は、種類を追加したときに現れます。`LoadError` に `Encoding` という種類を足すと、それを扱っていない `match` がすべてコンパイルエラー（E0004）になります（[non_exhaustive.rs](../examples/diagnostics/non_exhaustive.rs)）。例外の `catch` 漏れは実行してみるまで分かりませんが、`enum` の扱い漏れはコンパイル時に見つかります。
+
+失敗の型はシグネチャで一つに決まるので、途中で別の型の `Err` を返すと E0308 になります（[mismatched_err.rs](../examples/diagnostics/mismatched_err.rs)）。
+
+## 7. `From` と `?` で失敗の型をつなぐ
+
+`load_records` の中では、`read_to_string` が `io::Error` を、`parse_text` が `ParseError` を返します。関数の失敗型は `LoadError` です。`?` が展開時に `From::from` を呼ぶので、`From<io::Error> for LoadError` と `From<ParseError> for LoadError` を実装しておけば、どちらにも `?` が使えます。
+
+<!-- standalone -->
+```rust
+use std::num::ParseIntError;
+
+#[derive(Debug)]
+enum ConfigError {
+    Missing(&'static str),
+    Number(ParseIntError),
+}
+
+// この実装があると、ParseIntError に ? を使ったとき ConfigError::Number に変換される
+impl From<ParseIntError> for ConfigError {
+    fn from(e: ParseIntError) -> Self {
+        ConfigError::Number(e)
+    }
+}
+
+fn read_workers(entry: Option<&str>) -> Result<usize, ConfigError> {
+    let text = entry.ok_or(ConfigError::Missing("workers"))?;
+    let n = text.trim().parse::<usize>()?; // ParseIntError → ConfigError
+    Ok(n)
+}
+
+fn main() {
+    for entry in [Some(" 4 "), None, Some("four")] {
+        match read_workers(entry) {
+            Ok(n) => println!("workers = {n}"),
+            Err(ConfigError::Missing(key)) => println!("{key} が設定されていない"),
+            Err(ConfigError::Number(e)) => println!("数値でない: {e}"),
+        }
+    }
+}
+```
+
+`From` を実装していない型に `?` を使うと、「`?` couldn't convert the error to `LoadError`」という E0277 になります（[missing_from.rs](../examples/diagnostics/missing_from.rs)）。
+
+`From` による変換は自動ですが、そのぶん文脈が足りないことがあります。`io::Error` の「No such file or directory」には、どのファイルだったかが含まれません。文脈を足したいときは、`map_err` で明示的に包みます。
+
+<!-- standalone -->
+```rust
+use std::{fmt, io, path::Path};
+
+#[derive(Debug)]
+struct ReadError {
+    path: String,
+    source: io::Error,
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} を読めない: {}", self.path, self.source)
+    }
+}
+
+fn read(path: &Path) -> Result<String, ReadError> {
+    std::fs::read_to_string(path).map_err(|source| ReadError {
+        path: path.display().to_string(), // 失敗したときだけパスを文字列にする
+        source,
+    })
+}
+
+fn main() {
+    match read(Path::new("absent.log")) {
+        Ok(text) => println!("{} bytes", text.len()),
+        Err(e) => println!("{e}"),
+    }
+}
+```
+
+## 8. `main` から失敗を返す
+
+`main` も `Result` を返せます。`fn main() -> Result<(), E>` と書くと、`Err` が返ったときに `E` の `Debug` 表示が標準エラーに出て、終了コード1で終わります。
+
+<!-- standalone -->
+```rust
+use std::num::ParseIntError;
+
+fn main() -> Result<(), ParseIntError> {
+    let n: u32 = "42".parse()?; // main の中でも ? が使える
+    println!("n = {n}");
+    Ok(())
+}
+```
+
+手軽ですが、表示が `Debug` なので利用者向けには読みにくく、終了コードも1しか選べません。種類ごとに終了コードを変え、`Display` で表示したいときは、`std::process::ExitCode` を返します。
+
+<!-- standalone -->
+```rust
+use std::process::ExitCode;
+
+#[derive(Debug)]
+enum AppError {
+    Usage,
+    Input(String),
+}
+
+fn run(args: &[&str]) -> Result<usize, AppError> {
+    let first = args.first().ok_or(AppError::Usage)?;
+    if first.is_empty() {
+        return Err(AppError::Input("空のパス".into()));
+    }
+    Ok(first.len())
+}
+
+fn main() -> ExitCode {
+    match run(&["sample.log"]) {
+        Ok(n) => {
+            println!("ok: {n}");
+            ExitCode::SUCCESS
+        }
+        Err(AppError::Usage) => {
+            eprintln!("使い方: logsum <path>");
+            ExitCode::from(2) // 使い方の誤りは 2
+        }
+        Err(AppError::Input(reason)) => {
+            eprintln!("入力の誤り: {reason}");
+            ExitCode::from(3)
+        }
+    }
+}
+```
+
+`main` を短く保ち、本体を `run` のような関数に移して `Result` を返させる形は、CLIでよく使われます。`main` の役目は、失敗を表示と終了コードへ変換することだけになります。動作例の [exit_code](../examples/demo/src/bin/exit_code.rs) は、これに `source()` の連鎖をたどる表示を加えたものです。第8回のCLIはこの形で作ります。
+
+## 9. 不正な行で止めるか、集めて続けるか
+
+ファイルの途中に不正な行があったとき、取りうる方針は二つあります。
+
+- 止める（strict）：最初の不正な行で処理をやめ、その行を報告する。結果を使うのは全行が正しいときだけ。
+- 集めて続ける（lenient）：正しい行は使い、不正な行は一覧にして報告する。
+
+![不正行を正常な結果へ混ぜない。1行目：INFO|ok：成功したレコード。2行目：BAD|x：行番号2とunknown level。関数全体の結果：Err。途中結果を全件成功とはしない](figures/strict-policy.png)
+
+図3：配布コードの `parse_text` は止める方針。2行目が不正なら、1行目が正しくても全体は `Err` になる。
+
+どちらが正しいかは要件で決まります。会計の集計なら、一行でも読めない行があるのに合計を出すのは危険です。アクセスログの概況なら、壊れた行を飛ばして傾向を見るほうが役に立ちます。決めずに書き始めると、「不正な行は黙って飛ばす」という第三の、たいてい望ましくない方針になりがちです。
+
+止める方針は、`Result` のイテレータを `collect` するだけで書けます。`Iterator<Item = Result<T, E>>` を `Result<Vec<T>, E>` に集めると、最初の `Err` で反復を止めて、その `Err` を返します。
+
+<!-- standalone -->
+```rust
+fn parse(line: &str) -> Result<u32, String> {
+    line.parse().map_err(|_| format!("数値でない: {line:?}"))
+}
+
+fn main() {
+    let good = ["1", "2", "3"];
+    let bad = ["1", "x", "3", "y"];
+
+    // 止める：最初の Err で終わる
+    let strict: Result<Vec<u32>, String> = good.iter().map(|l| parse(l)).collect();
+    println!("{strict:?}");
+    let strict: Result<Vec<u32>, String> = bad.iter().map(|l| parse(l)).collect();
+    println!("{strict:?}"); // "x" だけが報告され、"y" までは見ない
+
+    // 集めて続ける：成功と失敗に分ける
+    let (ok, err): (Vec<_>, Vec<_>) = bad.iter().map(|l| parse(l)).partition(|r| r.is_ok());
+    let values: Vec<u32> = ok.into_iter().map(Result::unwrap).collect();
+    let errors: Vec<String> = err.into_iter().map(Result::unwrap_err).collect();
+    println!("values={values:?} errors={errors:?}");
+}
+```
+
+`partition` の後の `unwrap` は、`is_ok` で分けた直後なので失敗しません。これは第3節の「失敗しないと言える場所」の例です。動作例の [policies](../examples/demo/src/bin/policies.rs) は、配布コードの `parse_line` を使って二つの方針を並べています。
+
+## 10. `Box<dyn Error>` と外部クレート
+
+アプリケーションの最上位では、失敗の種類ごとに `enum` を定義するのが重い場合があります。`Box<dyn std::error::Error>` は「`Error` を実装した何らかの型」を入れられる箱で、`?` は多くのエラー型をこの箱へ自動で変換します。
+
+<!-- standalone -->
+```rust
+use std::error::Error;
+
+// 種類の違う失敗を、型を決めずに返す
+fn first_number(text: &str) -> Result<u32, Box<dyn Error>> {
+    let line = text.lines().next().ok_or("空の入力")?; // &str → Box<dyn Error>
+    let n = line.trim().parse::<u32>()?; // ParseIntError → Box<dyn Error>
+    Ok(n)
+}
+
+fn main() {
+    for text in ["42\n7", "", "abc"] {
+        match first_number(text) {
+            Ok(n) => println!("{n}"),
+            Err(e) => {
+                // 型の情報は消えている。必要なら downcast_ref で調べる
+                let is_parse = e.downcast_ref::<std::num::ParseIntError>().is_some();
+                println!("失敗: {e} (ParseIntError: {is_parse})");
+            }
+        }
+    }
+}
+```
+
+便利な反面、呼び出し側は `match` で種類を分けられなくなります。ライブラリとして公開する関数は具体的な `enum` を返し、アプリケーションの `main` に近い層で `Box<dyn Error>` にまとめる、という分担が一般的です。動作例の [boxed_error](../examples/demo/src/bin/boxed_error.rs) で、配布コードの `ParseError` と組み合わせた例を動かせます。
+
+実務では、この二つの役割を外部クレートで書くことが多いでしょう。この講座の演習では外部クレートを使わないので、名前と役割だけを紹介します。
+
+| クレート | 役割 | 今回のコードで置き換わる部分 |
+| --- | --- | --- |
+| `thiserror` | ライブラリ用。`enum` のエラー型に `Display`・`Error`・`From` を derive で付ける | `LoadError` の三つの `impl` |
+| `anyhow` | アプリケーション用。`Box<dyn Error>` に文脈（`.context("...")`）を足して返す | `main` 近くの `Box<dyn Error>` と `map_err` |
+
+`thiserror` を使うと、第6節の `LoadError` は `#[derive(Debug, thiserror::Error)]` と各値への `#[error("...")]`、`#[from]` の属性だけで書けます。生成されるのは今回手で書いたものと同じ実装です。手で一度書いておくと、derive が何をしているのかが読めるようになります。
+
+## 11. Rubyの例外と、Rustの `Result`
+
+Rubyでは `begin`/`rescue` で例外を捕まえ、`retry` や `ensure` で後始末をします。どのメソッドが何を投げるかは、ドキュメントを読むか実行して確かめることになります。
+
+<!-- compare -->
+```ruby
+def parse_line(line, number)
+  level, message = line.split("|", 2)
+  raise ArgumentError, "line #{number}: missing delimiter" if message.nil?
+  raise ArgumentError, "line #{number}: unknown level" unless %w[INFO WARN ERROR].include?(level)
+  [level, message]
+end
+
+def load(text)
+  text.lines(chomp: true).each_with_index.map { |line, i| parse_line(line, i + 1) }
+end
+
+begin
+  p load("INFO|ok\nBAD|x")
+rescue ArgumentError => e
+  puts "失敗: #{e.message}"
+end
+begin
+  File.read("absent.log")
+rescue Errno::ENOENT => e
+  puts "I/O: #{e.class}"
+end
+```
+
+`load` は `parse_line` の例外をそのまま通しています。Rustの `parse_text` が `collect` で最初の `Err` を返すのと、結果としては同じ動きです。違いは、Rustでは `parse_text` のシグネチャに `Result<Vec<Record>, ParseError>` と書かれ、呼び出し側が `Err` を扱わないとコンパイルが通らないことです。`Result` を受け取って何もしないと、`unused_must_use` の警告が出ます。
+
+## 12. 配布コードを読む
+
+完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+
+| 名前 | 種類 | 役割 | この回の論点 |
+| --- | --- | --- | --- |
+| `ParseError` | 構造体 | 行番号と理由 | `Display`、`Error`、比較できる |
+| `LoadError` | `enum` | 読み込みの失敗と解析の失敗 | `source`、`From` 二つ |
+| `parse_line` | 関数 | 一行を解析 | `ok_or_else` と `?`、`return Err` |
+| `parse_text` | 関数 | 全行を解析 | `collect` で止める方針 |
+| `load_records` | 関数 | ファイルを読んで解析 | 二種類の `?` |
+
+`parse_line` でよくある誤りは、`line.split('|')` で全部分けてしまうことです。メッセージに `|` が含まれる行（`WARN|a|b`）で、メッセージが `a` だけになります。`split_once` は最初の区切りで二つに分けます。`pipe_in_message` テストはこれを見つけます。
+
+`parse_text` でよくある誤りは、行番号を0から数えることです。`enumerate` は0から始まるので、`i + 1` にします。エディタの行番号と一致しないと、利用者はどの行を直せばよいか分かりません。
+
+`load_records` で確かめたいのは、改行コードの扱いです。Windowsで作ったファイルは行末が `\r\n` です。`str::lines` は `\n` と `\r\n` の両方を行末として扱うので、`\r` がメッセージに残りません。`split('\n')` で書くと `\r` が残ります。
 
 ```sh
 cargo run --locked --manifest-path lectures/05-error-handling/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/05-error-handling/examples/demo/Cargo.toml --bin exit_code -- absent.log
+echo $?
 ```
 
-## 11. テストは何を確かめているか
+動作例には、本文の節に対応する実行プログラムが四つあります。
 
-![11. テストは何を確かめているかの表](figures/tables/table-03.png)
+| プログラム | 対応する節 | 内容 |
+| --- | --- | --- |
+| [option_result](../examples/demo/src/bin/option_result.rs) | 4 | `ok_or_else`、`ok`、`map_err`、`and_then` |
+| [exit_code](../examples/demo/src/bin/exit_code.rs) | 8 | 種類ごとの終了コードと原因の連鎖 |
+| [policies](../examples/demo/src/bin/policies.rs) | 9 | 止める方針と集めて続ける方針 |
+| [boxed_error](../examples/demo/src/bin/boxed_error.rs) | 10 | `Box<dyn Error>` と `downcast_ref` |
 
-[表のテキスト版](figures/tables/table-03.md)
+## 13. テストは何を確かめているか
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
 
-### 実際のテストコード
+| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
+| --- | --- | --- | --- |
+| `valid` | 正しい行を解析する | 区切りの前後を取り違える | 授業内 |
+| `delimiter` | 区切りなしで、渡した行番号の `Err` | 行番号を固定値で返す | 授業内 |
+| `invalid_level` | 知らない重要度で `"unknown level"` | `DEBUG` を `Info` として通す | 授業内 |
+| `empty_message` | 空のメッセージで `"empty message"` | 空のまま `Record` を作る | 授業内 |
+| `correct_line` | 2行目の不正で `line == 2` | 0始まりの行番号 | 授業内 |
+| `pipe_in_message` | `a|b` がメッセージに残る | `split` で全部分ける | 授業内 |
+| `empty_file` | 空の入力は空の `Vec` | 空の入力を失敗にする | 事後課題 |
+| `blank_line` | 空行は1行目の失敗 | 空行を黙って飛ばす | 事後課題 |
+| `missing_file` | ファイルなしで `LoadError::Io` | `unwrap` でパニックする | 事後課題 |
+| `crlf_file` | `\r\n` のファイルも2件 | `\r` がメッセージに残る、空行と数える | 事後課題 |
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+`empty_file` と `blank_line` は、一見似た入力で逆の結果を求めています。空のファイルは「レコードが0件」という正しい状態で、空の行は「区切りのない行」という不正です。この区別は要件として決めたもので、テストがそれを固定しています。
 
-```rust
-use lecture05_reference::*;
+## 14. 演習・事後課題・設計課題
 
-#[test]
-fn valid() {
-    assert_eq!(parse_line("INFO|起動", 1).unwrap().message, "起動");
-}
-#[test]
-fn delimiter() {
-    assert_eq!(parse_line("INFO", 3).unwrap_err().line, 3);
-}
-#[test]
-fn invalid_level() {
-    assert_eq!(
-        parse_line("DEBUG|x", 1).unwrap_err().reason,
-        "unknown level"
-    );
-}
-#[test]
-fn empty_message() {
-    assert_eq!(parse_line("INFO|", 1).unwrap_err().reason, "empty message");
-}
-#[test]
-fn correct_line() {
-    assert_eq!(parse_text("INFO|ok\nBAD|x").unwrap_err().line, 2);
-}
-#[test]
-fn pipe_in_message() {
-    assert_eq!(parse_line("WARN|a|b", 1).unwrap().message, "a|b");
-}
-#[test]
-fn empty_file() {
-    assert!(parse_text("").unwrap().is_empty());
-}
-#[test]
-fn blank_line() {
-    assert_eq!(parse_text("\n").unwrap_err().line, 1);
-}
-#[test]
-fn missing_file() {
-    let dir = TempDir::new();
-    assert!(matches!(
-        load_records(&dir.0.join("absent")),
-        Err(LoadError::Io(_))
-    ));
-}
-#[test]
-fn crlf_file() {
-    let dir = TempDir::new();
-    let path = dir.0.join("log.txt");
-    std::fs::write(&path, "INFO|ok\r\nWARN|注意\r\n").unwrap();
-    assert_eq!(load_records(&path).unwrap().len(), 2);
-}
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
 
-struct TempDir(std::path::PathBuf);
-impl TempDir {
-    fn new() -> Self {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rustlecture-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
-    }
-}
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+```sh
+cd lectures/05-error-handling/exercises/starter
+cargo test --locked delimiter
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-## 12. 意図的なコンパイル失敗を読む
-
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
-
-```rust,compile_fail,E0277
-fn parse()->Result<u32,std::num::ParseIntError>{"x".parse()} fn bad()->u32{parse()?} fn main(){let _=bad();}
-```
-
-期待する診断はE0277です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
-
-第5回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+| ファイル | 規則 |
+| --- | --- |
+| [rejected.rs](../examples/diagnostics/rejected.rs) | `Result` を返さない関数で `?` は使えない |
+| [missing_from.rs](../examples/diagnostics/missing_from.rs) | `?` の変換に `From` が要る |
+| [non_exhaustive.rs](../examples/diagnostics/non_exhaustive.rs) | エラーの種類を扱い漏らした `match` |
+| [mismatched_err.rs](../examples/diagnostics/mismatched_err.rs) | シグネチャと違う型の `Err` |
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for file in examples/diagnostics/*.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "$file" 2>&1 | grep -m1 '^error'
+done
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+事後課題は、ファイル不在・空の入力・空行・改行コードのテストを通すことと、独自のテストを一つ追加することです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 13. 演習と事後課題
+設計課題では、集めて続ける方針の関数 `parse_all` を設計します。戻り値の型を `(Vec<Record>, Vec<ParseError>)` にするか、`Result<Vec<Record>, Vec<ParseError>>` にするか、独自の構造体にするかを選び、理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+## 15. まとめと次回
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+今回の要点は三つです。
 
-事後課題：空ファイル、空行、ファイル不在、CRLFを確認する4件を有効にする。独自に不正UTF-8または権限エラーを再現できる環境では、その確認条件と限界も記す。OS依存の失敗を移植可能な必須テストへ混ぜない。
+- 外部の入力と環境に由来する失敗は `Result` で返し、自分のコードの誤りは `panic!` で止める。
+- `?` は `match` と `From::from` の省略形。失敗の型をつなぐには `From` を実装し、文脈を足すには `map_err` を使う。
+- エラー型は、呼び出し側が判断に使う情報（種類、行番号、原因）を持たせて設計する。止めるか続けるかの方針は、要件として先に決める。
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+今回扱わなかったものもあります。パニックを捕まえる `catch_unwind`、`#[non_exhaustive]` 属性による公開エラー型の拡張、`Error::provide` によるバックトレースの受け渡しは、発展編の内容です。
 
-## 14. 説明できることと、次の課題
-
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
-
-今回の制約：入力を全体読み込みする。巨大ファイル、複数エラーをまとめる継続方式、他OSの権限差は未検証。
-
-次へつながる問いは「trait・ジェネリクス・責任分割を扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+次回は trait とジェネリクスです。今回、`Display`・`Error`・`From` という三つの trait を自分の型に実装しました。`?` が `From` を呼ぶのも、`Box<dyn Error>` が `Error` を実装した型を受け取るのも trait の仕組みです。次回は、自分で trait を定義する側に回ります。
 
 ## 一次資料
 
-- [RustまたはTokioの公式資料](https://doc.rust-lang.org/book/ch09-00-error-handling.html)。本文の言語規則・標準的な使い方を確認するための資料です。
-- [配布コード](../solutions/README.md)。今回の題材の具体的な仕様と実装です。公式資料の例をそのまま本課題の仕様とみなしません。
+- [The Rust Programming Language 9. Error Handling](https://doc.rust-lang.org/book/ch09-00-error-handling.html)：`panic!` と `Result`、`?`、使い分けの指針。
+- [std::result](https://doc.rust-lang.org/std/result/index.html)：`Result` のメソッドと、`?` の説明。
+- [std::error::Error](https://doc.rust-lang.org/std/error/trait.Error.html)：`source` と、エラー型の設計の指針。
+- [std::process::ExitCode](https://doc.rust-lang.org/std/process/struct.ExitCode.html)：`main` から終了コードを返す。
+- [The Rust Reference: The question mark operator](https://doc.rust-lang.org/reference/expressions/operator-expr.html#the-question-mark-operator)：`?` の正式な意味。
+- [thiserror](https://docs.rs/thiserror) と [anyhow](https://docs.rs/anyhow)：第10節で紹介した外部クレート。

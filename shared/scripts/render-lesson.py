@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Render a lesson's editable diagram specs and tables as PNG/SVG.
+"""Render a lesson's editable diagram specs as PNG/SVG.
+
+Tables stay inline Markdown in textbook.md (searchable, diffable, screen-reader friendly).
 
 Usage: python3 shared/scripts/render-lesson.py 3
 Requires Pillow, fc-match, rsvg-convert, Japanese fonts.
@@ -147,8 +149,8 @@ def tables(root):
 def main():
     p=argparse.ArgumentParser();p.add_argument('lesson',type=int);args=p.parse_args()
     root=next((BASE/'lectures').glob(f'{args.lesson:02}-*'))
-    diagrams(root);tables(root)
+    diagrams(root)
     for path in (root/'materials/figures').rglob('*.png'):
         with Image.open(path) as image:image.verify()
-    print(f'Lesson {args.lesson}: 3 diagrams and 3 PNG tables generated.')
+    print(f'Lesson {args.lesson}: diagrams generated.')
 if __name__=='__main__':main()

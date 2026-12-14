@@ -1,3 +1,9 @@
+//! 第7回の題材：ログの列を、借用したまま絞り込み、数え、変更し、最後に消費する。
+//!
+//! 五つの関数は、要素の受け取り方が全部違う。
+//! `select` は `&Record`、`count_*` は `&Record` から `Level` の複製、
+//! `redact` は `&mut Record`、`into_messages` は `Record` そのものを扱う。
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Level {
     Info,

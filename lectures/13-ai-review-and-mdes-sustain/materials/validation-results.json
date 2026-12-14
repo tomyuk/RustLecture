@@ -1,7 +1,10 @@
 {
   "lesson": 13,
   "passed": true,
-  "checks": 35,
+  "checks": 29,
+  "warnings": [
+    "style: 1.26 markers per 1,000 characters (limit 1.0)"
+  ],
   "results": [
     {
       "name": "examples/demo:fmt",
@@ -65,6 +68,10 @@
       "passed": true
     },
     {
+      "name": "diagnostic names its code:rejected.rs",
+      "passed": true
+    },
+    {
       "name": "standalone example 1",
       "passed": true
     },
@@ -81,24 +88,25 @@
       "passed": true
     },
     {
-      "name": "textbook source:lib.rs",
+      "name": "no boilerplate paragraphs",
       "passed": true
     },
     {
-      "name": "textbook source:main.rs",
+      "name": "tables are inline Markdown, not images",
       "passed": true
     },
     {
-      "name": "textbook tests match",
-      "passed": true
+      "name": "primary references (>=3)",
+      "passed": true,
+      "detail": "4 links"
     },
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "78 local references"
+      "detail": "72 local references"
     },
     {
-      "name": "PNG tables replace all Markdown tables",
+      "name": "PNG:mdes-cycle.png",
       "passed": true
     },
     {
@@ -106,39 +114,11 @@
       "passed": true
     },
     {
-      "name": "PNG:mdes-cycle.png",
-      "passed": true
-    },
-    {
       "name": "PNG:current-evidence.png",
       "passed": true
     },
     {
-      "name": "PNG:table-01.png",
-      "passed": true
-    },
-    {
-      "name": "PNG:table-02.png",
-      "passed": true
-    },
-    {
-      "name": "PNG:table-03.png",
-      "passed": true
-    },
-    {
-      "name": "3 diagrams and 3 tables",
-      "passed": true
-    },
-    {
-      "name": "table cells:table-01",
-      "passed": true
-    },
-    {
-      "name": "table cells:table-02",
-      "passed": true
-    },
-    {
-      "name": "table cells:table-03",
+      "name": "at least 3 diagrams",
       "passed": true
     },
     {
