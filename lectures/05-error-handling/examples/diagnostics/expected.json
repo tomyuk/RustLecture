@@ -1,3 +1,6 @@
 {
-  "rejected.rs": "E0277"
+  "rejected.rs": "E0277",
+  "missing_from.rs": "E0277",
+  "non_exhaustive.rs": "E0004",
+  "mismatched_err.rs": "E0308"
 }

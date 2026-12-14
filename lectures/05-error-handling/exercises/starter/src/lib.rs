@@ -1,3 +1,8 @@
+//! 第5回の題材：ログファイルを読み、行番号付きで失敗を返す。
+//!
+//! 失敗は二種類ある。ファイルが読めない（`io::Error`）と、中身の形式が違う（`ParseError`）。
+//! 呼び出し元が区別できるように、`LoadError` の別々の値として返す。
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Level {
     Info,
