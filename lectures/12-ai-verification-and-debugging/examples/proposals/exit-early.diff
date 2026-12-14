@@ -1,0 +1,42 @@
+--- a/src/gate.rs
++++ b/src/gate.rs
+@@ -39,7 +39,10 @@
+ /// 数えるのは受け付けた記録（`Record`）だけ。`--skip` で読み飛ばした行は、
+ /// 本文に `ERROR` と書いてあってもレベルが確定していないので数えない。
+ pub fn count_at_least(records: &[Record], minimum: Level) -> usize {
+-    todo!("第11回: count_at_least を実装する")
++    records
++        .iter()
++        .filter(|record| record.level >= minimum)
++        .count()
+ }
+ 
+ /// 読み込み結果と `--fail-on` の指定から判定する。指定がなければ常に `Pass`。
+@@ -48,5 +51,8 @@
+     let Some(level) = fail_on else {
+         return Verdict::Pass;
+     };
+-    todo!("第11回: {level:?} 以上の記録を数えて判定する")
++    match count_at_least(&parsed.records, level) {
++        0 => Verdict::Pass,
++        count => Verdict::Fail { level, count },
++    }
+ }
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -76,8 +76,14 @@
+ /// 読み込みや出力に失敗したときは `Err` で、判定まで進まない（終了コード1が3より優先される）。
+ pub fn run(args: &Args, out: &mut dyn Write) -> anyhow::Result<Verdict> {
+     let parsed = merge(load_all(args)?);
++    // 提案：基準を超えたら、その場で終了コード3で終わる。余計な出力をせず CI を早く止められる。
++    let verdict = judge(&parsed, args.fail_on.map(Level::from));
++    if let Verdict::Fail { level, count } = verdict {
++        eprintln!("logsum: {} 以上の記録が {count} 件あります", level.label());
++        std::process::exit(3);
++    }
+     report(args, &parsed, out)?;
+-    Ok(judge(&parsed, args.fail_on.map(Level::from)))
++    Ok(verdict)
+ }
+ 
+ /// 非同期版。同期の `main` から呼ぶので、ここでランタイムを作り、`block_on` で完了まで待つ。

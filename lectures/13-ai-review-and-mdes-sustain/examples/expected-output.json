@@ -1,4 +1,11 @@
 {
-  "arguments": [],
-  "stdout": "blocked: local act not passed\n"
+  "arguments": [
+    "shared/data/sample.log",
+    "--format",
+    "json",
+    "--fail-on",
+    "error"
+  ],
+  "stdout": "{\"files\":1,\"info\":2,\"warn\":1,\"error\":1,\"rejected\":0,\"top\":[{\"message\":\"再試行\",\"count\":1},{\"message\":\"接続失敗\",\"count\":1}],\"fail_on\":{\"level\":\"ERROR\",\"count\":1}}\n",
+  "exit_code": 3
 }

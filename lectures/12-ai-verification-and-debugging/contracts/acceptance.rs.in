@@ -1,86 +1,127 @@
-use CONTRACT_API::*;
-#[test]
-fn legacy_arguments() {
-    let c = parse_args(&["sample.log".into()]).unwrap();
-    assert_eq!(c.minimum, Level::Info);
-    assert_eq!(
-        parse_args(&["--help".into()]).unwrap().path,
-        std::path::PathBuf::from("--help")
-    );
-    assert_eq!(c.path, std::path::PathBuf::from("sample.log"));
+//! `--fail-on` の受け入れ契約（第11回で凍結）。授業内6件、事後課題4件（`--ignored` で実行）。
+//!
+//! このファイルは `contracts/acceptance.rs.in` と同一でなければならない。実装の都合で書き換えず、
+//! 追加のテストは別のファイル（たとえば `tests/mine.rs`）に書く。
+//! すべてバイナリを外から起動して確かめるので、内部の関数名や型の設計は自由に決めてよい。
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+/// `tests/fixtures` で logsum を起動する。
+fn logsum(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_logsum"))
+        .args(args)
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"))
+        .output()
+        .expect("logsum を起動できること")
 }
-#[test]
-fn explicit_minimum() {
-    let c = parse_args(&["--min-level".into(), "WARN".into(), "sample.log".into()]).unwrap();
-    assert_eq!(c.minimum, Level::Warn);
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).unwrap()
 }
-#[test]
-fn reject_unknown_level() {
-    assert!(parse_args(&["--min-level".into(), "DEBUG".into(), "sample.log".into()]).is_err());
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8(output.stderr.clone()).unwrap()
 }
+
 #[test]
-fn selection() {
-    let s = summarize_filtered("INFO|a\nWARN|b\nERROR|c", Level::Warn).unwrap();
-    assert_eq!(
-        s,
-        Summary {
-            info: 0,
-            warn: 1,
-            error: 1
-        }
-    );
+fn without_fail_on_errors_still_exit_0() {
+    // 既存の契約：ERROR があっても、--fail-on を付けなければ終了コードは0のまま。
+    let output = logsum(&["app.log"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stderr.is_empty());
 }
+
 #[test]
-fn strict_before_filter() {
-    let e = summarize_filtered("INFO|a\nBROKEN\nWARN|b", Level::Warn).unwrap_err();
-    assert_eq!(e.line, 2);
-}
-#[test]
-fn empty_input() {
-    assert_eq!(
-        summarize_filtered("", Level::Error).unwrap(),
-        Summary {
-            info: 0,
-            warn: 0,
-            error: 0
-        }
-    );
-}
-#[test]
-fn preserve_message_rules() {
-    assert!(summarize_filtered("INFO|\nWARN|x", Level::Warn).is_err());
-    assert!(summarize_filtered("DEBUG|x\nWARN|y", Level::Warn).is_err());
-}
-#[test]
-fn no_matching_records() {
-    assert_eq!(summarize_filtered("INFO|x", Level::Error).unwrap().error, 0);
-}
-#[test]
-fn argument_count() {
-    assert!(parse_args(&[]).is_err());
-    assert!(parse_args(&["--min-level".into(), "WARN".into()]).is_err());
-    assert!(parse_args(&["--min-level".into()]).is_err());
-}
-#[test]
-fn output_failure() {
-    struct Broken;
-    impl std::io::Write for Broken {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("blocked"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
+fn fail_on_error_exits_3_after_full_report() {
+    let plain = logsum(&["app.log"]);
+    let output = logsum(&["app.log", "--fail-on", "error"]);
+    assert_eq!(output.status.code(), Some(3));
+    // 判定は出力の後。標準出力は --fail-on なしとまったく同じ。
+    assert_eq!(stdout(&output), stdout(&plain));
+    // 理由は標準エラーに一行。レベルと件数を含める。
+    let message = stderr(&output);
+    assert_eq!(message.lines().count(), 1, "{message}");
     assert!(
-        write_summary(
-            &mut Broken,
-            &Summary {
-                info: 0,
-                warn: 0,
-                error: 0
-            }
-        )
-        .is_err()
+        message.contains("ERROR") && message.contains('3'),
+        "{message}"
     );
+}
+
+#[test]
+fn threshold_not_reached_exits_0() {
+    // second.log は INFO と WARN だけ。
+    let output = logsum(&["second.log", "--fail-on", "error"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn higher_levels_also_count() {
+    // --fail-on warn は「WARN 以上」。app.log の ERROR 3件と WARN 2件で5件。
+    let output = logsum(&["app.log", "--fail-on", "warn"]);
+    assert_eq!(output.status.code(), Some(3));
+    assert!(stderr(&output).contains('5'), "{}", stderr(&output));
+}
+
+#[test]
+fn parse_failure_wins_over_fail_on() {
+    // 読み込みの失敗（1）は判定（3）より優先する。部分的な結果は出力しない。
+    let output = logsum(&["broken.log", "--fail-on", "info"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+}
+
+#[test]
+fn unknown_level_is_usage_error() {
+    let output = logsum(&["app.log", "--fail-on", "debug"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn skipped_lines_never_count() {
+    // junk.log の2・3行目は本文に ERROR と書いてあるが、不正な行として読み飛ばされる。
+    // レベルが確定していない行は数えない。
+    let output = logsum(&["junk.log", "--skip", "--fail-on", "error"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert!(stdout(&output).contains("rejected=2"));
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn any_file_can_trigger() {
+    // 判定は全ファイルを合算した結果に対して行う。
+    let output = logsum(&["second.log", "app.log", "--fail-on", "error"]);
+    assert_eq!(output.status.code(), Some(3));
+    assert!(stdout(&output).starts_with("files=2 "));
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn every_load_path_agrees() {
+    // 読み込みの経路（順次・scope・rayon・非同期）によって判定が変わらない。
+    let expected = logsum(&["app.log", "second.log", "--fail-on", "error"]);
+    for extra in [
+        &["--mode", "scoped"][..],
+        &["--mode", "rayon"][..],
+        &["--timeout-ms", "5000"][..],
+    ] {
+        let mut args = vec!["app.log", "second.log", "--fail-on", "error"];
+        args.extend_from_slice(extra);
+        let output = logsum(&args);
+        assert_eq!(output.status.code(), Some(3), "{extra:?}");
+        assert_eq!(stdout(&output), stdout(&expected), "{extra:?}");
+    }
+}
+
+#[test]
+#[ignore = "事後課題: --ignoredで実行"]
+fn json_output_is_unchanged() {
+    // 機械が読む出力の形式は変えない。--fail-on の結果は終了コードと標準エラーだけで伝える。
+    let plain = logsum(&["app.log", "--format", "json"]);
+    let output = logsum(&["app.log", "--format", "json", "--fail-on", "error"]);
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(stdout(&output), stdout(&plain));
 }

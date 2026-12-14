@@ -1,5 +1,0 @@
-{
-  "origin": "authored synthetic fixture; not a real model response",
-  "expected": "contract-failure",
-  "contract": "../../../contracts/acceptance.rs.in"
-}

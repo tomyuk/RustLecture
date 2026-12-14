@@ -1,8 +1,11 @@
 {
   "arguments": [
-    "--min-level",
-    "WARN",
-    "shared/data/sample.log"
+    "shared/data/sample.log",
+    "--fail-on",
+    "warn",
+    "--top",
+    "0"
   ],
-  "stdout": "INFO=0 WARN=1 ERROR=1\n"
+  "stdout": "files=1 INFO=2 WARN=1 ERROR=1 rejected=0\n",
+  "exit_code": 3
 }

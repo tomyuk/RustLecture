@@ -1,34 +1,22 @@
-use std::io::Write;
-fn main() -> std::process::ExitCode {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let config = match lecture11_demo::parse_args(&args) {
-        Ok(config) => config,
-        Err(_) => {
-            eprintln!("usage: log-summary [--min-level INFO|WARN|ERROR] PATH");
-            return std::process::ExitCode::from(2);
-        }
-    };
-    let text = match std::fs::read_to_string(&config.path) {
-        Ok(text) => text,
-        Err(error) => {
-            eprintln!("input: {error}");
-            return std::process::ExitCode::from(1);
-        }
-    };
-    let summary = match lecture11_demo::summarize_filtered(&text, config.minimum) {
-        Ok(summary) => summary,
-        Err(error) => {
-            eprintln!("{error}");
-            return std::process::ExitCode::from(1);
-        }
-    };
-    let stdout = std::io::stdout();
-    let mut output = stdout.lock();
-    if let Err(error) =
-        lecture11_demo::write_summary(&mut output, &summary).and_then(|()| output.flush())
-    {
-        eprintln!("output: {error}");
-        return std::process::ExitCode::from(1);
+//! logsum のエントリポイント。引数を解析し、ライブラリの `app::run` に渡し、判定を終了コードに変える。
+
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+use clap::Parser;
+use logsum::gate::Verdict;
+use logsum::{app, cli::Args};
+
+fn main() -> anyhow::Result<ExitCode> {
+    // 引数が不正なら、clap が使い方を表示して終了コード2で終わる。
+    let args = Args::parse();
+    let mut out = io::stdout().lock();
+    // 読み込み・出力の失敗は ? で Err になり、anyhow が表示して終了コード1になる。
+    let verdict = app::run(&args, &mut out)?;
+    // バッファに残った出力の失敗も見逃さないよう、判定より先に flush する。
+    out.flush()?;
+    if let Verdict::Fail { level, count } = verdict {
+        eprintln!("logsum: {} 以上の記録が {count} 件あります", level.label());
     }
-    std::process::ExitCode::SUCCESS
+    Ok(ExitCode::from(verdict.exit_code()))
 }

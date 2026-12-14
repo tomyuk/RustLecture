@@ -1,7 +1,7 @@
 {
   "lesson": 13,
   "passed": true,
-  "checks": 29,
+  "checks": 30,
   "warnings": [
     "style: 1.26 markers per 1,000 characters (limit 1.0)"
   ],
@@ -33,7 +33,7 @@
     {
       "name": "exercises/starter:test",
       "passed": true,
-      "detail": "Expected initial failure: 0 passed; 6 failed; 4 ignored"
+      "detail": "Expected initial failure: 5 passed; 1 failed; 4 ignored"
     },
     {
       "name": "exercises/starter:clippy",
@@ -61,6 +61,10 @@
     },
     {
       "name": "solutions/reference:stdout",
+      "passed": true
+    },
+    {
+      "name": "demo bin:json_compat",
       "passed": true
     },
     {

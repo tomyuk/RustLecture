@@ -31,7 +31,9 @@ STYLE_LIMIT=1.0
 # a starter is the previous lesson's reference plus this lesson's functions left as todo!(), so tests of earlier
 # lessons pass and only this lesson's in-class tests fail. In lessons 4 and 8 one in-class test checks behaviour
 # that the distributed code already has (the derived ordering of Level; clap's usage error).
-STARTER_RED={4:'1 passed; 5 failed; 4 ignored',8:'1 passed; 5 failed; 4 ignored'}
+STARTER_RED={4:'1 passed; 5 failed; 4 ignored',8:'1 passed; 5 failed; 4 ignored',
+             # 11: three existing exit-code contracts already hold; 12/13: one contract test fails (AI bug / revised contract).
+             11:'3 passed; 3 failed; 4 ignored',12:'5 passed; 1 failed; 4 ignored',13:'5 passed; 1 failed; 4 ignored'}
 def run(command,cwd=BASE,timeout=180):return subprocess.run(command,cwd=cwd,text=True,capture_output=True,timeout=timeout)
 def main():
     p=argparse.ArgumentParser();p.add_argument('lesson',type=int);p.add_argument('--report',type=Path);args=p.parse_args();n=args.lesson
@@ -50,7 +52,9 @@ def main():
     for folder in ['examples/demo','solutions/reference']:
         cmd=['cargo','run','--quiet','--offline','--locked','--manifest-path',str(root/folder/'Cargo.toml')]
         if example['arguments']:cmd+=['--',*example['arguments']]
-        r=run(cmd);record(folder+':stdout',r.returncode==0 and r.stdout==example['stdout'],r.stdout+r.stderr if r.returncode else '')
+        # exit_code defaults to 0; lessons 11-13 also show the --fail-on exit code 3.
+        code=example.get('exit_code',0)
+        r=run(cmd);record(folder+':stdout',r.returncode==code and r.stdout==example['stdout'],r.stdout+r.stderr if r.returncode!=code else '')
     bins=sorted((root/'examples/demo/src/bin').glob('*.rs'))
     for source in bins:
         r=run(['cargo','run','--quiet','--offline','--locked','--manifest-path',str(root/'examples/demo/Cargo.toml'),'--bin',source.stem])

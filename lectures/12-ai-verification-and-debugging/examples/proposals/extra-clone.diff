@@ -1,0 +1,26 @@
+--- a/src/gate.rs
++++ b/src/gate.rs
+@@ -39,7 +39,12 @@
+ /// 数えるのは受け付けた記録（`Record`）だけ。`--skip` で読み飛ばした行は、
+ /// 本文に `ERROR` と書いてあってもレベルが確定していないので数えない。
+ pub fn count_at_least(records: &[Record], minimum: Level) -> usize {
+-    todo!("第11回: count_at_least を実装する")
++    // 提案：元の記録を変えないよう、複製してから数える。
++    let records: Vec<Record> = records.to_vec();
++    records
++        .iter()
++        .filter(|record| record.level >= minimum)
++        .count()
+ }
+ 
+ /// 読み込み結果と `--fail-on` の指定から判定する。指定がなければ常に `Pass`。
+@@ -48,5 +53,8 @@
+     let Some(level) = fail_on else {
+         return Verdict::Pass;
+     };
+-    todo!("第11回: {level:?} 以上の記録を数えて判定する")
++    match count_at_least(&parsed.records, level) {
++        0 => Verdict::Pass,
++        count => Verdict::Fail { level, count },
++    }
+ }
