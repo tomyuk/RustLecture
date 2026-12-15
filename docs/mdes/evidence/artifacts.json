@@ -1,7 +1,7 @@
 {
   "passed": true,
   "scope": "artifact structure and own-code policy only; not proof of Issue/Branch/PR/act/release execution",
-  "checks": 284,
+  "checks": 292,
   "results": [
     {
       "name": "manifest reference sha256",
@@ -244,6 +244,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-11.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/05-error-handling/materials/figures/tables/table-07.png",
       "passed": true,
       "detail": ""
@@ -265,6 +270,11 @@
     },
     {
       "name": "PNG lectures/05-error-handling/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-10.png",
       "passed": true,
       "detail": ""
     },
@@ -429,6 +439,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/09-concurrency/materials/figures/tables/table-08.png",
       "passed": true,
       "detail": ""
@@ -455,6 +470,11 @@
     },
     {
       "name": "PNG lectures/09-concurrency/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-10.png",
       "passed": true,
       "detail": ""
     },
@@ -589,6 +609,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-08.png",
       "passed": true,
       "detail": ""
@@ -615,6 +640,11 @@
     },
     {
       "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-10.png",
       "passed": true,
       "detail": ""
     },
@@ -1249,6 +1279,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-11.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-07.png",
       "passed": true,
       "detail": ""
@@ -1270,6 +1305,11 @@
     },
     {
       "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-10.png",
       "passed": true,
       "detail": ""
     },
@@ -1376,7 +1416,7 @@
     {
       "name": "local Markdown references",
       "passed": true,
-      "detail": "1388 references; "
+      "detail": "1336 references; "
     },
     {
       "name": "lesson 11 frozen contract hash",

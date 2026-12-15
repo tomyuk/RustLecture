@@ -1,10 +1,6 @@
 # 第7回 講義テキスト：コレクション・イテレータ・クロージャ
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -149,11 +145,9 @@ Pythonのジェネレータ式も同じ遅延評価で、リスト内包表記�
 ```python
 lines = ["INFO|起動", "ERROR|接続", "WARN|注意", "ERROR|再試行"]
 
-
 def read(line: str) -> str:
     print("  読む:", line)
     return line
-
 
 eager = [read(l) for l in lines if l.startswith("ERROR")]  # 全行を今すぐ読む
 print("内包表記:", len(eager))
@@ -647,7 +641,7 @@ cargo run --locked --manifest-path lectures/07-collections-and-iterators/example
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。`query.rs` の四つの関数が `todo!` で、`count_by` のシグネチャ（寿命注釈を含む）は配布済みです。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。`query.rs` の四つの関数が `todo!` で、`count_by` のシグネチャ（寿命注釈を含む）は配布済みです。
 
 ```sh
 cd lectures/07-collections-and-iterators/exercises/starter
@@ -669,7 +663,7 @@ done
 
 事後課題は残り4件のテストを通すことと、`top_messages` を `&Record` のイテレータから受け取れる版に書き換えて、`main` の `cloned()` をなくすことです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、二段の集計を設計します。「メッセージの先頭語（最初の空白まで）ごとに、レベル別の件数を数える」関数です。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題では、二段の集計を設計します。「メッセージの先頭語（最初の空白まで）ごとに、レベル別の件数を数える」関数です。手順は [設計課題の説明](#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -691,3 +685,59 @@ done
 - [std::iter::Iterator](https://doc.rust-lang.org/std/iter/trait.Iterator.html)：アダプタと消費メソッドの一覧。
 - [std::collections](https://doc.rust-lang.org/std/collections/index.html)：コレクションの選び方の指針。
 - [std::collections::hash_map::Entry](https://doc.rust-lang.org/std/collections/hash_map/enum.Entry.html)：`entry` API。
+
+## 演習問題
+
+`logsum` に `query` module を足す。記録の絞り込み・任意のキーでの数え上げ・頻出メッセージの抽出・伏せ字への置き換えを、イテレータとクロージャで書く。
+
+### 実装の契約
+
+`src` の他のmoduleは第6回の完成例と同じ。自分の第6回の解答を使ってもよい。対象は `src/query.rs` の四つの関数で、`count_by` の寿命注釈を含むシグネチャは配布済み。
+
+#### at_least
+
+`records.iter().filter(...)` をそのまま返す。`Vec` に集めない。クロージャには `move` で `minimum` を持たせる。比較は `>=` で、境界の重要度を含める。
+
+#### count_by
+
+`entry(key(record)).or_insert(0)` で一回の検索で数える。キー関数は `Fn` で受け取り、外の状態を書き換えない。シグネチャの `'a` は変えない。
+
+#### top_messages
+
+`count_by` でメッセージごとに数え、`(&str, usize)` の `Vec` にしてから、件数の降順・同数ならメッセージの昇順で並べ、`truncate(n)` する。
+
+#### redact
+
+`iter_mut` で一件ずつ借り、`word` を含むメッセージだけを `replace` で書き換える。書き換えた件数を返す。空の `word` では何もしない。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 設計課題
+
+シグネチャもテストも自分で決める課題です。starter の `logsum` に module を一つ足して取り組みます。
+
+「メッセージの先頭語（最初の空白まで）ごとに、レベル別の件数を数える」関数を設計してください。たとえば `ERROR|disk full` と `WARN|disk slow` は、先頭語 `disk` のもとで ERROR 1件・WARN 1件になります。
+
+決めること：
+
+- 戻り値の型。`HashMap<&str, HashMap<Level, usize>>`、`BTreeMap` を使う版、先頭語とレベルの組をキーにした `HashMap<(&str, Level), usize>`、独自の構造体、のどれにするか。
+- 先頭語を借用で持つか、`String` で所有するか。呼び出し側でどれくらいの期間使う想定か。
+- 今回の `count_by` を再利用できるか。できない場合は、何が足りないか。
+- 出力の順序をどう決めるか。
+
+提出するもの：
+
+- シグネチャと実装、選んだ型の理由。
+- テスト。空入力、先頭語のないメッセージ（空白で始まる・一語だけ）、全角空白を含むメッセージを必ず入れる。
+- `main` からどう表示するかの例。
+
+評価するのは、型の選択と、その理由の説明が一致しているかです。

@@ -1,10 +1,6 @@
 # 第9回 講義テキスト：並行処理と共有状態
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -555,13 +551,11 @@ import threading
 count = 0
 lock = threading.Lock()
 
-
 def work() -> None:
     global count
     for _ in range(10_000):
         with lock:  # ロックで守る値と、ロックそのものは別の変数
             count += 1
-
 
 threads = [threading.Thread(target=work) for _ in range(4)]
 for t in threads:
@@ -682,7 +676,7 @@ files=1 INFO=2 WARN=1 ERROR=1 rejected=0
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。対象は `src/batch.rs` の `load_scoped` と `load_rayon` の二つで、`--mode` の分岐を含む `app.rs`・`cli.rs` は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。対象は `src/batch.rs` の `load_scoped` と `load_rayon` の二つで、`--mode` の分岐を含む `app.rs`・`cli.rs` は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
 
 ```sh
 cd lectures/09-concurrency/exercises/starter
@@ -704,7 +698,7 @@ done
 
 事後課題は、残りの4件を通したうえで、三つ目の方式としてチャネル版を加えることです。`thread::scope` の中で `mpsc` を使い、各スレッドが `(入力の位置, 結果)` を送り、受信側で入力順に並べ直します。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、同時に動くスレッドの数に上限を設ける `--jobs N` を設計します。要求と受け入れ条件だけが与えられ、関数のシグネチャとテストは自分で決めます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題では、同時に動くスレッドの数に上限を設ける `--jobs N` を設計します。要求と受け入れ条件だけが与えられ、関数のシグネチャとテストは自分で決めます。手順は [設計課題の説明](#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -728,3 +722,70 @@ done
 - [The Rustonomicon: Send and Sync](https://doc.rust-lang.org/nomicon/send-and-sync.html)：二つの trait の正式な意味。
 - [rayon 1.12.0](https://docs.rs/rayon/1.12.0/rayon/)：`par_iter`、`ThreadPoolBuilder`、順序の保証。
 - [Rust Atomics and Locks（Mara Bos）](https://marabos.nl/atomics/)：メモリ順序とロックの実装を扱う、発展編向けの資料。
+
+## 演習問題
+
+`logsum` の複数ファイルの読み込みを並行にする。`thread::scope` でファイルごとにスレッドを立てる版と、rayon の `par_iter` で書く版を作り、`--mode` で順次版と切り替えて同じ出力になることを確かめる。
+
+### 実装の契約
+
+`src` の他のmoduleは第8回の完成例と同じで、`--mode` 引数（`cli.rs`）と分岐（`app::load_all`）は配布済み。自分の第8回の解答を使ってもよい。対象は `src/batch.rs` の二つの関数で、`Cargo.toml` には `rayon = "=1.12.0"` が加わっている。
+
+#### load_scoped
+
+`thread::scope` の中で、`paths` の各要素について `scope.spawn` を先にすべて呼んでから、入力順に `join` する。`paths` は借用のまま渡し、`clone` しない。`join` の `Err`（panic）は `resume_unwind` で伝え直し、結果は `Result<Vec<_>, _>` へ `collect` する。
+
+#### load_rayon
+
+`paths.par_iter().map(..).collect()` で書く。`for_each` と `Mutex<Vec<_>>` で集めない。結果は入力順、失敗は入力順で最初のものを返す。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 設計課題
+
+`logsum` に、同時に動かすスレッドの数の上限 `--jobs N` を加える。今の `load_scoped` はファイルの数だけスレッドを立て、`load_rayon` は論理CPUの数のプールを使う。どちらも利用者が上限を決められない。
+
+#### 要求
+
+- `--jobs N` を `--mode scoped` と `--mode rayon` の両方で有効にする。`N` は1以上。省略したときの振る舞いは今と同じにする。
+- 上限があっても、結果は入力順、失敗は入力順で最初のものを報告する。
+- `--jobs 0` は使い方の誤り（終了コード2）として、ファイルを読む前に断る。
+- `--mode sequential` と `--jobs` を同時に指定したときの振る舞いは自分で決め、READMEに書く。
+
+関数のシグネチャ、`N` をどの型で持つか、上限の実現方法（`chunks` で区切って順に `scope` を回す、ワーカー数を固定してチャネルで配る、rayon の `ThreadPoolBuilder` で専用のプールを作る、など）は自分で決める。
+
+#### 受け入れ条件
+
+[design/acceptance.rs](../exercises/design/acceptance.rs) を starter の `tests/design.rs` にコピーし、5件すべてが成功すること。このテストはバイナリを外から起動して、標準出力・標準エラー・終了コードだけを確かめる。
+
+```sh
+cd lectures/09-concurrency/exercises/starter
+cp ../design/acceptance.rs tests/design.rs
+cargo test --locked --test design
+```
+
+![受け入れ条件の表（列：テスト・確かめる振る舞い）](figures/tables/table-09.png)
+
+加えて、自分で決めたシグネチャに対する単体テストか統合テストを二つ以上書く。そのうち一つは、上限が実際に守られていることを確かめるものにする（たとえば、同時に動いている数を `AtomicUsize` で数え、その最大値が `N` 以下であることを確かめる）。
+
+#### 提出物
+
+- 実装と、受け入れテスト5件・自作テスト2件以上の実行結果。
+- 設計メモ（A4一枚程度）：上限の実現方法を二つ以上比べ、選んだ理由。比べる観点は、スレッドの起動回数、遅いファイルが一つあるときの待ち方、`Send`・`'static` の条件、`--mode` ごとのコードの重複。
+
+#### 評価の観点
+
+![評価の観点の表（列：観点・配点・基準）](figures/tables/table-10.png)
+
+### 提出
+
+実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。

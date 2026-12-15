@@ -1,12 +1,6 @@
 # 第2回 講義テキスト：所有権とムーブ
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13
-
 対象: Python・Javaなどでの開発経験者 / 授業時間: 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習問題](../exercises/README.md)
 
 ## 本文の使い方
 
@@ -681,3 +675,38 @@ Rust公式の資料を、言語規則と標準ライブラリの確認に使っ�
 - [std::marker::Copy](https://doc.rust-lang.org/std/marker/trait.Copy.html)：Copyの意味とCloneとの関係。
 - [std::clone::Clone](https://doc.rust-lang.org/std/clone/trait.Clone.html)：複製の意味が型に依存すること。
 - [std::string::String](https://doc.rust-lang.org/std/string/struct.String.html)：UTF-8文字列、len、push_str、clone。
+
+## 演習問題
+
+### A：所有する文字列を加工して返す
+
+starter/src/lib.rsのmark_recordを実装する。引数と戻り値はString。末尾に空白を含む " [checked]" を一度追加する。空入力も有効。既存の内容や空白を削らず、日本語もそのまま保持する。既にマーカーがあっても追加する。
+
+### B：加工前のバイト数と加工後の文字列を返す
+
+mark_and_measureを実装する。戻り値は(String, usize)で、第1項目はAの結果、第2項目は加工前のUTF-8バイト数。Aを呼び出して処理を再利用する。"記録" の加工前の長さは6バイト。
+
+A・Bはcloneを使わずに実装する。受け取ったStringを引き継いで加工する練習であり、実務での複製を一律に禁止する意味ではない。
+
+### 進め方
+
+1. 関数の型を読み、どこで所有権を渡し、どこで返すか図にする。
+2. starterでcargo checkとcargo testを実行する。checkは成功、授業内6件はtodo!で失敗、事後課題4件はignoredが初期状態。
+3. marker_for_asciiからAを実装し、空と日本語も確認する。
+4. measure_ascii_before_markingからBを実装する。測定と加工の順序を説明する。
+5. 独自の境界ケースを一つ追加する。
+6. cargo fmtとcargo clippyを実行し、6件以上成功・4件保留を確認する。
+
+### 診断演習
+
+examples/diagnosticsの3例について、実行前にコンパイル可否と移動した行を記録する。実行後に診断と照合し、少なくとも1例の修正版を作る。「移動後の名前を使わない」「戻り値で受け取る」「複製する」のうち、仕様に合う方法を選ぶ。
+
+### 段階的ヒント
+
+- A：引数名にmutを付け、push_strで追加し、最後にStringを末尾式で返す。
+- B：長さを先にローカル変数へ保存する。StringをAへ渡した後、その元の名前から再び読むことはできない。
+- 返されたStringを新しい名前で受け、バイト数と一緒にタプルへ入れる。
+
+### 提出物
+
+実装、独自テスト、実行結果、所有権の図、診断3例の予測と結果、修正版1例、cloneが不要な理由。配布テストの削除・無効化や、入力ごとに固定解を返す実装で完了とはしない。

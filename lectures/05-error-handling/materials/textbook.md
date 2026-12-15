@@ -1,10 +1,6 @@
 # 第5回 講義テキスト：エラー処理と入力境界
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -85,11 +81,9 @@ def parse_level(text: str) -> int:
         raise ValueError(f"unknown level: {text}")
     return levels[text]
 
-
 def summarize(lines: list[str]) -> int:
     # parse_level が例外を投げることは、この関数の見た目からは分からない
     return sum(parse_level(line) for line in lines)
-
 
 try:
     print(summarize(["INFO", "WARN", "DEBUG"]))
@@ -483,7 +477,6 @@ fn main() -> Result<(), ParseIntError> {
 ```rust
 use std::process::ExitCode;
 
-
 #[derive(Debug)]
 enum AppError {
     Usage,
@@ -790,7 +783,7 @@ echo $?
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。`error.rs` のエラー型は配布済みで、`parse.rs` の三つの関数が `todo!` になっています。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。`error.rs` のエラー型は配布済みで、`parse.rs` の三つの関数が `todo!` になっています。
 
 ```sh
 cd lectures/05-error-handling/exercises/starter
@@ -812,7 +805,7 @@ done
 
 事後課題は、注釈行・既定の方針・`From` による変換・続ける方針のテストを通すことと、`ParseErrorKind` に種類を一つ足して、CLIの表示がどう変わるかを記録することです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題は、要求文だけを渡す演習です。複数のファイルを受け取り、一つが読めなくても残りを読み続け、失敗をパスと行番号つきで報告し、終了コードを0・1・2で分ける、という要求を、エラーの型と `main` の設計として行います。受け入れ条件は、バイナリを外から起動して出力と終了コードを確かめるテスト（`exercises/design/acceptance.rs`）として配布します。関数のシグネチャ、型、自分のテストは自分で決めます。手順と評価の観点は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題は、要求文だけを渡す演習です。複数のファイルを受け取り、一つが読めなくても残りを読み続け、失敗をパスと行番号つきで報告し、終了コードを0・1・2で分ける、という要求を、エラーの型と `main` の設計として行います。受け入れ条件は、バイナリを外から起動して出力と終了コードを確かめるテスト（`exercises/design/acceptance.rs`）として配布します。関数のシグネチャ、型、自分のテストは自分で決めます。手順と評価の観点は [設計課題の説明](#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -834,3 +827,75 @@ done
 - [std::process::ExitCode](https://doc.rust-lang.org/std/process/struct.ExitCode.html)：`main` から終了コードを返す。
 - [The Rust Reference: The question mark operator](https://doc.rust-lang.org/reference/expressions/operator-expr.html#the-question-mark-operator)：`?` の正式な意味。
 - [thiserror](https://docs.rs/thiserror/2.0.21/thiserror/) と [anyhow](https://docs.rs/anyhow/1.0.105/anyhow/)：第10節で使った外部クレート。講座で固定した版の文書。
+
+## 演習問題
+
+`logsum` に `error` と `parse` module を足す。読めない行の理由を型で返し、不正な行で止めるか記録して続けるかを `Policy` で選べるようにする。ライブラリのエラー型は `thiserror` で定義し、CLIの `main` は `anyhow` で文脈を足す。
+
+### 実装の契約
+
+`src/line.rs` と `src/model.rs` は第4回の完成例と同じ。自分の第4回の解答を使う場合は、今回の `Cargo.toml`（`anyhow` と `thiserror` の依存）と `Cargo.lock` もコピーする。`src/error.rs` のエラー型と `src/main.rs` は配布済みで、対象は `src/parse.rs` の三つの関数。
+
+#### parse_line
+
+split_onceで最初の | だけを分け、左右を trim する。区切りがなければ `MissingSeparator`、どちらかが空なら `EmptyField`、レベルが不明なら `UnknownLevel(表記)` を、渡された行番号と一緒に `ParseError` で返す。
+
+#### parse_text
+
+lines と enumerate で行番号（1始まり、空行と `#` 行も数える）を付け、空行と `#` 行は読み飛ばす。`(parse_line の結果, policy)` の組で `match` し、`Stop` なら最初の `Err` を返し、`Skip` なら `Parsed::rejected` に集めて続ける。
+
+#### load
+
+fs::read_to_string の失敗は `map_err` で `LoadError::Io { path, source }` にしてファイル名を残す。解析の失敗は `?` が `#[from]` の `From` で `LoadError::Parse` に変換する。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 設計課題
+
+`logsum` を、複数のファイルを一度に読めるようにする。一つのファイルが読めなくても、残りのファイルは読み続け、何が失敗したかを利用者に正確に伝える。この変更を、エラーの型と終了コードの設計として行う。
+
+#### 要求
+
+- `logsum PATH... [--skip]` の形で、一つ以上のパスを受け取る。`--skip` は全ファイルに効く。
+- ファイルごとに、読めたら標準出力に `PATH: 受理N件・拒否M件` を一行書く。`PATH` は引数で渡されたとおりに書く。
+- 読めなかったファイル（存在しない、読む権限がない、`--skip` なしで不正な行がある）は、標準エラーに `logsum: PATH: 理由` を一行書き、次のファイルへ進む。不正な行が理由なら、理由に行番号（`2行目` など）を含める。
+- 最後に標準出力へ `合計: 受理N件・拒否M件` を書く。合計は読めたファイルだけで数える。
+- 終了コードは、すべて読めたら0、一つでも読めなかったら1、使い方の誤り（パスがない、知らないオプション）なら2。使い方の誤りでは、ファイルを読まず、標準出力にも何も書かない。
+
+失敗をどこで集めるか（`Vec<LoadError>` に溜める、ファイルごとにその場で報告する）、ライブラリの関数を足すか `main` だけで組み立てるか、`main` が `anyhow::Result` を返す今の形を保つか `ExitCode` を返す形に変えるかは自分で決める。
+
+#### 受け入れ条件
+
+[design/acceptance.rs](../exercises/design/acceptance.rs) を starter の `tests/design.rs` にコピーし、5件すべてが成功すること。このテストは一時ディレクトリに入力を作り、バイナリを起動して、標準出力・標準エラー・終了コードだけを確かめる。
+
+```sh
+cd lectures/05-error-handling/exercises/starter
+cp ../design/acceptance.rs tests/design.rs
+cargo test --locked --test design
+```
+
+![受け入れ条件の表（列：テスト・確かめる振る舞い）](figures/tables/table-10.png)
+
+加えて、自分で決めた関数や型に対するテストを二つ以上書く。そのうち一つは、エラーの `source()` をたどったときに元の `io::Error` か `ParseError` に届くことを確かめるものにする。
+
+#### 提出物
+
+- 実装と、受け入れテスト5件・自作テストの実行結果。
+- 設計メモ（A4一枚程度）：失敗の集め方を二案以上比べ、選んだ理由。比べる観点は、失敗の情報（パス、行番号、元のエラー）がどこまで残るか、終了コードの決め方が一か所にまとまるか、ライブラリとして他から呼ぶときに使いやすいか。
+
+#### 評価の観点
+
+![評価の観点の表（列：観点・配点・基準）](figures/tables/table-11.png)
+
+### 提出
+
+実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。

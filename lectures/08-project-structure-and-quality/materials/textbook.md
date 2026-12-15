@@ -1,10 +1,6 @@
 # 第8回 講義テキスト：アプリケーション構成と品質保証
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -163,7 +159,6 @@ class Summary:
 
     def errors(self) -> int:
         return self._errors
-
 
 s = Summary()
 s._errors = 99  # 慣習に反するが、実行時には止まらない
@@ -797,7 +792,7 @@ files=1 INFO=2 WARN=1 ERROR=1 rejected=0
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。対象は `src/app.rs` の `merge`・`load_all`・`report`・`run` の四つで、`cli.rs` と `output.rs` は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は1件成功・5件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。対象は `src/app.rs` の `merge`・`load_all`・`report`・`run` の四つで、`cli.rs` と `output.rs` は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は1件成功・5件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
 
 ```sh
 cd lectures/08-project-structure-and-quality/exercises/starter
@@ -819,7 +814,7 @@ done
 
 事後課題は、残りの統合テストを通したうえで、`--format csv` を加えることです。値の追加を `cli.rs` の `Format` で受け、`output.rs` に `write_csv` を足し、`app::report` で分岐させます。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、`logsum` を他のプログラムから使うライブラリとして見直します。今の `lib.rs` はすべての module を `pub mod` で公開しています。CLIを経由せずに「パスの一覧から `Summary` を得る」入口を一つ作るとしたら、どの名前を公開し、どの module を `pub(crate)` に下げるかを決めます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題では、`logsum` を他のプログラムから使うライブラリとして見直します。今の `lib.rs` はすべての module を `pub mod` で公開しています。CLIを経由せずに「パスの一覧から `Summary` を得る」入口を一つ作るとしたら、どの名前を公開し、どの module を `pub(crate)` に下げるかを決めます。手順は [設計課題の説明](#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -844,3 +839,57 @@ done
 - [Clippy の Lint 一覧](https://rust-lang.github.io/rust-clippy/master/index.html)：Clippy が指摘する項目。
 - [clap 4.6.10 derive tutorial](https://docs.rs/clap/4.6.10/clap/_derive/_tutorial/index.html)：`#[derive(Parser)]` と `#[arg]` 属性の一覧。
 - [The Cargo Book: Environment variables（CARGO_BIN_EXE_<name>）](https://doc.rust-lang.org/cargo/reference/environment-variables.html#environment-variables-cargo-sets-for-crates)：統合テストからバイナリを起動するための変数。
+
+## 演習問題
+
+`logsum` を、ライブラリと薄いバイナリに分けた構成にする。引数は `clap` の derive で宣言済み。`app` module で、複数ファイルの読み込み・合算・集計・抽出・出力をつなぐ。
+
+### 実装の契約
+
+`src` の他のmoduleは第7回の完成例と同じで、今回新しく加わる `cli.rs`（引数の宣言）と `output.rs`（テキストとJSONの出力）も配布済み。自分の第7回の解答を使ってもよい。対象は `src/app.rs` の四つの関数。
+
+#### merge
+
+`Vec<Parsed>` の所有権を受け取り、`records` と `rejected` を `append` で一つの `Parsed` へ移す。文字列を複製しない。ファイルの順序を保つ。
+
+#### load_all
+
+`args.paths` を順に `parse::load(path, args.policy())` で読む。失敗には `with_context` でパスを含む文脈を付け、`Result<Vec<_>, _>` へ `collect` して最初の失敗で止める。
+
+#### report
+
+`Summary::from_parsed` で全件を集計し、頻出メッセージだけを `at_least(.., args.min_level.into())` で絞ってから `top_messages(.., args.top)` で選ぶ。`args.format` で `write_text` か `write_json` を呼び分ける。ファイルには触れない。
+
+#### run
+
+`merge(load_all(args)?)` の結果を `report` へ渡すだけにする。途中で標準出力へ直接書かない。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は1件成功・5件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 設計課題
+
+`logsum` を、CLIを経由せずに他のプログラムから使うライブラリとして見直す。今の `lib.rs` はすべての module を `pub mod` で公開し、よく使う型だけを `pub use` で根に再公開している。
+
+要求は次のとおり。関数名・引数・戻り値の型は自分で決める。
+
+- パスの一覧と不正な行の扱いを受け取り、合算した集計結果を返す入口を、crate の根に一つ作る。失敗はパスを含む型付きのエラーで返し、`anyhow` を公開APIに出さない。
+- その入口のドキュメントに、使い方の例をドキュメントテストとして書く。
+- `pub mod` のうち、どれを `pub(crate)` か非公開に下げられるかを一覧にする。下げた場合に `tests/lessonNN.rs` のどれが外から使えなくなるかも書く（実際に下げなくてよい）。
+- 入口の振る舞いを、`tests/` に統合テストとして二つ以上書く。成功と、存在しないファイルの失敗を含める。
+
+比べる観点は、利用者が覚える名前の数、内部の module を分け直したときに利用者のコードが変わるかどうか、CLIとライブラリでエラーの型をそろえるかどうか。
+
+評価の観点：入口のシグネチャが所有権と失敗の型を説明できているか（40%）、ドキュメントテストと統合テストが成功と失敗の両方を確かめているか（30%）、公開範囲の一覧が理由つきで書かれているか（30%）。
+
+### 提出
+
+実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。

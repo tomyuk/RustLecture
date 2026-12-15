@@ -1,10 +1,6 @@
 # 第10回 講義テキスト：非同期処理と総合レビュー
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md) / [総合レビュー](../assignments/final-review.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -71,11 +67,9 @@ PythonのコルーチンもRustと同じく、呼んだだけでは動きませ�
 ```python
 import asyncio
 
-
 async def value() -> int:
     print("  本体が動いた")
     return 7
-
 
 coro = value()  # まだ動かない
 print("コルーチンを作った:", type(coro).__name__)
@@ -846,7 +840,7 @@ pending ["slow"]
 
 ## 14. 演習と事後課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。対象は `src/fetch.rs` の `fetch_one`・`fetch_all`・`fetch_until` の三つで、`Fetch` trait とその二つの実装、`FetchError`、`--timeout-ms` の経路（`app.rs`）は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。対象は `src/fetch.rs` の `fetch_one`・`fetch_all`・`fetch_until` の三つで、`Fetch` trait とその二つの実装、`FetchError`、`--timeout-ms` の経路（`app.rs`）は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
 
 ```sh
 cd lectures/10-async-and-final-review/exercises/starter
@@ -903,3 +897,38 @@ done
 - [tokio::select!](https://docs.rs/tokio/1.54.1/tokio/macro.select.html)：枝の選び方と、キャンセル安全の一覧。
 - [tokio::task::JoinSet](https://docs.rs/tokio/1.54.1/tokio/task/struct.JoinSet.html)：`join_next`・`join_all`、drop 時の abort。
 - [Announcing Rust 1.75.0（async fn in traits）](https://blog.rust-lang.org/2023/12/28/Rust-1.75.0/)：trait の中の `async fn`。
+
+## 演習問題
+
+`logsum` に、待ち時間の上限つきの非同期の読み込みを加える。読み込み元を `Fetch` trait で差し替え、`JoinSet` で同時に読み、`timeout` と `select!` で待ちすぎないようにする。テストは Tokio の仮想時刻で動く。
+
+### 実装の契約
+
+`src` の他のmoduleは第9回の完成例と同じ。`fetch.rs` の `Fetch` trait・`FileFetch`・`FakeFetch`・`FetchError`・`Partial`、`--timeout-ms` の経路（`cli.rs`・`app.rs`）は配布済み。自分の第9回の解答を使ってもよい。対象は `src/fetch.rs` の三つの関数で、`Cargo.toml` には `tokio = "=1.54.1"` が加わっている。
+
+#### fetch_one
+
+`timeout(limit, fetcher.fetch(&name))` を `.await` し、三つの結果を `FetchError` の `Io`・`TimedOut`・`Parse` に分ける。`timeout` にはまだ `.await` していない Future を渡す。どの失敗にも `name` を残す。
+
+#### fetch_all
+
+`fetcher` を `Arc` で包み、各名前について `JoinSet::spawn` で `(index, fetch_one(..))` を返すタスクを先にすべて起動する。`join_all` の結果を `index` で入力の順に並べ直す。順に `.await` しない。
+
+#### fetch_until
+
+全体の締め切り `Instant::now() + deadline` を一度だけ計算し、`select!` で `set.join_next()` と `sleep_until(until)` を競わせる。締め切りが先なら `set` を `drop` して残りを中止する。`done` と `pending` はどちらも入力の順にする。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 提出
+
+実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。

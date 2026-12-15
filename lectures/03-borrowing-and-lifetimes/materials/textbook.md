@@ -1,10 +1,6 @@
 # 第3回 講義テキスト：借用・スライス・ライフタイム
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -623,7 +619,7 @@ cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` の `requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。テスト名を指定して一つずつ実装してください。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` の `requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。テスト名を指定して一つずつ実装してください。
 
 ```sh
 cd lectures/03-borrowing-and-lifetimes/exercises/starter
@@ -641,7 +637,7 @@ done
 
 事後課題は `longest_message` と `normalize_level` の実装と、独自テストの追加です。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、シグネチャも学習者が決めます。「ログ全体の `&str` を受け取り、`ERROR` の行だけを返す関数」を二通り書いてください。一つは参照を返す版、もう一つは所有する値を返す版です。それぞれのシグネチャ、テスト、そしてどちらを採用するかの理由を、[設計課題の説明](../exercises/README.md#設計課題) に沿って提出します。
+設計課題では、シグネチャも学習者が決めます。「ログ全体の `&str` を受け取り、`ERROR` の行だけを返す関数」を二通り書いてください。一つは参照を返す版、もう一つは所有する値を返す版です。それぞれのシグネチャ、テスト、そしてどちらを採用するかの理由を、[設計課題の説明](#設計課題) に沿って提出します。
 
 ## 15. まとめと次回
 
@@ -663,3 +659,60 @@ done
 - [The Rust Reference: Lifetime elision](https://doc.rust-lang.org/reference/lifetime-elision.html)：省略規則の正式な定義。
 - [std::primitive::str](https://doc.rust-lang.org/std/primitive.str.html)：`len`、`get`、`char_indices`、`split_once`。
 - [std::vec::Vec::retain](https://doc.rust-lang.org/std/vec/struct.Vec.html#method.retain)：反復しながら要素を削除する標準の方法。
+
+## 演習問題
+
+共通CLI `logsum` の最初のmodule `line` を作る。ログの一行を所有したまま、区切りの左右を参照として取り出す。加工したいときだけ可変参照を渡す。
+
+### 実装の契約
+
+今回は `logsum` の最初の回なので、前回からの持ち越しはない。対象は `src/line.rs` の四つの関数で、`src/main.rs` はそれらを呼んで表示するだけの入口になっている。
+
+#### split_line
+
+split_onceで最初の | だけを分け、左右を trim してから空を調べる。返す `LineView` の二つのフィールドは入力の一部への参照で、to_ownedやcloneで複製しない。レベルが正しい表記かどうかの検証は第4回へ残す。
+
+#### content_lines
+
+lines で行に分け、trim したうえで空行と `#` で始まる行を除く。`Vec` は新しく作るが、要素は入力を借りる `&str` のまま。
+
+#### longest_message
+
+スライスの借用と、要素が指す本文の寿命を書き分ける。戻り値に `'a` を付け、同じ長さなら先に現れた方を返す。空なら `None`。
+
+#### normalize_level
+
+&mut Stringを受け取り、呼び出し元が所有し続ける文字列を大文字にそろえる。長さが変わりうるので、&mut strへの置換は適切ではない。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の7つの診断例について、拒否される行と理由を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 提出
+
+実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。
+
+### 設計課題
+
+シグネチャもテストも自分で決める課題です。starter とは別に、自分で `cargo new --lib` したpackageで取り組みます。
+
+「ログ全体の `&str` を受け取り、`ERROR` の行のメッセージだけを返す関数」を二通り書いてください。
+
+1. 参照を返す版：戻り値の要素が入力の一部を指す。
+2. 所有する値を返す版：戻り値が入力より長く使える。
+
+提出するもの：
+
+- 二つのシグネチャと実装。寿命注釈を書いた場合は、その理由。
+- それぞれのテスト。空入力、`ERROR` がない入力、メッセージに `|` を含む行を必ず入れる。
+- 呼び出し側のコード例。参照を返す版で、入力を先に破棄しようとするとどの診断になるかも試す。
+- どちらを採用するかの判断。「読み込んだその場で表示する」場合と「関数の外へ返して保持する」場合で答えが変わるかを書く。
+
+正解は一つではありません。評価するのは、型の選択と、その理由の説明が一致しているかです。
