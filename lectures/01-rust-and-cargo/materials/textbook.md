@@ -377,26 +377,136 @@ fn main() {
 
 ### 8.2 E0384：不変な変数への代入
 
-`examples/diagnostics/immutable.rs`は、`let count = 0`の後で`count += 1`を行う例です。診断の要点は、不変な変数へ再び代入しようとした、ということです。
+`examples/diagnostics/immutable.rs`は、`let count = 0`の後で`count += 1`を行う例です。
 
-更新が仕様なら`let mut count = 0`へ変更します。もし本来更新すべきではない値なら、誤った代入を取り除く方が適切です。コンパイラが`mut`を提案しても、その変数を更新したいかどうかは自分で判断します。
+```rust
+// 意図的にコンパイルできない例
+fn main() {
+    let count = 0;
+    count += 1; // error[E0384]: 不変な変数へ二度目の代入
+    println!("{count}");
+}
+```
+
+第1回フォルダで`rustc --edition=2024 examples/diagnostics/immutable.rs`を実行すると、rustc 1.100.1では次の診断が出ます。
+
+```text
+error[E0384]: cannot assign twice to immutable variable `count`
+ --> examples/diagnostics/immutable.rs:3:5
+  |
+2 |     let count = 0;
+  |         ----- first assignment to `count`
+3 |     count += 1; // error[E0384]: 不変な変数へ二度目の代入
+  |     ^^^^^^^^^^ cannot assign twice to immutable variable
+  |
+help: consider making this binding mutable
+  |
+2 |     let mut count = 0;
+  |         +++
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0384`.
+```
+
+8.1の順に読みます。1行目がエラー番号と要点で、「不変な変数`count`に二度代入しようとした」と言っています。`-->`の行が場所で、3行目の5列目です。その下の図では、`-----`が最初の代入（2行目の`let`）を、`^^^^^^^^^^`が問題の代入（3行目）を指しています。`help:`は修正候補で、`+++`の位置に`mut`を足す案です。
+
+更新が仕様なら、候補どおり`let mut count = 0`へ変更します。
+
+```rust
+fn main() {
+    let mut count = 0; // 更新する変数なので mut を付ける
+    count += 1;
+    println!("{count}"); // 1
+}
+```
+
+本来更新すべきではない値なら、誤った代入を取り除く方が適切です。`help:`は機械的に出せる候補の一つで、その変数を更新したいかどうかは自分で判断します。
 
 ### 8.3 E0308：戻り値の型が合わない
 
-`examples/diagnostics/semicolon.rs`では、`fn answer() -> i32`の中が`42;`で終わっています。診断の`expected`は要求された型、`found`は実際の型を示します。この場合は`i32`を期待したのに`()`になっています。
+`examples/diagnostics/semicolon.rs`では、`fn answer() -> i32`の中が`42;`で終わっています。
 
-「どこかの数値を変換すればよい」と考える前に、戻り値として使いたかった式が文になっていないかを見ます。42を返す意図なら、末尾のセミコロンを外すと直ります。
+```rust
+// 意図的にコンパイルできない例
+fn answer() -> i32 {
+    42; // error[E0308]: セミコロンで文になり、戻り値が () になる
+}
+
+fn main() {
+    println!("{}", answer());
+}
+```
+
+```text
+error[E0308]: mismatched types
+ --> examples/diagnostics/semicolon.rs:1:16
+  |
+1 | fn answer() -> i32 {
+  |    ------      ^^^ expected `i32`, found `()`
+  |    |
+  |    implicitly returns `()` as its body has no tail or `return` expression
+2 |     42; // error[E0308]: セミコロンで文になり、戻り値が () になる
+  |       - help: remove this semicolon to return this value
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0308`.
+```
+
+`mismatched types`は「型が合わない」という意味です。`^^^`が指すのは戻り値の型`i32`で、`expected`は要求された型、`found`は実際の型を示します。この場合は`i32`を期待したのに`()`になっています。関数名の下には、本体に末尾の式も`return`もないので`()`を返している、という理由が添えられています。さらに2行目の`-`が、外すべきセミコロンの位置を指しています。
+
+エラーの場所として示されるのは1行目の`i32`ですが、直す場所は2行目です。このように、診断が指す位置と修正する位置は一致しないことがあります。「どこかの数値を変換すればよい」と考える前に、戻り値として使いたかった式が文になっていないかを見ます。42を返す意図なら、末尾のセミコロンを外すと直ります。
+
+```rust
+fn answer() -> i32 {
+    42 // セミコロンがないので、この式の値が戻り値になる
+}
+
+fn main() {
+    println!("{}", answer()); // 42
+}
+```
 
 ### 8.4 E0308：ifの分岐の型が合わない
 
-`examples/diagnostics/branch_type.rs`は次の式を含みます。
+`examples/diagnostics/branch_type.rs`は、整数と文字列を同じ`if`式の結果にしています。
 
 ```rust
-// 意図的にコンパイルできない断片
-let label = if true { 1 } else { "one" };
+// 意図的にコンパイルできない例
+fn main() {
+    let label = if true { 1 } else { "one" }; // error[E0308]: 分岐の型が整数と &str で食い違う
+    println!("{label}");
+}
 ```
 
-整数と文字列が、同じ`if`式の結果として並んでいます。条件を`true`と書いていても、分岐の型の不整合は許されません。ラベルを作りたいなら両方を文字列にする、数値を計算したいなら両方を数値にするなど、何を返す式かを揃えます。異なる種類の結果を明示的な型にまとめる方法は、第4回の`enum`で扱います。
+```text
+error[E0308]: `if` and `else` have incompatible types
+ --> examples/diagnostics/branch_type.rs:2:38
+  |
+2 |     let label = if true { 1 } else { "one" }; // error[E0308]: 分岐の型が整数と &str で食い違う
+  |                           -          ^^^^^ expected integer, found `&str`
+  |                           |
+  |                           expected because of this
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0308`.
+```
+
+番号は8.3と同じE0308ですが、1行目の説明が`if` and `else` have incompatible typesに変わっています。同じ番号でも、1行目の文で状況を見分けます。`-`の付いた`1`が「型の基準になった値」で、`expected because of this`と書かれています。`^^^^^`の`"one"`は、その基準に合わない値です。
+
+条件を`true`と書いていても、分岐の型の不整合は許されません。Rustは実行前に、どちらの分岐を通っても同じ型の値になることを要求します。ラベルを作りたいなら両方を文字列にし、数値を計算したいなら両方を数値にします。
+
+```rust
+fn main() {
+    let count = 1;
+    let label = if count == 1 { "one" } else { "many" }; // 両方の分岐が &str
+    println!("{label}"); // one
+}
+```
+
+異なる種類の結果を明示的な型にまとめる方法は、第4回の`enum`で扱います。
 
 意図的に失敗する例を通常のビルドから分けている理由は[付録C](#付録c-失敗例は通常のビルドから分けてある)にあります。
 
