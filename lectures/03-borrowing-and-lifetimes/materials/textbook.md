@@ -452,6 +452,8 @@ fn main() {
 
 [outlive.rs](../examples/diagnostics/outlive.rs) は E0597 で拒否されます。実際に返るのは `left` なので、実行すれば問題は起きないように見えます。しかしコンパイラは実行時の値ではなく、関数の型の約束で判断します。`longer` の型は「どちらを返すか分からない」と宣言しているので、`right` の寿命にも縛られるのです。
 
+逆に、注釈を片方の引数にだけ付けた `fn longer<'a>(left: &'a str, right: &str) -> &'a str` は、関数の定義そのものが E0621（explicit lifetime required in the type of `right`）で拒否されます。`right` を返す分岐があるのに、`right` と戻り値の関係が型に書かれていないからです。診断の `help:` は、`right` にも `'a` を付ける修正を示します。
+
 注釈を書いても、関数の中で作った値への参照を返すことはできません。
 
 ```rust,compile_fail,E0515

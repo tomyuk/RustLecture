@@ -778,6 +778,19 @@ match (parse_line(line, index + 1), policy) {
 
 `parse_text` でよくある誤りは、行番号を0から数えることと、空行や注釈行を行番号から外してしまうことです。`enumerate` は0から始まるので `i + 1` にし、読み飛ばす行も数えます。エディタの行番号と一致しないと、利用者はどの行を直せばよいか分かりません。テスト `stop_policy_returns_first_error` がこれを見つけます。
 
+行を分ける方法にも落とし穴があります。Windowsで作ったファイルは行末が `\r\n` です。`str::lines` は `\n` と `\r\n` の両方を行末として扱うので、`\r` がメッセージに残りません。`split('\n')` で分けると、各行の末尾に `\r` が残り、最後に空の要素も一つ増えます。
+
+<!-- standalone -->
+```rust
+fn main() {
+    let text = "INFO|a\r\nWARN|b\r\n";
+    let by_lines: Vec<&str> = text.lines().collect();
+    let by_split: Vec<&str> = text.split('\n').collect();
+    println!("{by_lines:?}"); // ["INFO|a", "WARN|b"]
+    println!("{by_split:?}"); // ["INFO|a\r", "WARN|b\r", ""]
+}
+```
+
 `load` でよくある誤りは、`fs::read_to_string(path)?` と書いて `io::Error` をそのまま返すことです。`LoadError` に `From<io::Error>` がないので、これはE0277で拒否されます。`From<io::Error>` を足してコンパイルを通す直し方もありますが、ファイル名が失われます。
 
 ```sh
