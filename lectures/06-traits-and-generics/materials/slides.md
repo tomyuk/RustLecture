@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 具体的な実装から処理を切り離し、何を共通化するか。
 
-ログの集計結果を、メモリ、バイト列、ファイルへ出力する。集計を変えずに出力先を差し替える。
+`logsum` に `summary` と `sink` module を足す。件数の集計を入出力から切り離し、出力先を `SummarySink` trait で差し替えられるようにする。テストではメモリに、CLIでは標準出力に、同じ `publish` を通して書く。
 
 ---
 
@@ -58,7 +58,7 @@ publish_dynはtrait objectへの参照を受け取ります。呼び出す具体
 
 ## 9. 集計と表示形式を分ける
 
-Summaryはinfo、warn、errorという意味を持つ件数です。renderはそれを決めた順の文字列へ変えます。集計の段階で特定のファイルへ書き込むと、計算のテストまでファイルへ依存します。二つを分けると、集計の境界ケースと出力の失敗を別々に確かめられます。
+Summaryはinfo、warn、error、rejectedという意味を持つ件数です。Displayの実装がそれを決めた順の一行へ変えます。集計の段階で特定のファイルへ書き込むと、計算のテストまでファイルへ依存します。二つを分けると、集計の境界ケースと出力の失敗を別々に確かめられます。
 
 ---
 
@@ -88,11 +88,13 @@ Summaryはinfo、warn、errorという意味を持つ件数です。renderはそ
 
 ## 14. 演習の契約
 
-`summarize`：RecordのLevelを数えてSummaryにまとめる。出力先やI/O失敗をこの計算へ持ち込まない。
+`from_records`：`Summary::from_records` は記録の列を借りて、レベル別の件数を数える。`match` には `Level` の全バリアントを書き、`_` でまとめない。`from_parsed` は構造体更新記法で `rejected` だけを足す。
 
-`publish`：S: SummarySinkという境界を使い、集計した値をemitへ渡す。戻り値の失敗型はS::Errorで、出力先ごとの型を維持する。
+`fmt`：`Summary` の `Display` は `INFO=1 WARN=0 ERROR=2 rejected=1` の一行。改行は含めず、改行は出力先が足す。`total` は受け付けた行だけの合計。
 
-`publish_dyn`：dyn SummarySink<Error=io::Error>を受け取り、集計とemitの呼び出しは同じにする。動的な呼び出しで何を固定する必要があるかを読む。
+`emit`：`MemorySink::emit` は `*summary` で値を複製して `written` に積み、`Ok(())` を返す（`Error = Infallible`）。`WriterSink::emit` は `writeln!` の結果をそのまま返し、失敗を捨てない。
+
+`publish`：`publish<S: SummarySink>` は `sink.emit` を呼ぶだけで、戻り値の失敗の型は `S::Error`。0件の集計も出力する。`publish_dyn` は `&mut dyn SummarySink<Error = io::Error>` を受け取る。
 
 ---
 
@@ -112,7 +114,7 @@ E0191を予測する。拒否された行だけでなく、その前の型や利
 
 ## 17. 事後課題
 
-publish_dynを実装し、関連型を指定したtrait objectを使う。さらに件数だけ保存する出力先を追加する。出力先追加のために集計関数を修正しなかったことを差分で説明する。
+publish_dyn を使う2件と、失敗の伝播・既定値の2件のテストを通す。そのうえで、件数の合計だけを保存する出力先 TotalOnly を tests/ の中（ライブラリの外）で定義し、publish に渡すテストを書く。ライブラリの src を一行も変えずに追加できたことを、git diff で示す。
 
 ---
 

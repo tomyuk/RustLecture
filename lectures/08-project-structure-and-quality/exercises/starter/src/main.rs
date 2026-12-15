@@ -1,31 +1,16 @@
-//! CLI の入口。引数を読み、ライブラリの `run_path` を呼び、結果を終了コードにする。
-//! 判断の中身はライブラリにあり、ここには「外の世界との接続」だけを置く。
+//! logsum のエントリポイント。引数を解析し、ライブラリの `app::run` に渡すだけにする。
 
-use std::io::Write;
-use std::process::ExitCode;
+use std::io::{self, Write};
 
-fn main() -> ExitCode {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 1 {
-        // 使い方の誤りは 2。入力や出力の失敗（1）と区別する。
-        eprintln!("usage: log-summary PATH");
-        return ExitCode::from(2);
-    }
-    // lock() で標準出力を一度だけ確保し、その間は他のスレッドの出力と混ざらない。
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
-    match lecture08_starter::run_path(std::path::Path::new(&args[0]), &mut out) {
-        Ok(()) => {
-            // 書き込みがバッファに溜まっている場合、flush で初めて失敗が分かることがある。
-            if let Err(e) = out.flush() {
-                eprintln!("output: {e}");
-                return ExitCode::from(1);
-            }
-            ExitCode::SUCCESS
-        }
-        Err(e) => {
-            eprintln!("{e}");
-            ExitCode::from(1)
-        }
-    }
+use clap::Parser;
+use logsum::{app, cli::Args};
+
+fn main() -> anyhow::Result<()> {
+    // 引数が不正なら、clap が使い方を表示して終了コード2で終わる。
+    let args = Args::parse();
+    let mut out = io::stdout().lock();
+    app::run(&args, &mut out)?;
+    // バッファに残った出力の失敗も見逃さないよう、明示的に flush する。
+    out.flush()?;
+    Ok(())
 }

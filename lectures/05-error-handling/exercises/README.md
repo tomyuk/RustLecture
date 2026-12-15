@@ -1,25 +1,27 @@
 # 第5回 授業内演習
 
-UTF-8ログを読み、最初の不正行で停止して、行番号と理由を返す。ファイル不在は解析不正と別の種類で保持する。
+`logsum` に `error` と `parse` module を足す。読めない行の理由を型で返し、不正な行で止めるか記録して続けるかを `Policy` で選べるようにする。ライブラリのエラー型は `thiserror` で定義し、CLIの `main` は `anyhow` で文脈を足す。
 
 ## 実装の契約
 
+`src/line.rs` と `src/model.rs` は第4回の完成例と同じ。自分の第4回の解答を使う場合は、今回の `Cargo.toml`（`anyhow` と `thiserror` の依存）と `Cargo.lock` もコピーする。`src/error.rs` のエラー型と `src/main.rs` は配布済みで、対象は `src/parse.rs` の三つの関数。
+
 ### parse_line
 
-split_onceで形式を分け、列挙したレベル以外を拒否し、空メッセージを拒否する。入力の行番号をエラーへ残す。
+split_onceで最初の | だけを分け、左右を trim する。区切りがなければ `MissingSeparator`、どちらかが空なら `EmptyField`、レベルが不明なら `UnknownLevel(表記)` を、渡された行番号と一緒に `ParseError` で返す。
 
 ### parse_text
 
-linesの各行へ1始まりの番号を付け、Resultのcollectで最初のErrを返す。空ファイルでは行がないので成功する。
+lines と enumerate で行番号（1始まり、空行と `#` 行も数える）を付け、空行と `#` 行は読み飛ばす。`(parse_line の結果, policy)` の組で `match` し、`Stop` なら最初の `Err` を返し、`Skip` なら `Parsed::rejected` に集めて続ける。
 
-### load_records
+### load
 
-read_to_stringのI/O失敗とparse_textの解析失敗を?で伝播し、FromでLoadErrorへ包む。失敗を空のVecに変換しない。
+fs::read_to_string の失敗は `map_err` で `LoadError::Io { path, source }` にしてファイル名を残す。解析の失敗は `?` が `#[from]` の `From` で `LoadError::Parse` に変換する。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
 5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
@@ -29,16 +31,51 @@ read_to_stringのI/O失敗とparse_textの解析失敗を?で伝播し、Fromで
 
 ## 設計課題
 
-不正な行で止めずに、正しい行を使いながら不正な行をすべて報告する関数 `parse_all` を設計する。シグネチャも自分で決める。
+`logsum` を、複数のファイルを一度に読めるようにする。一つのファイルが読めなくても、残りのファイルは読み続け、何が失敗したかを利用者に正確に伝える。この変更を、エラーの型と終了コードの設計として行う。
 
-- 戻り値の型を次の三つから選び、選んだ理由と選ばなかった理由を書く。
-  1. `(Vec<Record>, Vec<ParseError>)`
-  2. `Result<Vec<Record>, Vec<ParseError>>`（一つでも不正なら `Err` だが、不正な行はすべて報告する）
-  3. 独自の構造体（例：`struct Parsed { records: Vec<Record>, errors: Vec<ParseError> }`）
-- 不正な行が千行あったときの扱いを決める。全部報告するか、上限を設けるか。
-- `parse_line` を再利用し、テストを三つ以上書く。全行正しい、全行不正、混在の三つは必ず含める。
+### 要求
 
-比べる観点は、呼び出し側が「使ってよい結果か」を判断しやすいか、`?` と組み合わせやすいか、テストが書きやすいか。
+- `logsum PATH... [--skip]` の形で、一つ以上のパスを受け取る。`--skip` は全ファイルに効く。
+- ファイルごとに、読めたら標準出力に `PATH: 受理N件・拒否M件` を一行書く。`PATH` は引数で渡されたとおりに書く。
+- 読めなかったファイル（存在しない、読む権限がない、`--skip` なしで不正な行がある）は、標準エラーに `logsum: PATH: 理由` を一行書き、次のファイルへ進む。不正な行が理由なら、理由に行番号（`2行目` など）を含める。
+- 最後に標準出力へ `合計: 受理N件・拒否M件` を書く。合計は読めたファイルだけで数える。
+- 終了コードは、すべて読めたら0、一つでも読めなかったら1、使い方の誤り（パスがない、知らないオプション）なら2。使い方の誤りでは、ファイルを読まず、標準出力にも何も書かない。
+
+失敗をどこで集めるか（`Vec<LoadError>` に溜める、ファイルごとにその場で報告する）、ライブラリの関数を足すか `main` だけで組み立てるか、`main` が `anyhow::Result` を返す今の形を保つか `ExitCode` を返す形に変えるかは自分で決める。
+
+### 受け入れ条件
+
+[design/acceptance.rs](design/acceptance.rs) を starter の `tests/design.rs` にコピーし、5件すべてが成功すること。このテストは一時ディレクトリに入力を作り、バイナリを起動して、標準出力・標準エラー・終了コードだけを確かめる。
+
+```sh
+cd lectures/05-error-handling/exercises/starter
+cp ../design/acceptance.rs tests/design.rs
+cargo test --locked --test design
+```
+
+| テスト | 確かめる振る舞い |
+| --- | --- |
+| `all_files_succeed` | 二つのファイルの行と合計。標準エラーは空、終了コード0 |
+| `missing_file_does_not_stop_others` | 存在しないファイルを挟んでも残りを読む。標準エラーは一行、終了コード1 |
+| `bad_line_without_skip_reports_line_number` | `--skip` なしの不正な行は、そのファイルだけ失敗。理由に行番号 |
+| `skip_counts_rejected_lines` | `--skip` で不正な行を拒否として数える |
+| `usage_errors_exit_2` | 引数なし・知らないオプションで終了コード2、標準出力は空 |
+
+加えて、自分で決めた関数や型に対するテストを二つ以上書く。そのうち一つは、エラーの `source()` をたどったときに元の `io::Error` か `ParseError` に届くことを確かめるものにする。
+
+### 提出物
+
+- 実装と、受け入れテスト5件・自作テストの実行結果。
+- 設計メモ（A4一枚程度）：失敗の集め方を二案以上比べ、選んだ理由。比べる観点は、失敗の情報（パス、行番号、元のエラー）がどこまで残るか、終了コードの決め方が一か所にまとまるか、ライブラリとして他から呼ぶときに使いやすいか。
+
+### 評価の観点
+
+| 観点 | 配点 | 基準 |
+| --- | --- | --- |
+| 受け入れ条件 | 30% | 5件すべて成功。一部のみなら件数に比例 |
+| 失敗の情報 | 25% | パス・行番号・元のエラーが失われていない。`source()` をたどるテストがある |
+| 終了コードの設計 | 20% | 0・1・2 を決める場所と規則が説明されている |
+| 比較と説明 | 25% | 二つ以上の案を観点を挙げて比べ、選ばなかった案の利点も書いている |
 
 ## 提出
 

@@ -18,24 +18,23 @@ cargo --version
 
 ## 1. まず結果を予測する
 
-examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。ログの集計結果を、メモリ、バイト列、ファイルへ出力する。集計を変えずに出力先を差し替える。
+examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にする。`logsum` に `summary` と `sink` module を足す。件数の集計を入出力から切り離し、出力先を `SummarySink` trait で差し替えられるようにする。テストではメモリに、CLIでは標準出力に、同じ `publish` を通して書く。
 
 標準出力の値だけでなく、失敗した場合の戻り値や終了も予測する。
 
 ## 2. 動く例を実行する
 
 ```sh
-cargo run --locked --manifest-path examples/demo/Cargo.toml
-cargo test --locked --manifest-path examples/demo/Cargo.toml
+cargo run --locked --manifest-path examples/demo/Cargo.toml -- ../../shared/data/invalid.log --skip
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-INFO=0 WARN=1 ERROR=0
+INFO=1 WARN=0 ERROR=0 rejected=1
 ```
 
-動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -76,14 +75,14 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は0件成功・6件失敗・4件保留。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml empty_summary
-cargo test --locked --manifest-path exercises/starter/Cargo.toml memory_output
+cargo test --locked --manifest-path exercises/starter/Cargo.toml summary_counts_levels
+cargo test --locked --manifest-path exercises/starter/Cargo.toml memory_sink_records_publish
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -100,6 +99,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-publish_dynを実装し、関連型を指定したtrait objectを使う。さらに件数だけ保存する出力先を追加する。出力先追加のために集計関数を修正しなかったことを差分で説明する。
+publish_dyn を使う2件と、失敗の伝播・既定値の2件のテストを通す。そのうえで、件数の合計だけを保存する出力先 TotalOnly を tests/ の中（ライブラリの外）で定義し、publish に渡すテストを書く。ライブラリの src を一行も変えずに追加できたことを、git diff で示す。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

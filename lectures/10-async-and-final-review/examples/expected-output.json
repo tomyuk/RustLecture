@@ -1,4 +1,8 @@
 {
-  "arguments": [],
-  "stdout": "pair=(3, 5)\ntimed_out=true\n"
+  "arguments": [
+    "shared/data/sample.log",
+    "--timeout-ms",
+    "1000"
+  ],
+  "stdout": "files=1 INFO=2 WARN=1 ERROR=1 rejected=0\n   1 再試行\n   1 接続失敗\n"
 }

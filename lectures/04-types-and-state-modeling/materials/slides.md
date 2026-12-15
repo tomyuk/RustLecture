@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 許されない状態を、型によって作りにくくできるか。
 
-ログをRecordとLevelで表し、処理の進行状態をJobStateへまとめる。空の完了結果と未完了を区別する。
+`logsum` に `model` module を足す。第3回の借用 `LineView` を所有する `Record` に変換し、処理の進み具合を `RunState` で表す。
 
 ---
 
@@ -52,7 +52,7 @@ matchは上からパターンを照合し、選んだ腕の式を結果にしま
 
 ## 8. Optionで不在とゼロを分ける
 
-completed_countがNoneを返すのは、完了件数という結果を持たない状態です。Done { count: 0 }ならSome(0)です。第1回の空入力の最大値と同じく、0を特殊な未完了値として代用すると意味が失われます。
+完了件数を返す関数がNoneを返すのは、完了件数という結果を持たない状態です。Done { count: 0 }ならSome(0)です。第1回の空入力の最大値と同じく、0を特殊な未完了値として代用すると意味が失われます。
 
 ---
 
@@ -88,11 +88,15 @@ Failedのreasonだけを表示したいならif letが便利です。全状態�
 
 ## 14. 演習の契約
 
-`state_label`：参照で状態を読み、全状態をmatchする。文字列リテラルを返すので所有するStringを作らない。
+`from_label`：`Level::from_label` は大文字小文字を区別せずに表記を比べ、知らない表記には `None` を返す。比較のために新しい `String` を作らない（`eq_ignore_ascii_case`）。
 
-`completed_count`：DoneのcountだけSomeで返す。0も正常な完了件数なのでNoneへ置き換えない。
+`from_view`：`Record::from_view` は `LineView` のレベルを `Level` に変換し、メッセージだけを `to_string` で複製する。レベルが不明なら `None`。
 
-`finish`：引数レコード列の長さをDoneのデータにする。Pending等のフラグと件数を別に持たない。
+`accept`：`RunState::accept` と `reject` は `self` を値で受け取り、件数を一つ増やした新しい状態を返す。`Pending` からは `Running` になる。`Finished` と `Failed` は変えない。
+
+`finish`：`RunState::finish` は `Running` の件数をそのまま `Finished` に移す。`Pending` のまま終えたら0件の完了とする。`fail` は未完了の状態だけを `Failed` にする。
+
+`read_records`：`content_lines`・`split_line`・`Record::from_view` を順につなぎ、受け付けた行を `Vec<Record>` に集めながら `RunState` を更新する。最後に `finish` する。
 
 ---
 
@@ -112,7 +116,7 @@ E0004を予測する。拒否された行だけでなく、その前の型や利
 
 ## 17. 事後課題
 
-Failedのラベルと件数の扱いを完成させる。その後Cancelledという状態を自分で追加し、matchの修正箇所と追加テストを記録する。既存4件だけで追加状態の検証が済んだとは扱わない。
+RunState の終わった状態（Finished と Failed）が後続の操作で変わらないことを確かめるテストを通す。そのうえで RunState に Cancelled を一つ追加し、コンパイラが示した修正箇所（match の扱い漏れ）を列挙して、それぞれをどう直したかを記録する。`_` を使った腕がある場所では、なぜ警告が出なかったかも説明する。
 
 ---
 

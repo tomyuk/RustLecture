@@ -4,7 +4,7 @@
 
 ## demo
 
-`cargo run --locked` で既定の入口（src/main.rs）を、`--bin 名前` で本文の節に対応する例を実行する。`cargo test --locked` で完成例の振る舞いを確認する。
+`cargo run --locked` で既定の入口（src/main.rs）を、`--bin 名前` で本文の節に対応する例を実行する。既定の入口は完成例（`solutions/reference`）の `logsum` を使う。
 
 | プログラム | ソース |
 | --- | --- |

@@ -4,7 +4,7 @@ Author: Tomoyuki Kano
 
 作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
 
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md) / [最終成果物の発表](../assignments/final-review.md)
+[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md) / [総合レビュー](../assignments/final-review.md)
 
 ## この回で学ぶこと
 
@@ -12,7 +12,7 @@ Author: Tomoyuki Kano
 
 答えの一つが非同期処理です。`async fn` は、途中で「ここで待つ」と宣言して実行を譲れる関数です。譲られた実行は、別の処理を進めるのに使われます。少ないスレッドで多くの待ちをさばけるのはこのためです。PythonのasyncioやJavaScriptの `async`/`await` に慣れていれば、書き方はすぐに読めます。違うのは、Rustの `async fn` は呼んだだけでは何も動かないこと、そして動かす仕組み（ランタイム）を言語が内蔵しておらず、ライブラリとして選ぶことです。この講座では Tokio を使います。
 
-後半は、最終成果物の発表と相互レビューです。第1回から積み上げてきた、所有と借用、型による状態の表現、失敗の扱い、抽象化、並行処理の判断を、自分のコードで説明します。
+後半は、第1〜10回の総合レビューです。第3回から育ててきた `logsum` を題材に、所有と借用、型による状態の表現、失敗の扱い、抽象化、並行処理の判断を、自分のコードで説明し合います。ここで挙がった改善の候補が、第11〜13回でAIと協働して仕様を書き、検証し、レビューする対象になります。最終成果物の発表は第13回です。
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例のうち `standalone` と印を付けたものは、標準ライブラリだけで単独に実行できます。Tokio を使う例は、動作例のプログラムから抜き出したものです。
 
@@ -21,7 +21,7 @@ Author: Tomoyuki Kano
 | 0〜20分 | 非同期処理の考え方、Future とランタイム |
 | 20〜45分 | 演習：待ち時間を持つ処理の同時実行とタイムアウト |
 | 45〜65分 | キャンセル、`Send + 'static`、ブロッキング処理 |
-| 65〜110分 | 最終成果物の発表と相互レビュー |
+| 65〜110分 | 総合レビュー：`logsum` の設計判断をペアで説明し、改善候補を挙げる |
 | 110〜120分 | 理解の確認と今後の学習課題の整理 |
 
 この回を終えると、次のことができるようになります。
@@ -30,6 +30,7 @@ Author: Tomoyuki Kano
 - 順に `await` する場合と、タスクを起動して待ちを重ねる場合の違いを、時間で説明できる。
 - `tokio::spawn` が `Send + 'static` を要求する理由を、第9回の `thread::spawn` と対応付けて説明できる。
 - タイムアウトとキャンセルが Future の `drop` であり、外へ済ませた作用は巻き戻らないことを説明できる。
+- `tokio::select!` で、複数の待ちのうち先に終わったものを選び、残りを中止できる。
 - 自分の成果物で非同期化が必要かどうかを判断し、その理由を説明できる。
 
 ## 1. 待つ処理と、計算する処理
@@ -223,24 +224,47 @@ Tokio は、この `block_on` に、タイマー、ソケットの監視、多�
 
 ## 4. ランタイムを入口で一つ作る
 
-配布コードの `main` は、Tokio のランタイムを明示的に組み立てています。
+`logsum` の `main` は、第8回から変わらず同期の関数です。`--timeout-ms` が指定されたときだけ、`app.rs` の中で Tokio のランタイムを作り、非同期の読み込みを最後まで動かします。
 
 ```rust
-fn main() {
-    tokio::runtime::Builder::new_current_thread() // このスレッド一本で全タスクを回す
-        .enable_time()                            // sleep と timeout のタイマーを使う
-        .build()
-        .expect("runtime")
-        .block_on(async {                         // 普通の関数から Future を最後まで動かす
-            let pair = collect_pair().await.expect("fixed tasks");
-            println!("pair={pair:?}");
-        });
+/// 非同期版。同期の main から呼ぶので、ここでランタイムを作り、block_on で完了まで待つ
+fn load_with_timeout(args: &Args, limit: Duration) -> anyhow::Result<Vec<Parsed>> {
+    let names: Vec<String> = args.paths.iter().map(|p| p.display().to_string()).collect();
+    // マルチスレッドのランタイム（rt-multi-thread 機能）。作れなければ文脈つきの失敗にする
+    let runtime =
+        tokio::runtime::Runtime::new().context("非同期ランタイムを起動できませんでした")?;
+    // 普通の関数から Future を最後まで動かす。names と FileFetch は所有権ごと渡す
+    let results = runtime.block_on(fetch_all(FileFetch, names, limit, args.policy()));
+    results
+        .into_iter()
+        .map(|result| result.context("集計に失敗しました"))
+        .collect()
 }
 ```
 
-Tokio のサンプルでよく見る `#[tokio::main]` は、この数行を生成するマクロです。`async fn main()` に付けると、マルチスレッドのランタイムを作って `block_on` する `main` に書き換わります。この講座の `Cargo.toml` は Tokio の機能を `rt`・`time`・`test-util` だけに絞っていて、マクロの機能（`macros`）とマルチスレッドの機能（`rt-multi-thread`）を有効にしていないので、`Builder` を直接使っています。何が組み立てられているかが見える、という利点もあります。
+Tokio のサンプルでよく見る `#[tokio::main]` は、この数行を生成するマクロです。`async fn main()` に付けると、マルチスレッドのランタイムを作って `block_on` する `main` に書き換わります。
 
-ランタイムは入口で一つだけ作ります。`async fn` の中でさらにランタイムを作って `block_on` すると、Tokio はパニックします。ライブラリの関数は `async fn` として公開し、どのランタイムで動かすかは利用者（`main`）に任せます。
+```rust
+#[tokio::main] // macros と rt-multi-thread 機能が要る
+async fn main() {
+    let pair = tokio::join!(async { 3 }, async { 5 }); // 二つの Future を同時に進めて両方待つ
+    println!("{pair:?}");
+}
+```
+
+`logsum` が `#[tokio::main]` を使わないのは、非同期が要るのが `--timeout-ms` の経路だけだからです。順次版・`scope` 版・rayon 版の経路ではランタイムを作らずに済み、第8〜9回のコードはそのまま動きます。全体が非同期の入出力でできているプログラムなら、`#[tokio::main]` で入口を非同期にするのが素直です。テストでは同じ形の `#[tokio::test]` を使います（第10節）。
+
+`Cargo.toml` では、使う機能だけを有効にします。
+
+```toml
+[dependencies]
+tokio = { version = "=1.54.1", features = ["fs", "macros", "rt-multi-thread", "time"] }
+
+[dev-dependencies]
+tokio = { version = "=1.54.1", features = ["test-util"] } # テストでだけ時計を止める
+```
+
+ランタイムは入口で一つだけ作ります。`async fn` の中でさらにランタイムを作って `block_on` すると、Tokio はパニックします。ライブラリの関数は `fetch_all` のように `async fn` として公開し、どのランタイムで動かすかは利用者（ここでは `app::load_with_timeout`）に任せます。
 
 ## 5. 順に待つか、重ねて待つか
 
@@ -261,9 +285,19 @@ let (a, b) = (first.await.unwrap(), second.await.unwrap());
 
 ![二つの待機を先に登録して重ねる。タスク0：待機10ms：値3とインデックス0を返す。タスク1：待機20ms：値5とインデックス1を返す。JoinSetで受信：完了順を、結果の位置へ戻す](figures/overlap-waits.png)
 
-図2：配布コードの `collect_pair`。二つのタスクを先に起動し、終わった順に受け取って、添字で入力の順に戻す。
+図2：二つのタスクを先に起動し、終わった順に受け取って、添字で入力の順に戻す。`logsum` の `fetch_all` も同じ形をしている。
 
-配布コードの `collect_pair` は、`JoinSet` を使っています。`JoinSet` は起動したタスクの集まりで、`join_next` で終わった順に結果を取り出せます。終わる順は入力の順とは限らないので、各タスクの結果に添字を付けて、受け取った側で並べ直します。第9回のチャネルで結果を集めたときと同じ考え方です。
+`logsum` の `fetch::fetch_all` は、`JoinSet` を使っています。`JoinSet` は起動したタスクの集まりで、`join_next` で一つずつ、`join_all` でまとめて、終わった順に結果を取り出せます。終わる順は入力の順とは限らないので、各タスクの結果に添字を付けて、受け取った側で並べ直します。第9回の事後課題でチャネルから結果を集めたときと同じ考え方です。
+
+```rust
+let mut set = JoinSet::new();
+for (index, name) in names.into_iter().enumerate() {
+    let fetcher = Arc::clone(&fetcher); // タスクごとに共有の所有者を一つ増やす
+    set.spawn(async move { (index, fetch_one(&*fetcher, name, limit, policy).await) });
+}
+let mut results: Vec<_> = set.join_all().await; // 終わった順
+results.sort_by_key(|(index, _)| *index);        // 入力の順に戻す
+```
 
 タスクを起動せずに、一つのタスクの中で複数の Future を同時に進める方法もあります。標準ライブラリだけで、二つの Future を交互に `poll` する関数を書くと、仕組みが見えます。
 
@@ -414,7 +448,7 @@ fn main() {
 
 図3：タイムアウトで捨てられるのは Future の中の状態だけ。外へ済ませた作用は残る。
 
-`drop` された Future は、最後に止まった `.await` から先へ二度と進みません。その時点で保持していたローカルな値は `Drop` で片付けられます。テストの `cancelled_future_drops_local_state` は、`Drop` を実装した値を Future の中に置き、タイムアウトの後でそれが片付けられたことを確かめています。
+`drop` された Future は、最後に止まった `.await` から先へ二度と進みません。その時点で保持していたローカルな値は `Drop` で片付けられます。次の例は、`Drop` を実装した値を Future の中に置き、タイムアウトの後でそれが片付けられたことを確かめます。`logsum` の `fetch_one` でも、期限を過ぎた読み込みの Future は同じように `drop` され、読みかけの内容は捨てられます。
 
 <!-- standalone -->
 ```rust
@@ -541,7 +575,7 @@ fn main() {
 | 同期のファイル読み込み | 短いなら許容、長いなら止める | `tokio::fs`、または `spawn_blocking` |
 | `std::sync::Mutex` | `.await` をまたいで持たなければ可 | またぐなら `tokio::sync::Mutex` |
 
-配布コードの `blocking_sum` は、合計の計算を `spawn_blocking` で専用のスレッドに渡しています。
+たとえば大きな配列の合計を `async fn` の中で計算するなら、`spawn_blocking` で専用のスレッドに渡します。
 
 ```rust
 pub async fn blocking_sum(values: Vec<u32>) -> Result<u64, tokio::task::JoinError> {
@@ -550,7 +584,7 @@ pub async fn blocking_sum(values: Vec<u32>) -> Result<u64, tokio::task::JoinErro
 }
 ```
 
-`u64::from` で一つずつ広げてから足しているのは、`u32` のまま足すと `u32::MAX` を二つ足した時点であふれるからです。テストの `wide_sum` はこれを見つけます。
+`u64::from` で一つずつ広げてから足しているのは、`u32` のまま足すと `u32::MAX` を二つ足した時点であふれるからです。`logsum` の読み込みは、ファイルを `tokio::fs::read_to_string` で読み、解析は短い計算なので `spawn_blocking` を使っていません。第9回の rayon の処理を非同期の経路から呼ぶなら、`spawn_blocking` の中で呼びます。
 
 計算が十分に短いなら、`spawn_blocking` は要りません。スレッドの受け渡しにも費用がかかるからです。どのくらいから分けるかは測って決めるもので、この講座では測っていません。
 
@@ -662,22 +696,42 @@ fn main() {
 
 動作例の [async_trait](../examples/demo/src/bin/async_trait.rs) は、Tokio の `sleep` を使う遅い入力と、メモリ上の入力の二つの実装を同じ関数で数えます。
 
-## 10. 時間に依存するテストを決定的にする
-
-`sleep` や `timeout` を使うコードを、本物の時計でテストすると、遅く、しかも負荷によって結果が揺れます。配布コードのテストは、Tokio の仮想時刻を使っています。
+`logsum` の読み込み元の trait `Fetch` は、`async fn` ではなく、戻り値の型を明記した書き方をしています。
 
 ```rust
-fn run<F: std::future::Future>(future: F) -> F::Output {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .start_paused(true) // 時計を止めた状態で始める（test-util 機能）
-        .build()
-        .expect("test runtime")
-        .block_on(future)
+pub trait Fetch {
+    // async fn fetch(&self, name: &str) -> io::Result<String>; と書くと、
+    // 戻り値の Future が Send かどうかを、trait の利用側が指定できない
+    fn fetch(&self, name: &str) -> impl Future<Output = std::io::Result<String>> + Send;
+}
+
+impl Fetch for FileFetch {
+    fn fetch(&self, name: &str) -> impl Future<Output = std::io::Result<String>> + Send {
+        let path = name.to_string(); // 借用の name を、Future に持たせる前に所有する
+        async move { tokio::fs::read_to_string(path).await }
+    }
 }
 ```
 
-時計が止まっていると、すべてのタスクが待ちに入った時点で、ランタイムは次に起きるべき時刻まで時計を一気に進めます。`timeout(1秒, 10秒の sleep)` は、実際には一瞬で `Err(Elapsed)` になります。`overlap_waits` テストが「20ms 以上 30ms 未満」という狭い範囲を確かめられるのは、時刻が決定的だからです。
+`fetch_all` は読み込みを `JoinSet::spawn` に渡すので、Future が `Send` でなければなりません。公開する trait に `async fn` を書くと、コンパイラは `async_fn_in_trait` という警告を出し、この問題を知らせます。実装の側では、`async move { .. }` ブロックを返せば、中身は `async fn` と同じように書けます。テスト用の `FakeFetch` も同じ trait を実装し、名前ごとに決めた時間だけ `sleep` してから本文を返します。ファイルを用意せずに、遅い入力やない入力を作れます。
+
+## 10. 時間に依存するテストを決定的にする
+
+`sleep` や `timeout` を使うコードを、本物の時計でテストすると、遅く、しかも負荷によって結果が揺れます。`logsum` のテストは、Tokio の仮想時刻を使っています。
+
+```rust
+#[tokio::test(start_paused = true)] // 時計を止めた状態で始める（test-util 機能）
+async fn runs_concurrently() {
+    let start = tokio::time::Instant::now();
+    let _ = fetch_all(fake(), names(&["slow", "slow", "slow"]), ms(1000), Policy::Stop).await;
+    // 500ms の待ちが三つでも、同時に待つので全体は約500ms
+    assert!(start.elapsed() < ms(600));
+}
+```
+
+`#[tokio::test]` は、テスト関数ごとに一つのスレッドのランタイムを作り、`async fn` の本体を `block_on` する形に書き換えます。動作例の [overlap](../examples/demo/src/bin/overlap.rs) と [deadline](../examples/demo/src/bin/deadline.rs) は、同じことを `Builder::new_current_thread().start_paused(true)` で明示的に書いています。
+
+時計が止まっていると、すべてのタスクが待ちに入った時点で、ランタイムは次に起きるべき時刻まで時計を一気に進めます。`timeout(1秒, 10秒の sleep)` は、実際には一瞬で `Err(Elapsed)` になります。`runs_concurrently` テストが「600ms 未満」と確かめられ、`slow_source_times_out` が 500ms の待ちを実際には待たずに終わるのは、時刻が決定的だからです。
 
 PythonではunittestのIsolatedAsyncioTestCaseやpytest-asyncio、Javaでは仮想時間のスケジューラを持つリアクティブなライブラリが、同じ目的で使われます。
 
@@ -711,27 +765,83 @@ Rubyの `Timeout.timeout` は、別のスレッドから対象のスレッドに
 
 ## 12. 配布コードを読む
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+完成例は [solutions/reference/src/fetch.rs](../solutions/reference/src/fetch.rs) にあります。第9回の `logsum` に `fetch` module と `--timeout-ms` 引数が加わりました。
 
-| 関数 | 何を待つか | 戻り値 | この回の論点 |
+| 項目 | 何を待つか | 戻り値 | この回の論点 |
 | --- | --- | --- | --- |
-| `wait_value` | `sleep` | `u32` | `async fn` は Future を返す。`sleep` は譲る |
-| `collect_pair` | 二つのタスク | `Result<(u32, u32), JoinError>` | 起動してから待つ、完了順と入力順 |
-| `bounded_value` | 期限付きの待ち | `Result<u32, Elapsed>` | タイムアウトは Future の `drop` |
-| `blocking_sum` | 別スレッドの計算 | `Result<u64, JoinError>` | `spawn_blocking`、`move`、桁あふれ |
+| `Fetch` / `FileFetch` / `FakeFetch` | 読み込み元 | `impl Future<Output = io::Result<String>> + Send` | trait と `Send`、テスト用の差し替え |
+| `fetch_one`（非公開） | 一つの読み込み | `Result<Parsed, FetchError>` | `timeout` は Future の `drop` |
+| `fetch_all` | すべての読み込み | `Vec<Result<Parsed, FetchError>>` | `JoinSet`、`Arc`、`Send + 'static`、入力順 |
+| `fetch_until` | 全体の締め切り | `Partial { done, pending }` | `select!`、残りのタスクの中止 |
 
-`collect_pair` でよくある誤りは、`wait_value(3, ..).await` と `wait_value(5, ..).await` を順に書くことです。値は正しいので `pair_values` は通りますが、30ms かかるので `overlap_waits` が失敗します。
+`FetchError` は第5回の `LoadError` と同じく thiserror で定義し、`Io`・`TimedOut`・`Parse` の三つを区別します。どれも読み込み元の名前を持つので、どのファイルで何が起きたかが表示に出ます。
 
-`bounded_value` でよくある誤りは、`wait_value` を先に `.await` してから `timeout` に渡そうとすることです。`.await` した時点で待ちが終わっているので、期限の意味がなくなります。`timeout` には、まだ動かしていない Future を渡します。
+`fetch_all` は、ファイルごとの結果を `Vec<Result<..>>` で返します。第9回の `load_scoped` が最初の失敗で全体を `Err` にしたのと違い、遅いファイルが一つあっても他の結果は残ります。どちらを返すかは呼び出し元の要求で決まり、CLI の `--timeout-ms` の経路では `app` の側で `Result<Vec<_>, _>` へ `collect` して、最初の失敗で止めています。
 
-`blocking_sum` でよくある誤りは、`spawn_blocking` の中で `values.iter().sum::<u32>()` と書くことです。`wide_sum` で桁があふれ、デバッグビルドではパニックします。
+`fetch_until` は、全体の締め切りまでに終わった結果だけを集め、残りを中止します。中心は `tokio::select!` です。
 
-```sh
-cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml
-cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml --bin overlap
+```rust
+let mut finished = Vec::new();
+loop {
+    tokio::select! {
+        // 枝1：次のタスクの完了。終わった順に一つずつ受け取る
+        next = set.join_next() => match next {
+            Some(Ok(item)) => finished.push(item),
+            Some(Err(error)) => std::panic::resume_unwind(error.into_panic()), // タスクの panic
+            None => break, // すべて終わった
+        },
+        // 枝2：全体の締め切り。こちらが先なら、待っていた join_next の Future は drop される
+        _ = sleep_until(until) => break,
+    }
+}
+drop(set); // JoinSet を drop すると、まだ動いているタスクは abort される
 ```
 
-動作例には、本文の節に対応する実行プログラムが四つあります。
+`select!` は、すべての枝の Future を同時に `poll` し、最初に完了した枝の本体だけを実行します。選ばれなかった枝の Future は `drop` されます。ここでは `join_next()` の Future が捨てられても、タスク自体は `set` の中に残っているので、次の反復でまた `join_next()` を呼べます。このように「捨てられても失うものがない」Future を、キャンセル安全（cancel safe）と呼びます。`JoinSet::join_next` と `sleep_until` は、Tokio の文書でキャンセル安全と明記されています。
+
+`sleep(deadline)` ではなく `sleep_until(until)` を使っているのは、ループの各反復で締め切りがずれないようにするためです。`sleep(deadline)` を毎回作ると、タスクが一つ終わるたびに残り時間が最初から数え直されます。
+
+Pythonの `asyncio.wait(tasks, timeout=..., return_when=FIRST_COMPLETED)` や、Javaの `CompletableFuture.anyOf` と同じ役割です。違いは、Rustでは選ばれなかった側が自動で `drop`（中止）されることです。Pythonでは残ったタスクを自分で `cancel()` します。
+
+<!-- compare -->
+```python
+import asyncio
+
+async def fetch(name, delay):
+    await asyncio.sleep(delay)
+    return name
+
+async def main():
+    tasks = [asyncio.create_task(fetch("fast", 0.01)), asyncio.create_task(fetch("slow", 0.5))]
+    done, pending = await asyncio.wait(tasks, timeout=0.1)
+    for task in pending:
+        task.cancel()  # Python では自分で中止する
+    print(sorted(t.result() for t in done), len(pending))
+
+asyncio.run(main())
+```
+
+`fetch_all` でよくある誤りは、ループの中で `fetch_one(..).await` を順に書くことです。結果は正しいので `all_within_limit` は通りますが、待ちが重ならず `runs_concurrently` が失敗します。
+
+`fetch_one` でよくある誤りは、`fetcher.fetch(&name).await` を先に書いてから `timeout` に渡そうとすることです。`.await` した時点で待ちが終わっているので、期限の意味がなくなります。`timeout` には、まだ動かしていない Future を渡します。
+
+`fetch_until` でよくある誤りは、`select!` の後で `set` を `drop` せずに `join_all` することです。締め切りの後も遅いタスクを最後まで待ってしまい、締め切りの意味がなくなります。
+
+```sh
+cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml -- shared/data/sample.log --timeout-ms 1000
+cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/demo/Cargo.toml --bin deadline
+```
+
+二つ目の出力は次のとおりです。仮想時刻なので、毎回同じになります。
+
+```text
+elapsed: 100ms
+done    fast: Ok(2)
+done    medium: Ok(1)
+pending ["slow"]
+```
+
+動作例には、本文の節に対応する実行プログラムが五つあります。
 
 | プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
@@ -739,33 +849,34 @@ cargo run --locked --manifest-path lectures/10-async-and-final-review/examples/d
 | [spawn_send](../examples/demo/src/bin/spawn_send.rs) | 6 | `tokio::spawn` と `Arc`、`spawn_local` と `Rc` |
 | [cancel](../examples/demo/src/bin/cancel.rs) | 7 | タイムアウトで失われる状態と残る作用、`abort` |
 | [async_trait](../examples/demo/src/bin/async_trait.rs) | 9 | trait の中の `async fn`、async クロージャ |
+| [deadline](../examples/demo/src/bin/deadline.rs) | 12 | `fetch_until` と `select!`、仮想時刻 |
 
 ## 13. テストは何を確かめているか
 
-[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、すべて仮想時刻のランタイムで動きます。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件のうち9件は `#[tokio::test]` で、そのうち8件は仮想時刻で動きます。読み込み元は、`fast`（10ms）、`slow`（500ms）、`broken`（10ms、2行目が不正）の三つを持つ `FakeFetch` です。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `wait_returns` | 待った後に値を返す | 値の取り違え | 授業内 |
-| `pair_values` | `(3, 5)` を入力の順で返す | 完了順のまま並べる | 授業内 |
-| `overlap_waits` | 20ms 以上 30ms 未満 | 順に `await` する | 授業内 |
-| `times_out` | 期限切れで `Err` | 期限を無視する | 授業内 |
-| `within_limit` | 期限内なら `Ok(7)` | 常に失敗にする | 授業内 |
-| `future_is_lazy` | Future を作っただけでは時間が進まない | 作った時点で待つ | 授業内 |
-| `blocking_values` | `[1, 2, 3]` の合計が6 | 合計を計算しない | 事後課題 |
-| `blocking_empty` | 空なら0 | 空でパニックする | 事後課題 |
-| `wide_sum` | `u32::MAX` 二つで 8589934590 | `u32` のまま足してあふれる | 事後課題 |
-| `cancelled_future_drops_local_state` | タイムアウトで中の値が片付けられる | （キャンセルの意味を説明するためのテスト） | 事後課題 |
+| `all_within_limit` | 結果が入力の順（`slow`、`fast`） | 終わった順のまま返す | 授業内 |
+| `slow_source_times_out` | 期限100msで `slow` だけ `TimedOut` | 期限を無視する・全体を失敗にする | 授業内 |
+| `runs_concurrently` | 500msの待ち三つが600ms未満で終わる | 順に `await` する | 授業内 |
+| `missing_source_is_io_error` | ない名前で `Io`、名前を保持 | パニックする・名前を落とす | 授業内 |
+| `parse_error_keeps_name` | `broken: 2行目: ..` と表示 | 元の `ParseError` だけを返す | 授業内 |
+| `deadline_returns_partial_results` | 締め切り100msで `done=[fast]`、`pending=[slow]` | 締め切りの後も待ち続ける | 授業内 |
+| `deadline_long_enough_for_all` | 締め切りが長ければ全件が入力の順 | 終わった順のまま返す | 事後課題 |
+| `skip_policy_in_async_path` | `Policy::Skip` で不正な行が `rejected` へ | `Policy` を固定で渡す | 事後課題 |
+| `file_fetch_reads_fixture` | 実際のファイルを `FileFetch` で読める | 同期の `std::fs` で読んで止める | 事後課題 |
+| `cli_timeout_flag_uses_async_path` | `--timeout-ms` で順次版と同じ集計 | 引数を無視する | 事後課題 |
 
-最後のテストは、配布コードの関数を呼んでいません。Tokio の `timeout` そのものの性質を確かめ、第7節の「キャンセルは `drop`」をコードで示すためのものです。
+`file_fetch_reads_fixture` だけは本物の時計とファイルを使います。仮想時刻のランタイムでは、実際の入出力の完了を待つ間に時計が進み、タイムアウトが先に来ることがあるからです。
 
 ## 14. 演習と事後課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。対象は `src/fetch.rs` の `fetch_one`・`fetch_all`・`fetch_until` の三つで、`Fetch` trait とその二つの実装、`FetchError`、`--timeout-ms` の経路（`app.rs`）は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
 
 ```sh
 cd lectures/10-async-and-final-review/exercises/starter
-cargo test --locked overlap_waits
+cargo test --locked --test requirements runs_concurrently
 ```
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -784,38 +895,38 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は `blocking_sum` の実装と、キャンセルのテストの意味の説明、そして最終成果物のレビューで受けた指摘を一つ直すことです。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は、残りの4件を通したうえで、CLI に `--deadline-ms` を加えることです。全体の締め切りまでに終わったファイルだけを集計し、間に合わなかったファイルの名前を標準エラーに書きます。詳細は [事後課題](../assignments/homework.md) にあります。
 
-## 15. 総合レビュー：最終成果物を説明する
+## 15. 総合レビュー：`logsum` の設計判断を説明する
 
-授業の後半は、最終成果物の発表と相互レビューです。進め方と時間配分は [最終成果物の発表と相互レビュー](../assignments/final-review.md) に、必須の要件は [評価基準](../../../docs/assessment.md) にあります。作業の起点は [project/log-summary](../../../project/README.md) です。
-
-発表では、動くことを見せるだけでなく、各回で学んだ判断を自分のコードで説明します。
+授業の後半は、第1〜10回の総合レビューです。ペアになり、互いの `logsum`（自分の解答、または完成例）について、各回で学んだ判断をコードで説明し合います。進め方と時間配分は [総合レビューの進め方](../assignments/final-review.md) にあります。
 
 | 回 | 説明すること | 確かめ方 |
 | --- | --- | --- |
-| 2〜3 | どの値を所有し、どこで借用しているか。複製している場所とその理由 | `clone` の箇所を挙げる |
-| 4 | 型で防いでいる矛盾。状態を `enum` にした箇所 | 作れない値の例を挙げる |
-| 5 | 空入力、不正な形式、ファイル不在、出力の失敗をどう区別しているか | 終了コードと標準エラーを見せる |
-| 6〜7 | 抽象化（trait、クロージャ）が、実際の変更の要求に対応しているか | 差し替えた実装を見せる |
-| 8 | 公開APIと内部の区別、テストの三層 | `cargo test` の出力 |
-| 9〜10 | 並行化・非同期化したか、しなかったか、その理由 | 逐次版と結果が一致すること |
+| 2〜3 | どの値を所有し、どこで借用しているか。`LineView<'a>` が借りている先 | `clone` の箇所を挙げる |
+| 4 | 型で防いでいる矛盾。`Level`・`RunState` を `enum` にした理由 | 作れない値の例を挙げる |
+| 5 | 不正な行、ファイル不在、出力の失敗をどう区別しているか。`--skip` の有無 | 終了コードと標準エラーを見せる |
+| 6〜7 | `SummarySink`・`count_by` の抽象化が、実際の変更の要求に対応しているか | 差し替えた実装を見せる |
+| 8 | 公開APIと内部の区別、テストの三層、`clap` で宣言した引数 | `cargo test` の出力 |
+| 9〜10 | `--mode` と `--timeout-ms` の使い分け。並行化・非同期化が要る場面 | 逐次版と結果が一致すること |
 
-非同期化は必須ではありません。ローカルのファイルを一つ読んで集計するCLIは、待ちがほとんどないので、非同期にしても得るものは少ないでしょう。「しなかった理由」を説明できれば、それも一つの設計判断です。逆に非同期化した場合は、どの待ちが重なるようになったのかを示します。
+非同期化が常に正しいわけではありません。ローカルのファイルを数個読んで集計するだけなら、待ちはほとんどなく、順次版や rayon 版で足ります。`--timeout-ms` が意味を持つのは、ネットワーク越しのファイルシステムや、応答の遅い読み込み元が混ざる場面です。「どの経路を既定にするか」を説明できれば、それも一つの設計判断です。
 
-レビューする側は、「良かった」という感想だけでなく、要件と観察した動作に基づいて指摘します。まだ測っていない性能や、作っていない機能を、完成したものとして扱わないようにします。指摘を受けた側は、すべてを採用する必要はありません。元の設計の意図と比べて、採用するかどうかを判断し、その理由を残します。
+レビューする側は、「良かった」という感想だけでなく、要件と観察した動作に基づいて指摘します。まだ測っていない性能や、作っていない機能を、完成したものとして扱わないようにします。
+
+レビューの成果物は、改善候補の一覧です。各候補に、観察した動作、期待する動作、確かめるためのテストの案を書きます。この一覧は、第11回で要求仕様に書き直し、AIと協働して実装する題材の候補になります。最終成果物は第11〜13回で仕上げ、第13回に発表します。
 
 ## 16. まとめと今後
 
 今回の要点は三つです。
 
 - `async fn` を呼ぶと Future ができる。ランタイムが `poll` して初めて動き、`.await` は「ここで譲る」印。
-- 待ちを重ねるには、タスクを先に起動してから待つ。`tokio::spawn` は `thread::spawn` と同じく `Send + 'static` を要求する。
+- 待ちを重ねるには、タスクを先に起動してから待つ。`tokio::spawn` は `thread::spawn` と同じく `Send + 'static` を要求する。`select!` は先に終わった枝だけを進め、残りを `drop` する。
 - タイムアウトとキャンセルは Future の `drop`。中の状態は片付けられるが、外へ済ませた作用は戻らない。
 
 今回扱わなかったものもあります。`Pin` と自己参照の詳しい規則、`Stream`、`tokio::sync` のチャネルとロック、マルチスレッドのランタイムでの作業の盗み合い（work stealing）、ネットワークの入出力は、発展編の内容です。
 
-第1回から第10回で、Rustで小さなCLIを設計し、検証し、説明するための道具がそろいました。第11回からは、ここで作った契約を基準に、AIと協働して仕様を書き、検証し、レビューする方法を扱います。
+第1回から第10回で、Rustで小さなCLIを設計し、検証し、説明するための道具がそろいました。第11回からは、完成した `logsum` を最終課題の起点にします。総合レビューで挙げた改善候補を要求仕様に書き直し、AIと協働して実装し、テストと実行結果で検証して、第13回に発表します。
 
 ## 一次資料
 
@@ -824,5 +935,7 @@ done
 - [std::future::Future](https://doc.rust-lang.org/std/future/trait.Future.html)：`poll` の契約。
 - [std::task::Wake](https://doc.rust-lang.org/std/task/trait.Wake.html)：第3節の最小のランタイムの元になった例。
 - [Tokio Tutorial](https://tokio.rs/tokio/tutorial)：ランタイム、`spawn`、`select!`、キャンセル。
-- [tokio::time::timeout](https://docs.rs/tokio/1.54.1/tokio/time/fn.timeout.html) と [tokio::task::spawn_blocking](https://docs.rs/tokio/1.54.1/tokio/task/fn.spawn_blocking.html)：配布コードで使った関数。
+- [tokio::time::timeout](https://docs.rs/tokio/1.54.1/tokio/time/fn.timeout.html) と [tokio::task::spawn_blocking](https://docs.rs/tokio/1.54.1/tokio/task/fn.spawn_blocking.html)：タイムアウトとブロッキング処理の分離。
+- [tokio::select!](https://docs.rs/tokio/1.54.1/tokio/macro.select.html)：枝の選び方と、キャンセル安全の一覧。
+- [tokio::task::JoinSet](https://docs.rs/tokio/1.54.1/tokio/task/struct.JoinSet.html)：`join_next`・`join_all`、drop 時の abort。
 - [Announcing Rust 1.75.0（async fn in traits）](https://blog.rust-lang.org/2023/12/28/Rust-1.75.0/)：trait の中の `async fn`。

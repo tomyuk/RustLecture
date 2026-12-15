@@ -37,9 +37,9 @@ def main():
         r=next((BASE/'lectures').glob(f'{n:02}-*'));contract=(r/'contracts/acceptance.rs.in').read_bytes()
         meta=json.loads((r/'contracts/frozen.json').read_text())
         record(f'lesson {n} frozen contract hash',hashlib.sha256(contract).hexdigest()==meta['sha256'])
-        for folder,crate in [('examples/demo',f'lecture{n}_demo'),('solutions/reference',f'lecture{n}_reference')]:
-            data=(r/folder/'tests/requirements.rs').read_text().replace(crate,'CONTRACT_API').encode()
-            record(f'lesson {n} {folder} fixed contract',data==contract)
+        # The contract drives the logsum binary from outside, so both copies are byte-identical to it.
+        for folder in ['exercises/starter','solutions/reference']:
+            record(f'lesson {n} {folder} fixed contract',(r/folder/'tests/requirements.rs').read_bytes()==contract)
     report={'passed':all(x['passed'] for x in checks),'scope':'artifact structure and own-code policy only; not proof of Issue/Branch/PR/act/release execution','checks':len(checks),'results':checks}
     dest=BASE/'docs/mdes/evidence/artifacts.json';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
     for row in checks:

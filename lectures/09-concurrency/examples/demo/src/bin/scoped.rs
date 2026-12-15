@@ -1,5 +1,5 @@
 //! 第3節：thread::scope なら、スレッドへ借用を渡せる。
-use lecture09_demo::*;
+use logsum::parse::{Policy, parse_text};
 use std::thread;
 
 fn main() {
@@ -18,6 +18,6 @@ fn main() {
     println!("errors: front={a} back={b}");
 
     // scope の後なので、lines はまた自由に使える。
-    let records = parse_text(&lines.join("\n")).expect("サンプルは正しい形式");
-    println!("records={}", records.len());
+    let parsed = parse_text(&lines.join("\n"), Policy::Stop).expect("サンプルは正しい形式");
+    println!("records={}", parsed.records.len());
 }

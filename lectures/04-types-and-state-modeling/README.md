@@ -6,7 +6,7 @@ Author: Tomoyuki Kano
 
 許されない状態を、型によって作りにくくできるか。
 
-ログをRecordとLevelで表し、処理の進行状態をJobStateへまとめる。空の完了結果と未完了を区別する。
+`logsum` に `model` module を足す。第3回の借用 `LineView` を所有する `Record` に変換し、処理の進み具合を `RunState` で表す。
 
 ## 読む順序
 

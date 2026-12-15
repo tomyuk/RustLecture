@@ -1,33 +1,31 @@
 # 第7回 授業内演習
 
-レベルでログを絞り、レベル別に件数を数える。読む、書き換える、所有値を取り出す走査を比較する。
+`logsum` に `query` module を足す。記録の絞り込み・任意のキーでの数え上げ・頻出メッセージの抽出・伏せ字への置き換えを、イテレータとクロージャで書く。
 
 ## 実装の契約
 
-### select
+`src` の他のmoduleは第6回の完成例と同じ。自分の第6回の解答を使ってもよい。対象は `src/query.rs` の四つの関数で、`count_by` の寿命注釈を含むシグネチャは配布済み。
 
-iterで共有参照を取り、minimum以上を残してVec<&Record>へ集める。元のRecordは複製せず、入力が保持する内容を借りる。
+### at_least
 
-### count_loop
+`records.iter().filter(...)` をそのまま返す。`Vec` に集めない。クロージャには `move` で `minimum` を持たせる。比較は `>=` で、境界の重要度を含める。
 
-HashMapのentryで初期値0を作り、各レベルを1ずつ増やす。存在しないキーを添字で決め付けない。
+### count_by
 
-### count_iter
+`entry(key(record)).or_insert(0)` で一回の検索で数える。キー関数は `Fn` で受け取り、外の状態を書き換えない。シグネチャの `'a` は変えない。
 
-foldの初期状態を空のHashMapとし、各反復で更新したmapを返す。loop版と意味を合わせる。
+### top_messages
+
+`count_by` でメッセージごとに数え、`(&str, usize)` の `Vec` にしてから、件数の降順・同数ならメッセージの昇順で並べ、`truncate(n)` する。
 
 ### redact
 
-iter_mutで要素への可変参照を得る。Vecの長さを変えず、Errorのmessageだけ置き換える。
-
-### into_messages
-
-into_iterでRecordを所有値として取り出す。r.messageをムーブしてVec<String>に集める。
+`iter_mut` で一件ずつ借り、`word` を含むメッセージだけを `replace` で書き換える。書き換えた件数を返す。空の `word` では何もしない。
 
 ## 進め方
 
-1. starter/src/lib.rsと配布済みの型を読む。
-2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は0件成功・6件失敗・4件保留。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 3. [テストの対応表](../materials/textbook.md)を読み、最初の授業内ケースから実装する。
 4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
 5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
@@ -37,21 +35,21 @@ into_iterでRecordを所有値として取り出す。r.messageをムーブし�
 
 ## 設計課題
 
-キーを取り出すクロージャを受け取り、キーごとの件数を返す関数 `count_by` を設計する。シグネチャも自分で決める。
+シグネチャもテストも自分で決める課題です。starter の `logsum` に module を一つ足して取り組みます。
 
-```rust
-// 使い方の例（シグネチャは各自で決める）
-let by_level = count_by(&records, |r| r.level);
-let by_length = count_by(&records, |r| r.message.chars().count());
-```
+「メッセージの先頭語（最初の空白まで）ごとに、レベル別の件数を数える」関数を設計してください。たとえば `ERROR|disk full` と `WARN|disk slow` は、先頭語 `disk` のもとで ERROR 1件・WARN 1件になります。
 
-- クロージャの境界を `Fn`・`FnMut`・`FnOnce` から選び、選んだ理由を書く。受け付けられるクロージャが最も多くなるのはどれか。
-- 戻り値を `HashMap` にするか `BTreeMap` にするかを決める。キーの型に要求する trait（`Hash + Eq` か `Ord` か）も変わる。
-- `count_loop` と `count_iter` を `count_by` で書き直せるか試し、書き直した版でも元のテストが通ることを示す。
-- テストを三つ以上書く。空の入力、全部同じキー、キーが要素ごとに違う場合を含める。
+決めること：
 
-比べる観点は、利用者が渡せるクロージャの範囲、表示順の安定性、キーに使える型の範囲。
+- 戻り値の型。`HashMap<&str, HashMap<Level, usize>>`、`BTreeMap` を使う版、先頭語とレベルの組をキーにした `HashMap<(&str, Level), usize>`、独自の構造体、のどれにするか。
+- 先頭語を借用で持つか、`String` で所有するか。呼び出し側でどれくらいの期間使う想定か。
+- 今回の `count_by` を再利用できるか。できない場合は、何が足りないか。
+- 出力の順序をどう決めるか。
 
-## 提出
+提出するもの：
 
-実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。
+- シグネチャと実装、選んだ型の理由。
+- テスト。空入力、先頭語のないメッセージ（空白で始まる・一語だけ）、全角空白を含むメッセージを必ず入れる。
+- `main` からどう表示するかの例。
+
+評価するのは、型の選択と、その理由の説明が一致しているかです。

@@ -1,5 +1,5 @@
 //! 第5〜6節：クロージャが外の変数をどう捕まえるかと、Fn / FnMut / FnOnce。
-use lecture07_demo::*;
+use logsum::model::*;
 
 // 何度でも呼べて、捕まえた値を読むだけのクロージャを受け取る。
 fn count_if<F: Fn(&Record) -> bool>(records: &[Record], pred: F) -> usize {
@@ -20,9 +20,9 @@ fn finish<F: FnOnce() -> String>(f: F) -> String {
 
 fn main() {
     let records = vec![
-        Record::new(Level::Info, "起動".into()),
-        Record::new(Level::Error, "失敗".into()),
-        Record::new(Level::Warn, "注意".into()),
+        Record::new(Level::Info, "起動"),
+        Record::new(Level::Error, "失敗"),
+        Record::new(Level::Warn, "注意"),
     ];
 
     // Fn：minimum を共有参照で捕まえる。

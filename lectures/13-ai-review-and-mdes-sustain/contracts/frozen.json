@@ -1,6 +1,13 @@
 {
-  "sha256": "72c9e6be2ce9b82516a25a909bed69a16abca699e8ae00cf68a8eadab9817237",
+  "sha256": "a79264661b2be6f5248e0dd2ab1af047d19191b03f43f2f1e45641c75004d368",
   "file": "acceptance.rs.in",
-  "status": "frozen course acceptance; student additions go in a separate test file",
-  "red_evidence": "../materials/red-evidence.json"
+  "status": "frozen course acceptance (revised)",
+  "red_evidence": "../materials/red-evidence.json",
+  "revision": 2,
+  "previous_sha256": "0855c3ffff2755bfbe6e671146eff7da56f0f1b36a7658adee42a7af8d91c5fa",
+  "revision_reason": "ADR-0002（ADR-0001 の非目標「JSON を変えない」を改める）：CIのダッシュボードが終了コードだけでは件数を表示できないという利用者の要求に基づき、--fail-on を指定したときに限り JSON の末尾に fail_on を加える。指定しない利用者の出力は変えない。実装を通すための期待値の緩和ではない。",
+  "changed_tests": [
+    "json_output_is_unchanged -> json_reports_fail_on_only_when_given",
+    "threshold_not_reached_exits_0 を事後課題へ移動"
+  ]
 }

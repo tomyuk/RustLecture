@@ -6,13 +6,13 @@ Author: Tomoyuki Kano
 
 ## Manifest
 
-問題：AIへ何を委ね、何を仕様と検証の基準として残すか。
+問題：CIで `logsum` を実行しても、ERROR の記録があるかどうかが終了コードに出ない（第10回の総合レビューの改善候補）。
 
-利用者：経験者の受講者と講師。価値仮説：この問いへ、コードの具体的な行と実行結果を対応付けて説明できる。
+利用者：`logsum` を CI の手順に組み込む開発者。価値仮説：`--fail-on LEVEL` で、レポートを保ったまま重大な記録をジョブの失敗にできる。学習上の問いは「AIへ何を委ね、何を仕様と検証の基準として人の手に残すか」。
 
-受け入れ条件：この回の[演習](exercises/README.md)と[事後課題](assignments/homework.md)の契約を満たす。独自の反例を一つ追加し、失敗した条件と直した理由を説明する。
+受け入れ条件：凍結した契約（[contracts/acceptance.rs.in](contracts/acceptance.rs.in)、10件）をすべて満たす。既存の終了コード0・1・2と出力の形式を変えない。独自のテストを一つ加え、検出したい誤実装を説明する。
 
-非目標：この回で未導入の高度な機構、実務全体の性能保証、未実行の外部連携。学習KPIは契約と検証の対応の説明、未確認範囲の明示。実受講者の達成率は測定前。
+非目標：件数のしきい値、JSON の形式の変更（第13回で ADR に基づき改訂）、レベル別の終了コード、外部の CI サービスとの連携。学習KPIは契約と検証の対応の説明、未確認範囲の明示。実受講者の達成率は測定前。
 
 見直し条件：型の都合で元の要求を弱めた場合、期待値が仕様から離れた場合、説明できない変更が増えた場合はDesignまたはManifestへ戻る。
 
@@ -24,7 +24,7 @@ Author: Tomoyuki Kano
 
 ## Evolve / Test Spec
 
-完成例のソースは[solutions/reference/src/lib.rs](solutions/reference/src/lib.rs)。要求を検査するテストは[テストコード](solutions/reference/tests/requirements.rs)。初期スターターの期待された失敗は[検証記録](materials/validation.md)を参照する。
+完成例の判定は[solutions/reference/src/gate.rs](solutions/reference/src/gate.rs)。要求を検査するテストは[テストコード](solutions/reference/tests/requirements.rs)。初期スターターの期待された失敗は[検証記録](materials/validation.md)を参照する。
 
 実装前の期待、Red、Green、Refactor、Review、T-RDEを分ける。既存のテストがあることを、過去にTest Firstが行われた証明とはしない。今回の学習では実際に実行した順序と対象を自分の提出メモへ残す。
 
@@ -39,7 +39,7 @@ Author: Tomoyuki Kano
 5. 逸脱リスク：コンパイル都合、テスト都合で要求を変えていないか。
 6. 次回更新：次の回またはFollow-upで検証する具体的な問い。
 
-作業統合とリリースは別に判断する。全講座の最終成果物で完全T-RDEとRelease/Sustainを演習する。Issue、PR、act、リリースが未実施なら、その状態を残す。
+作業統合とリリースは別に判断する。`--fail-on` の完全な T-RDE と Release・Sustain は第13回で演習する。Issue、PR、act、リリースが未実施なら、その状態を残す。
 
 ## 原標準と適用範囲
 

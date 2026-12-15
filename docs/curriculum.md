@@ -1,8 +1,8 @@
 # Rust講座 カリキュラム構成案
 
 > Author: Tomoyuki Kano
-> 作成日: 2026-12-13
-> 状態: 全13回の教材を整備済み。授業での検証前。
+> 作成日: 2026-12-13 / 改訂: 2026-12-14
+> 状態: 全13回の教材を整備済み（第2次改稿）。授業での検証前。
 
 ## 対象と前提
 
@@ -21,6 +21,9 @@ Python・Ruby・Javaなどでアプリケーション開発の経験があり、
 - traitとジェネリクスを使い、テスト可能な責任分割ができる。
 - スレッド間のデータ共有と非同期処理の違いを理解できる。
 - テスト・整形・静的検査を含め、小規模なアプリケーションを完成できる。
+- 生成AIに委ねる作業と人が持つ判断を分け、要求・受け入れテスト・ADR を実装より先に書ける。
+- AIの提案を、独立した契約・反例・差分の読解で検証し、実行した範囲だけを報告できる。
+- T-RDE で変更を判定し、作業の統合とリリースを分け、Sustain の記録から次の要求へつなげられる。
 
 ## 各回の構成
 
@@ -35,24 +38,32 @@ Python・Ruby・Javaなどでアプリケーション開発の経験があり、
 | 7 | [コレクション・イテレータ・クロージャ](../lectures/07-collections-and-iterators/syllabus.md) | 演習：抽出・変換・グループ別集計 |
 | 8 | [アプリケーション構成と品質保証](../lectures/08-project-structure-and-quality/syllabus.md) | 演習：プロジェクトの再構成と統合テスト |
 | 9 | [並行処理と共有状態](../lectures/09-concurrency/syllabus.md) | 演習：複数ファイルの並行集計 |
-| 10 | [非同期処理と総合レビュー](../lectures/10-async-and-final-review/syllabus.md) | 演習：待ち時間を持つ処理の同時実行とタイムアウト |
-| 11 | [AI協働の要求定義と実装委任](../lectures/11-ai-specification-and-delegation/syllabus.md) | 演習：既存契約を保存したレベル抽出 |
-| 12 | [AI生成コードの検証とデバッグ](../lectures/12-ai-verification-and-debugging/syllabus.md) | 演習：誤った候補の診断と独立した検証 |
-| 13 | [AI協働のT-RDE監査とMDESの継続](../lectures/13-ai-review-and-mdes-sustain/syllabus.md) | 演習：T-RDE・統合とリリース・Sustain |
+| 10 | [非同期処理と総合レビュー](../lectures/10-async-and-final-review/syllabus.md) | 演習：tokio で時間制限つきの読み込み。総合レビューで改善候補を挙げる |
+| 11 | [AI協働の要求定義と実装委任](../lectures/11-ai-specification-and-delegation/syllabus.md) | 演習：`--fail-on` の Manifest・ADR・凍結した契約と実装 |
+| 12 | [AI生成コードの検証とデバッグ](../lectures/12-ai-verification-and-debugging/syllabus.md) | 演習：AIの提案3件の検証、反例の縮小、回帰テスト |
+| 13 | [AI協働のレビュー、統合、Sustain](../lectures/13-ai-review-and-mdes-sustain/syllabus.md) | 演習：T-RDE、契約の改訂と JSON の拡張、Sustain。最終成果物の発表 |
 
 ## 共通の演習題材
 
-ログやCSVを読み込み、検証・抽出・集計して結果を出力するコマンドラインツールを段階的に作る。
+第3回から第13回まで、`LEVEL|message` 形式の UTF-8 ログを読み、検証・抽出・集計して出力するコマンドラインツール `logsum` を一つ育てる。第1・2回は、その準備として固定データの集計と所有権を扱う。
 
-1. 固定データを処理する。
-2. 文字列やデータの所有権を整理する。
-3. 入力データと処理状態を型で表す。
-4. 不正入力やファイル操作の失敗を扱う。
-5. 入出力を抽象化し、テスト可能にする。
-6. 複数ファイルの並行処理を追加する。
-7. 発展課題として、外部サービスからの非同期取得を追加する。
+| 回 | `logsum` に加えるもの |
+| --- | --- |
+| 3 | 行の分割と借用 |
+| 4 | 記録の型と処理状態 |
+| 5 | 読み込みの失敗と独自のエラー型（thiserror・anyhow） |
+| 6 | 出力先の差し替え（trait） |
+| 7 | 抽出・集計（イテレータとクロージャ） |
+| 8 | module と公開範囲、CLI（clap） |
+| 9 | 複数ファイルの並行読み込み（scope・rayon） |
+| 10 | 時間制限つきの非同期読み込み（tokio）。総合レビュー |
+| 11 | `--fail-on LEVEL`（終了コード3）の要求と凍結した契約 |
+| 12 | AIの提案の検証と、不具合の修正 |
+| 13 | 契約の改訂（JSON に件数）、統合と Sustain、発表 |
 
-非同期処理は題材に自然な必要がある場合に導入する。単なるファイル集計を無理に非同期化しない。入力はLEVEL|message形式のUTF-8ログ。第10回のランタイムはTokio =1.54.1とし、非同期タイマーの演習を使う。
+各回のフォルダには、その回だけで検証できる starter・完成例・動作例がある。第10回の完成例は [project/logsum](../project/README.md) に最終課題の作業起点として置き、第11〜13回の変更をそこへ積み上げて最終成果物にする。
+
+外部クレートは、使う回の演習で実装する（thiserror・anyhow・clap・rayon・tokio）。版は `Cargo.toml` で固定し、`Cargo.lock` をコミットする。非同期処理は題材に自然な必要（待ち時間の上限）がある場合に導入し、単なるファイル集計を無理に非同期化しない。
 
 ## Python・Ruby・Java経験者向けの比較
 
@@ -82,4 +93,4 @@ unsafe、FFI（他言語との接続）、手続き型マクロ、詳細な性�
 
 ## MDESへの対応
 
-第11〜13回をAI協働・MDES実践編として追加。[実施手順](mdes-workflow.md)と[全体監査](mdes-alignment-audit.md)を参照。
+第11〜13回は、AI協働と開発の進め方（MDES：Manifest・Design・Evolve・Sustain）を、同じ `logsum` の `--fail-on` で扱う。MDES と T-RDE の用語は各回の本文の中で説明しているので、社内標準を読まなくても受講できる。教材の作成側の記録は[実施手順](mdes-workflow.md)と[全体監査](mdes-alignment-audit.md)にある。

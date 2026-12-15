@@ -6,13 +6,13 @@ Author: Tomoyuki Kano
 
 ## Manifest
 
-問題：生成物の説明に依存せず、何を根拠に正しさを判断するか。
+問題：AIから受け取った `--fail-on` の提案3件と実装を、説明に頼らずに採否判断したい。学習上の問いは「生成物の説明に頼らず、何を根拠に正しさを判断するか」。
 
-利用者：経験者の受講者と講師。価値仮説：この問いへ、コードの具体的な行と実行結果を対応付けて説明できる。
+利用者：AIの提案をレビューする開発者。価値仮説：凍結した契約・反例・差分の読解で、採否と理由を再現できる形で示せる。
 
-受け入れ条件：この回の[演習](exercises/README.md)と[事後課題](assignments/homework.md)の契約を満たす。独自の反例を一つ追加し、失敗した条件と直した理由を説明する。
+受け入れ条件：凍結した契約（第11回と同じ10件）を `--include-ignored` で全件満たす。見つけた不具合ごとに最小の反例を回帰テストとして別のファイルに置く。提案3件の採否を、版・コマンド・結果とともに報告する。
 
-非目標：この回で未導入の高度な機構、実務全体の性能保証、未実行の外部連携。学習KPIは契約と検証の対応の説明、未確認範囲の明示。実受講者の達成率は測定前。
+非目標：契約の改訂（第13回）、デバッガやプロパティベーステストの道具、性能の測定、実AIの出力の評価。学習KPIは契約と検証の対応の説明、未確認範囲の明示。実受講者の達成率は測定前。
 
 見直し条件：型の都合で元の要求を弱めた場合、期待値が仕様から離れた場合、説明できない変更が増えた場合はDesignまたはManifestへ戻る。
 
@@ -24,7 +24,7 @@ Author: Tomoyuki Kano
 
 ## Evolve / Test Spec
 
-完成例のソースは[solutions/reference/src/lib.rs](solutions/reference/src/lib.rs)。要求を検査するテストは[テストコード](solutions/reference/tests/requirements.rs)。初期スターターの期待された失敗は[検証記録](materials/validation.md)を参照する。
+完成例の判定は[solutions/reference/src/gate.rs](solutions/reference/src/gate.rs)、回帰テストは[regressions.rs](solutions/reference/tests/regressions.rs)。要求を検査するテストは[テストコード](solutions/reference/tests/requirements.rs)。初期スターターの期待された失敗は[検証記録](materials/validation.md)を参照する。
 
 実装前の期待、Red、Green、Refactor、Review、T-RDEを分ける。既存のテストがあることを、過去にTest Firstが行われた証明とはしない。今回の学習では実際に実行した順序と対象を自分の提出メモへ残す。
 

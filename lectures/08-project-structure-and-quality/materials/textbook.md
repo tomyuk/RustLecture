@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 ## この回で学ぶこと
 
-第7回までのコードは、一つの `lib.rs` に型と関数を並べていました。小さいうちはそれで困りませんが、解析・集計・入出力・CLIが同じファイルに混ざると、どこを変えるとどこに影響するかが見えにくくなります。今回の問いは「変更と検証を続けられるプロジェクトにするにはどうするか」です。
+第3回から育ててきた `logsum` は、第7回の時点で行の分解・型・解析・集計・出力先・抽出の六つの module を持っています。ただし、まだ固定の入力を集計して表示するだけで、利用者が引数でファイルや出力形式を選ぶことはできません。機能を足すたびに `main.rs` が膨らむと、どこを変えるとどこに影響するかが見えにくくなります。今回の問いは「変更と検証を続けられるプロジェクトにするにはどうするか」です。
 
 前半はコードの置き場所の話です。Rustでは、モジュールで名前の範囲を区切り、`pub` で外から見える名前を選びます。既定ではすべて非公開で、公開するものだけに印を付けます。Pythonのアンダースコアの慣習や、Javaの `public`/`private` と比べると、公開の範囲をより細かく、しかもコンパイラが守る形で決められます。
 
@@ -21,8 +21,8 @@ Author: Tomoyuki Kano
 | 0〜15分 | 第7回の確認：集計処理のレビュー |
 | 15〜40分 | package・crate・module、公開範囲、`use` と再公開、依存関係 |
 | 40〜65分 | 単体テスト・統合テスト・ドキュメントテスト、整形、Clippy |
-| 65〜105分 | 演習：プロジェクトの再構成と統合テスト |
-| 105〜120分 | 品質確認の手順と、最終課題の要件 |
+| 65〜105分 | 演習：`app` module で CLI の流れを組み立て、統合テストを通す |
+| 105〜120分 | 品質確認の手順と、最終課題に向けた構成の確認 |
 
 この回を終えると、次のことができるようになります。
 
@@ -30,6 +30,7 @@ Author: Tomoyuki Kano
 - `pub`・`pub(crate)` と再公開で、公開APIと内部実装を分けられる。
 - 依存の版の書き方、`Cargo.lock`、feature の役割を説明できる。
 - 単体テスト・統合テスト・ドキュメントテストを、確かめたい入口に応じて使い分けられる。
+- `clap` の derive で引数を宣言し、終了コードの約束をテストで固定できる。
 - 整形・Lint・テストを、手順として再現できる形にまとめられる。
 
 ## 1. package・crate・module
@@ -38,11 +39,11 @@ Author: Tomoyuki Kano
 
 | 単位 | 何か | 今回の例 |
 | --- | --- | --- |
-| package | `Cargo.toml` 一つで管理される単位。crate を一つ以上含む | `lecture08-reference` |
+| package | `Cargo.toml` 一つで管理される単位。crate を一つ以上含む | `logsum`（`solutions/reference`） |
 | crate | コンパイルの単位。ライブラリ crate は一つまで、バイナリ crate は複数 | `src/lib.rs`（ライブラリ）、`src/main.rs`（バイナリ） |
-| module | crate の中の名前の区切り。木の形に入れ子になる | `parser`、`engine`、`input`、`output`、`model` |
+| module | crate の中の名前の区切り。木の形に入れ子になる | `line`、`model`、`error`、`parse`、`summary`、`sink`、`query`、`cli`、`output`、`app` |
 
-Pythonでは、ファイルが自動的にモジュールになり、ディレクトリと `__init__.py` がパッケージになります。Javaでは、ディレクトリの構造とパッケージ名を一致させ、配布単位は JAR です。Rustでは、ファイルを置いただけではモジュールになりません。親のモジュールに `mod parser;` と書いて、初めて `parser.rs` がモジュールの木に加わります。
+Pythonでは、ファイルが自動的にモジュールになり、ディレクトリと `__init__.py` がパッケージになります。Javaでは、ディレクトリの構造とパッケージ名を一致させ、配布単位は JAR です。Rustでは、ファイルを置いただけではモジュールになりません。親のモジュールに `mod parse;` と書いて、初めて `parse.rs` がモジュールの木に加わります。
 
 この「宣言しないと存在しない」という規則は、最初は手間に見えます。その代わり、`lib.rs` の `mod` 宣言を読めばクレートの構成が分かり、使われていないファイルが紛れ込むこともありません。
 
@@ -85,13 +86,13 @@ fn main() {
 
 | 宣言を書く場所 | 宣言 | 中身を探すファイル |
 | --- | --- | --- |
-| `src/lib.rs` | `mod parser;` | `src/parser.rs` |
-| `src/lib.rs` | `mod engine;` | `src/engine.rs`（または `src/engine/mod.rs`） |
-| `src/engine.rs` | `mod rules;` | `src/engine/rules.rs` |
+| `src/lib.rs` | `mod parse;` | `src/parse.rs` |
+| `src/lib.rs` | `mod query;` | `src/query.rs`（または `src/query/mod.rs`） |
+| `src/query.rs` | `mod rank;` | `src/query/rank.rs` |
 
-配布コードは、五つのモジュールをすべて `src/` 直下のファイルに置いています。
+配布コードは、十の module をすべて `src/` 直下のファイルに置いています。一つのファイルが数百行を超えたり、module の中にさらに区切りが欲しくなったりしたら、三行目の形でディレクトリに分けます。
 
-![入力から出力まで、責任の境界を読む。main / input：引数・読取・終了コード。parser / engine：妥当性検証と集計を分ける。output / Write：結果を出し、失敗も返す](figures/module-boundaries.png)
+![入力から出力まで、責任の境界を読む。main / cli：引数の宣言と解析・終了コード。app：読み込み・集計・抽出・出力をつなぐ。parse / summary / query / output：判断の中身。入出力は引数で受け取る](figures/module-boundaries.png)
 
 図1：配布コードのモジュールと、それぞれの責任。
 
@@ -232,7 +233,7 @@ class Engine {
 
 `use` は、長いパスに短い名前を付けて、今のモジュールに取り込みます。`pub use` は、取り込んだ名前をさらに外へ公開し直します（再公開）。
 
-![内部の構成と、公開する名前を分ける。内部module：parser / engine / input / output。lib.rsの公開入口：summarize_text / run_path。外部の利用者：内部ファイルへ直接依存しない](figures/public-api.png)
+![内部の構成と、公開する名前を分ける。module（pub mod）：line / model / parse / summary / query / output / app。lib.rsの再公開（pub use）：Record・Level・Summary・Parsed・Policy・ParseError。module内の非公開：output::escape などの補助関数](figures/public-api.png)
 
 図2：内部のモジュールは非公開のまま、`lib.rs` で必要な名前だけを公開する。
 
@@ -265,7 +266,9 @@ fn main() {
 }
 ```
 
-配布コードの `lib.rs` は、`mod engine;` で非公開のモジュールを読み込み、`pub use engine::Summary;` で型だけを公開しています。利用者は `lecture08_reference::Summary` と書き、`engine` というモジュールの存在を知りません。そのため、後で `engine` を `stats` に改名しても、利用者のコードは変わりません。
+配布コードの `lib.rs` は、各 module を `pub mod` で公開したうえで、よく使う型を `pub use model::{Level, Record};` のように crate の根へ再公開しています。利用者は `logsum::Record` と書けば足り、`Record` が `model` にあることを知らずに済みます。後で `model` を `types` に改名しても、`pub use` の一行を直せば利用者のコードは変わりません。
+
+module まで `pub` にしているのは、講座の各回のテスト（`tests/lesson03.rs` など）がそれぞれの段階の関数を直接呼ぶためです。他人に配るライブラリなら、`pub mod` を `mod` に戻して入口を再公開だけに絞る選択もあります。どちらにするかは本回の設計課題で比べます。一方、`output.rs` の `escape` はJSON用の補助関数なので `pub` を付けていません。同じファイルの `#[cfg(test)] mod tests` からは呼べるので、単体テストはそこに置いています。
 
 `use` のパスが存在しない名前を指していると E0432 になります（[unresolved_import.rs](../examples/diagnostics/unresolved_import.rs)）。ファイルを作ったのに `mod` 宣言を書き忘れた場合も、同じエラーになります。
 
@@ -290,7 +293,7 @@ fn main() {
 
 ## 5. ライブラリとCLIを分ける
 
-一つのpackageに `src/lib.rs` と `src/main.rs` の両方を置くと、ライブラリcrateとバイナリcrateが一つずつできます。バイナリ側からは、ライブラリを外部のクレートと同じように `lecture08_reference::run_path` と呼びます。
+一つのpackageに `src/lib.rs` と `src/main.rs` の両方を置くと、ライブラリcrateとバイナリcrateが一つずつできます。バイナリ側からは、ライブラリを外部のクレートと同じように `logsum::app::run` と呼びます。package名の `-` は、コードの中では `_` に読み替えます（`log-summary` なら `log_summary`）。
 
 この分け方の利点は、判断の中身をすべてライブラリに置けることです。`main` に残るのは、引数を読む、標準出力を確保する、結果を終了コードに変える、という外の世界との接続だけになります。ライブラリの関数は引数と戻り値で確かめられるので、テストが書きやすくなります。
 
@@ -339,9 +342,9 @@ fn main() {
 }
 ```
 
-配布コードの統合テストでは、`Command::new(env!("CARGO_BIN_EXE_lecture08-reference"))` として、Cargo がビルドしたこのpackageの実行ファイルを起動しています。
+配布コードの統合テストでは、`Command::new(env!("CARGO_BIN_EXE_logsum"))` として、Cargo がビルドしたこのpackageの実行ファイルを起動しています。`CARGO_BIN_EXE_<名前>` は統合テストのコンパイル時にだけ Cargo が渡す環境変数で、`env!` がその値をコンパイル時に埋め込みます。
 
-配布コードの `run_path` が出力先を `&mut dyn io::Write` で受け取っているのも、同じ理由です。テストの `writer_failure` は、書き込みに必ず失敗する `Write` を渡して、失敗が `AppError::Io` として返ることを確かめています。
+配布コードの `app::run` と `app::report` が出力先を `&mut dyn Write` で受け取っているのも、同じ理由です。`output.rs` の単体テスト `json_without_top` は、`Vec<u8>` に書かせて文字列を比べています。
 
 `src/bin/` に置いたファイルは、それぞれ別のバイナリcrateになります。動作例の `examples/demo/src/bin/` にある三つのプログラムがその例で、`cargo run --bin semver` のように名前で選んで実行します。複数のバイナリがあるときは、`Cargo.toml` の `default-run` で `--bin` を省いたときの既定を決めます。
 
@@ -351,14 +354,16 @@ fn main() {
 
 ```toml
 [package]
-name = "log-summary"
-version = "0.1.0"
+name = "logsum"
+version = "0.8.0"
 edition = "2024"
-rust-version = "1.85"    # このクレートが必要とする最小の Rust の版
+rust-version = "1.100"   # このクレートが必要とする最小の Rust の版
 
 [dependencies]
-clap = "4.5"             # ^4.5 と同じ：4.5.0 以上 5.0.0 未満
-serde = { version = "1", features = ["derive"] }
+anyhow = "=1.0.105"      # = は固定。講座の出力を版の更新で変えないため
+clap = { version = "=4.6.10", features = ["derive"] }  # feature で derive マクロを有効にする
+thiserror = "=2.0.21"
+# 固定しない一般的な書き方なら clap = "4.6"（^4.6 と同じ：4.6.0 以上 5.0.0 未満）
 ```
 
 版の要求は、セマンティックバージョニング（semver）の互換性の約束に基づいて解釈されます。何も付けない書き方は `^` と同じで、「互換性を壊さない範囲の更新は受け入れる」という意味です。
@@ -395,7 +400,7 @@ fn main() {
 }
 ```
 
-動作例の [semver](../examples/demo/src/bin/semver.rs) は、この規則を小さく写したもので、候補の版のどれが要求を満たすかを表示します。この講座のCIでは、非同期ランタイムを `tokio = "=1.54.1"` と固定しています。教材の出力が版の更新で変わらないようにするためです。
+動作例の [semver](../examples/demo/src/bin/semver.rs) は、この規則を小さく写したもので、候補の版のどれが要求を満たすかを表示します。この講座の `logsum` は、`anyhow`・`thiserror`・`clap`（第9回から `rayon`、第10回から `tokio`）をすべて `=` で固定しています。教材の出力やエラーメッセージが、依存の版の更新で変わらないようにするためです。ライブラリとして配るクレートでは、利用者側の版の選択を狭めすぎないよう、`^` の範囲で書くのが普通です。
 
 要求は範囲なので、そのままでは実行するたびに違う版が選ばれるかもしれません。`Cargo.lock` は、実際に選んだ版を一つずつ記録したファイルです。`--locked` を付けて実行すると、Cargo は `Cargo.lock` と違う版を選ぶ必要が出たときに、勝手に書き換えずに失敗します。アプリケーションでは `Cargo.lock` をリポジトリに含めて、誰の手元でも同じ版で動くようにします。この講座の全package が `Cargo.lock` を持ち、全コマンドに `--locked` を付けているのはこのためです。
 
@@ -428,7 +433,7 @@ fn main() {
 
 動作例の `Cargo.toml` には `verbose = []` という feature を定義してあり、`cargo run --bin features --features verbose` で切り替えを確かめられます。
 
-依存は便利ですが、一つ足すとその依存先の依存も一緒に入ってきます。`cargo tree` で依存の木を表示し、何がどこから入っているかを確かめられます。依存を足すかどうかは、手で書く量、保守の状況、ライセンス、ビルド時間を比べて決めます。
+依存は便利ですが、一つ足すとその依存先の依存も一緒に入ってきます。`clap` を一つ足しただけで、`Cargo.lock` には `clap_builder`・`clap_derive`・`anstream` など十数個が並びます。`cargo tree` で依存の木を表示し、何がどこから入っているかを確かめられます。講座のCIは、ネットワークに頼らずに再現できるよう、最初に [fetch-deps.py](../../../shared/scripts/fetch-deps.py) で `Cargo.lock` どおりの版を取得してから `--offline --locked` でビルドしています。依存を足すかどうかは、手で書く量、保守の状況、ライセンス、ビルド時間を比べて決めます。
 
 ## 7. テストは三つの入口から
 
@@ -475,50 +480,134 @@ mod tests {
 }
 ```
 
-統合テストは `tests/` に置き、クレートの外から公開APIだけを使います。配布コードの [requirements.rs](../solutions/reference/tests/requirements.rs) がそれで、さらに `env!("CARGO_BIN_EXE_lecture08-reference")` で実行ファイルのパスを得て、CLIを別のプロセスとして起動しています。終了コード、標準出力、標準エラーの三つを確かめられるのは、この形だけです。
+統合テストは `tests/` に置き、クレートの外から公開APIだけを使います。配布コードの [requirements.rs](../solutions/reference/tests/requirements.rs) がそれで、さらに `env!("CARGO_BIN_EXE_logsum")` で実行ファイルのパスを得て、CLIを別のプロセスとして起動しています。終了コード、標準出力、標準エラーの三つを確かめられるのは、この形だけです。
 
-ドキュメントテストは、`///` や `//!` の中に書いたコードブロックです。`cargo test` が一つずつ別のプログラムとしてコンパイルして実行します。文書の例が古くなって動かなくなる、という問題を防げます。配布コードの `summarize_text` の文書にある例は、そのままテストとして実行されます。
+ドキュメントテストは、`///` や `//!` の中に書いたコードブロックです。`cargo test` が一つずつ別のプログラムとしてコンパイルして実行します。文書の例が古くなって動かなくなる、という問題を防げます。配布コードの `lib.rs` の先頭（`//!`）にある `parse_text` と `Summary` の例は、そのままテストとして実行されます。
 
 Pythonの pytest や doctest、Javaの JUnit に相当する道具が、Rustでは言語とCargoに最初から入っています。テストのための追加のパッケージは要りません。
 
-## 8. コマンドライン引数
+## 8. コマンドライン引数：手書きから clap へ
 
-配布コードのCLIは、引数がちょうど一つであることだけを確かめる単純なものです。オプションが増えると、手で書く解析は長くなります。
+第7回までの `logsum` は、引数を受け取りませんでした。今回、読むファイル・不正な行の扱い・抽出の基準・出力形式を引数で選べるようにします。まず標準ライブラリだけで書くと、どこが手間になるかを見ます。
 
 <!-- standalone -->
 ```rust
 #[derive(Debug, PartialEq)]
 struct Options {
     json: bool,
-    path: String,
+    top: usize,
+    paths: Vec<String>,
 }
 
 fn parse_args(args: &[&str]) -> Result<Options, String> {
-    let mut json = false;
-    let mut path = None;
-    for arg in args {
+    let mut options = Options { json: false, top: 3, paths: Vec::new() };
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
         match *arg {
-            "--json" => json = true,
-            "-h" | "--help" => return Err("usage: log-summary [--json] PATH".into()),
+            "--json" => options.json = true,
+            // 値を取るオプションは、次の要素を取り出して数値に直す。どちらの失敗も自分で文言を作る
+            "--top" => {
+                let value = iter.next().ok_or("--top には値が要る")?;
+                options.top = value.parse().map_err(|_| format!("--top の値が数ではない: {value}"))?;
+            }
+            "-h" | "--help" => return Err("usage: logsum [--json] [--top N] PATH...".into()),
             flag if flag.starts_with('-') => return Err(format!("知らないオプション: {flag}")),
-            value if path.is_none() => path = Some(value.to_string()),
-            extra => return Err(format!("余分な引数: {extra}")),
+            path => options.paths.push(path.to_string()),
         }
     }
-    let path = path.ok_or("PATH が要る")?;
-    Ok(Options { json, path })
+    if options.paths.is_empty() {
+        return Err("PATH が要る".into());
+    }
+    Ok(options)
 }
 
 fn main() {
-    println!("{:?}", parse_args(&["--json", "sample.log"]));
-    println!("{:?}", parse_args(&["sample.log", "extra"]));
+    println!("{:?}", parse_args(&["--json", "a.log", "b.log"]));
+    println!("{:?}", parse_args(&["--top", "x", "a.log"]));
     println!("{:?}", parse_args(&["--verbose"]));
 }
 ```
 
-実務では、この部分を clap というクレートで書くことが多いでしょう。構造体に `#[derive(clap::Parser)]` を付け、フィールドに属性を書くと、解析・`--help` の表示・誤りの報告が生成されます。Pythonの `argparse` やJavaの picocli に相当します。この講座の演習では外部クレートを使わないので、名前と役割の紹介にとどめます。動作例の [args](../examples/demo/src/bin/args.rs) は、手で書いた解析で `--json` と `--text` を受け付ける例です。
+オプションが一つ増えるたびに、`match` の腕・エラーの文言・使い方の表示の三か所を直す必要があります。`--top=5` の形や、`-h` の表示の整形まで手で書くと、本題の集計より長くなります。動作例の [args](../examples/demo/src/bin/args.rs) は、この形で `--json` と `--text` を受け付ける例です。
 
-終了コードは、成功が0、入力や出力の失敗が1、使い方の誤りが2、と分けています。シェルスクリプトやCIは、この数字で失敗の種類を判断します。
+`logsum` では、この部分を clap で宣言します。構造体に `#[derive(Parser)]` を付け、フィールドに `#[arg(..)]` を書くと、解析器・`--help`・`--version`・誤りの報告が生成されます。
+
+```rust
+use std::path::PathBuf;
+use clap::{Parser, ValueEnum};
+
+/// `LEVEL|message` 形式のログを検証・抽出・集計する。
+#[derive(Debug, Clone, Parser)]
+#[command(name = "logsum", version)] // version は Cargo.toml の version を使う
+pub struct Args {
+    /// 読み込むログファイル。複数指定すると合算する。
+    #[arg(required = true)]               // 位置引数。一つもなければ使い方の誤り
+    pub paths: Vec<PathBuf>,
+
+    /// 不正な行を読み飛ばして続ける。
+    #[arg(long)]                          // bool のフィールドは値を取らないフラグになる
+    pub skip: bool,
+
+    /// 頻出メッセージを何件表示するか。
+    #[arg(long, default_value_t = 3)]     // 文字列から usize への変換と、その失敗の報告も生成される
+    pub top: usize,
+
+    /// 出力形式。
+    #[arg(long, value_enum, default_value_t = Format::Text)]
+    pub format: Format,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Format {
+    Text, // --format text
+    Json, // --format json
+}
+```
+
+ドキュメントコメント `///` が、そのまま `--help` の説明になります。`--min-level` も同じ形で `LevelArg` という列挙型を受け取ります（完成例の [cli.rs](../solutions/reference/src/cli.rs)）。`model::Level` に直接 `ValueEnum` を付けず、CLI用の型を分けて `From<LevelArg> for Level` で変換しているのは、ライブラリの中心の型を引数解析の都合から切り離すためです。
+
+`main.rs` は次の数行になります。
+
+```rust
+use std::io::{self, Write};
+use clap::Parser;
+use logsum::{app, cli::Args};
+
+fn main() -> anyhow::Result<()> {
+    let args = Args::parse();          // 誤りなら clap が使い方を表示し、終了コード2で終わる
+    let mut out = io::stdout().lock();
+    app::run(&args, &mut out)?;        // Err なら anyhow が文脈つきで表示し、終了コード1
+    out.flush()?;
+    Ok(())
+}
+```
+
+`Args::parse()` は、失敗するとプロセスを終了します。テストで解析だけを確かめたいときは、`Args::try_parse_from(["logsum", "a.log", "--top", "1"])` を使うと、終了せずに `Result<Args, clap::Error>` を返します。動作例の [clap_args](../examples/demo/src/bin/clap_args.rs) は、成功・必須引数の欠落・列挙にない値の三つを試します。
+
+```text
+paths=["app.log"] skip=true top=3
+paths なし: MissingRequiredArgument
+--min-level debug: InvalidValue
+exit code: 2
+```
+
+Pythonの `argparse`（`add_argument`）、Rubyの `OptionParser`、Javaの picocli（`@Option` 注釈）と同じ役割です。違いは、宣言が型そのものであることです。`args.top` は最初から `usize` で、数への変換に失敗した入力は `main` に届きません。
+
+<!-- compare -->
+```python
+import argparse
+
+parser = argparse.ArgumentParser(prog="logsum")
+parser.add_argument("paths", nargs="+")
+parser.add_argument("--top", type=int, default=3)
+parser.add_argument("--format", choices=["text", "json"], default="text")
+args = parser.parse_args(["a.log", "--top", "1"])
+print(args.paths, args.top, args.format)
+```
+
+終了コードは、成功が0、入力や出力の失敗が1、使い方の誤りが2、と分けています。2は clap が、1は `main` が返した `Err` を受けた標準ライブラリが決めます（`main` が `Result` を返すと、`Err` のとき終了コード1になります）。シェルスクリプトやCIは、この数字で失敗の種類を判断します。
+
+よくある誤解は、`#[derive(Parser)]` の構造体はライブラリの外に置くべきだと思い込むことです。`logsum` は `cli.rs` をライブラリに置き、`app::run(&Args, ..)` が `Args` を受け取ります。こうすると統合テストだけでなく、`Args::try_parse_from` で作った値を `app::report` に渡す単体テストも書けます。バイナリに残すのは `Args::parse()` という、実際のコマンドラインを読む一行だけです。
 
 ## 9. ドキュメント
 
@@ -617,30 +706,62 @@ cargo doc --locked --no-deps
 
 `--all-targets` は、ライブラリとバイナリだけでなく、テストや例もClippyの対象にします。`-D warnings` は警告を失敗として扱います。Rust の版も固定しないと、新しい版で増えた Lint によって、昨日通った CI が今日失敗することがあります。この講座の CI は Rust 1.100.1 に固定し、[ci.py](../../../shared/scripts/ci.py) で全回の package に上の手順を当てています。
 
-`rust-version` は、そのクレートが動く最小の Rust の版を宣言するものです。それより古い Rust でビルドしようとすると、Cargo が分かりやすいエラーを出します。edition 2024 は Rust 1.85 以上が必要なので、配布コードには `rust-version = "1.85"` を書いてあります。
+`rust-version` は、そのクレートが動く最小の Rust の版を宣言するものです。それより古い Rust でビルドしようとすると、Cargo が分かりやすいエラーを出します。edition 2024 だけなら Rust 1.85 以上で足りますが、講座のCIは 1.100.1 で検証しているので、`logsum` には `rust-version = "1.100"` を書いてあります。検証していない古い版で動くと宣言しないための値です。
 
 ## 12. 配布コードを読む
 
-完成例は [solutions/reference/src/](../solutions/reference/src/lib.rs) にあります。
+完成例は [solutions/reference/src/](../solutions/reference/src/lib.rs) にあります。今回新しく加わったのは `cli.rs`・`output.rs`・`app.rs` の三つで、他は第7回までの module です。
 
-| ファイル | 公開範囲 | 役割 | 依存するもの |
+| ファイル | 役割 | 依存するもの | 加わった回 |
 | --- | --- | --- | --- |
-| `lib.rs` | 公開入口 | 再公開、`AppError`、`summarize_text`、`run_path` | 全モジュール |
-| `model.rs` | 型を `pub use` で公開 | `Level`、`Record` | なし |
-| `parser.rs` | `ParseError` だけ公開 | テキストを `Record` の列に | `model` |
-| `engine.rs` | `Summary` だけ公開 | 件数を数える | `model` |
-| `input.rs` | 非公開（`pub(crate)`） | ファイルを読む | 標準ライブラリ |
-| `output.rs` | 非公開（`pub(crate)`） | 結果を書く | `engine` の `Summary` |
-| `main.rs` | バイナリ | 引数と終了コード | ライブラリの公開API |
+| `line.rs` | 一行を借用のまま分ける | なし | 第3回 |
+| `model.rs` | `Level`・`Record`・`RunState` | `line` | 第4回 |
+| `error.rs` | `ParseError`・`LoadError`（thiserror） | なし | 第5回 |
+| `parse.rs` | テキストとファイルを `Parsed` に | `model`、`error` | 第5回 |
+| `summary.rs` / `sink.rs` | 件数の集計と出力先の trait | `model`、`parse` | 第6回 |
+| `query.rs` | 絞り込み・数え上げ・頻出メッセージ | `model` | 第7回 |
+| `cli.rs` | `Args`（clap）、`LevelArg`、`Format` | `model`、`parse` | 第8回 |
+| `output.rs` | `Report` をテキストかJSONで書く | `summary` | 第8回 |
+| `app.rs` | 読み込みから出力までをつなぐ | 上のすべて | 第8回 |
+| `main.rs` | 引数を解析して `app::run` を呼ぶ | `cli`、`app` | 第8回 |
 
-依存の向きが一方向になっていることに注目します。`model` はどこにも依存せず、`parser` と `engine` は `model` だけに依存し、入出力は端に置かれています。解析の規則を変えるなら `parser.rs` だけ、表示形式を変えるなら `output.rs` だけを見ればよい、という構成です。
+依存の向きが一方向になっていることに注目します。`line` と `model` は何も知らず、`parse`・`summary`・`query` はその上に、`app` と `main` は端に置かれています。解析の規則を変えるなら `parse.rs` だけ、表示形式を変えるなら `output.rs` だけを見ればよい、という構成です。`lib.rs` の先頭のドキュメントには、この向きを図で書いてあります。
+
+`app.rs` の四つの関数は、責任の大きさが段階的になっています。
+
+```rust
+/// 複数の読み込み結果を一つにまとめる。parts の所有権を受け取り、中身を移動する
+pub fn merge(parts: Vec<Parsed>) -> Parsed {
+    let mut merged = Parsed::default();
+    for mut part in parts {
+        // append は part の要素を移動し、part 側を空にする。文字列の複製は起きない
+        merged.records.append(&mut part.records);
+        merged.rejected.append(&mut part.rejected);
+    }
+    merged
+}
+
+/// ファイルを順に読む。第9回でこの部分を並行版に差し替える
+pub fn load_all(args: &Args) -> anyhow::Result<Vec<Parsed>> {
+    args.paths
+        .iter()
+        .map(|path| {
+            load(path, args.policy())
+                .with_context(|| format!("{} の集計に失敗しました", path.display()))
+        })
+        // Result の Iterator は Result<Vec<_>, _> に collect できる。最初の Err で止まる
+        .collect()
+}
+```
+
+`report` は読み込み済みの `Parsed` を受け取り、ファイルに触れません。`run` は `merge(load_all(args)?)` を `report` に渡すだけです。読み込みと出力を分けておくと、第9回で `load_all` を並行版に替えても `report` は変わりません。
 
 依存の向きを保つために、trait を使って向きを逆にすることもできます。集計の側が「入力から行をもらう」という trait を定義し、ファイルを読む側がそれを実装すれば、集計はファイルの存在を知らずに済みます。
 
 <!-- standalone -->
 ```rust
-mod engine {
-    // engine が「必要な操作」を定義する。入力の実装は知らない
+mod summary {
+    // summary が「必要な操作」を定義する。入力の実装は知らない
     pub trait LineSource {
         fn lines(&self) -> Vec<String>;
     }
@@ -651,7 +772,7 @@ mod engine {
 }
 
 mod input {
-    use crate::engine::LineSource; // input が engine に依存する（逆向きにはならない）
+    use crate::summary::LineSource; // input が summary に依存する（逆向きにはならない）
 
     pub struct Fixed(pub Vec<&'static str>);
 
@@ -664,55 +785,67 @@ mod input {
 
 fn main() {
     let source = input::Fixed(vec!["ERROR|a", "INFO|b", "ERROR|c"]);
-    println!("{}", engine::count_errors(&source));
+    println!("{}", summary::count_errors(&source));
 }
 ```
 
-第6回の `SummarySink` は、出力の側でこれと同じことをしていました。配布コードの `input.rs` は小さいので trait にしていませんが、テストでファイルを使わずに入力を差し替えたくなったら、この形に変えます。
+第6回の `SummarySink` は、出力の側でこれと同じことをしていました。第10回では、入力の側に `Fetch` という trait を置き、ファイルの代わりに遅延を持つ偽の入力を差し込みます。
 
-`run_path` でよくある誤りは、`summarize_text` を使わずに `parser` と `engine` を直接呼ぶことです。動きは同じですが、公開入口が二つの経路を持つことになり、片方だけ直す誤りが起きやすくなります。
+`report` でよくある誤りは、`--min-level` で絞った記録で `Summary` も作ってしまうことです。件数の集計は全件、頻出メッセージの抽出だけが絞り込みの対象です。テスト `top_and_min_level` は、`--min-level error` でも `WARN=2` が表示されることでこの誤りを見つけます。
 
 `main.rs` でよくある誤りは、`out.flush()` の結果を無視することです。標準出力がパイプで、受け手が先に終了していると、`flush` で初めて書き込みの失敗が分かることがあります。
 
 ```sh
 cargo run --locked --manifest-path lectures/08-project-structure-and-quality/examples/demo/Cargo.toml -- shared/data/sample.log
-cargo run --locked --manifest-path lectures/08-project-structure-and-quality/examples/demo/Cargo.toml --bin semver
+cargo run --locked --manifest-path lectures/08-project-structure-and-quality/examples/demo/Cargo.toml -- shared/data/sample.log --format json
+cargo run --locked --manifest-path lectures/08-project-structure-and-quality/examples/demo/Cargo.toml -- --help
 ```
 
-動作例には、本文の節に対応する実行プログラムが三つあります。
+一行目の出力は次のとおりです。
+
+```text
+files=1 INFO=2 WARN=1 ERROR=1 rejected=0
+   1 再試行
+   1 接続失敗
+```
+
+動作例には、本文の節に対応する実行プログラムが四つあります。
 
 | プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
 | [semver](../examples/demo/src/bin/semver.rs) | 6 | `^`・`~`・`=` が許す版の範囲 |
 | [features](../examples/demo/src/bin/features.rs) | 6 | `#[cfg(feature)]`、`cfg!`、`CARGO_PKG_*` |
 | [args](../examples/demo/src/bin/args.rs) | 8 | 手書きの引数解析と終了コード |
+| [clap_args](../examples/demo/src/bin/clap_args.rs) | 8 | `Args::try_parse_from` と `clap::Error` の種類 |
 
 ## 13. テストは何を確かめているか
 
-統合テスト [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。加えて、`parser.rs` に単体テストが2件、`lib.rs` にドキュメントテストが2件あります。
+統合テスト [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、どれもバイナリを `std::process::Command` で起動し、`tests/fixtures/` の入力に対する標準出力・標準エラー・終了コードを確かめます。関数の名前やシグネチャに依存しないので、内部の構成を変えても同じテストで確かめられます。加えて、`output.rs` に単体テストが2件、`lib.rs` にドキュメントテストが1件あり、第3〜7回の回帰テスト（`tests/lesson03.rs`〜`lesson07.rs`）も同じ package で動きます。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `text_summary` | 公開関数で集計できる | 集計を呼ばない | 授業内 |
-| `empty_text` | 空のテキストは全部0 | 空を失敗にする | 授業内 |
-| `parse_failure` | 不正な行の番号が返る | 解析の失敗を捨てる | 授業内 |
-| `cli_success` | 終了コード0、標準出力に一行、標準エラーは空 | 結果を標準エラーに書く | 授業内 |
-| `cli_bad_input` | 終了コード1、標準出力は空、標準エラーに行番号 | 部分的な結果を出力する | 授業内 |
-| `cli_usage` | 引数なしで終了コード2 | 使い方の誤りを1にする | 授業内 |
-| `missing_file` | ファイルなしで終了コード1 | パニックする（終了コード101） | 事後課題 |
-| `too_many_args` | 引数二つで終了コード2 | 余分な引数を無視する | 事後課題 |
-| `writer_failure` | 書き込みの失敗が `AppError::Io` | 書き込みの結果を捨てる | 事後課題 |
-| `empty_file` | 空のファイルで全部0を出力 | 空のファイルを失敗にする | 事後課題 |
+| `text_report` | 件数の行と、頻出メッセージ3件 | 頻出の並び順を件数だけで決める | 授業内 |
+| `top_and_min_level` | `--min-level error` でも件数は全件 | 絞り込んだ記録で集計する | 授業内 |
+| `json_report` | `--format json` で1行のJSON | 形式の分岐を忘れる | 授業内 |
+| `broken_line_stops_with_exit_1` | 終了コード1、標準出力は空、標準エラーに行番号 | 部分的な結果を出力する | 授業内 |
+| `skip_continues` | `--skip` で `rejected=1`、`--top 0` で頻出なし | `Policy` を渡し忘れる | 授業内 |
+| `usage_error_exit_2` | 引数なしで終了コード2 | `paths` を必須にしない | 授業内 |
+| `multiple_files_are_merged` | 二つのファイルを合算し `files=2` | 最初のファイルしか読まない | 事後課題 |
+| `missing_file_names_path` | ないファイルで終了コード1、標準エラーにパス | 文脈を付けずに `?` で返す | 事後課題 |
+| `unknown_format_is_usage_error` | `--format xml` で終了コード2 | 形式を文字列で受けて後で調べる | 事後課題 |
+| `version_flag` | `--version` が `logsum 0.8` で始まる | `#[command(version)]` を外す | 事後課題 |
 
-`starter` の初期状態では `cli_usage` だけが成功します。引数の数の検査は `main.rs` に配布済みで、`run_path` を呼ぶ前に終わるからです。この1件の成功を、未実装の部分の完成と取り違えないように注意します。
+`starter` の初期状態では `usage_error_exit_2` だけが成功します。引数の解析は `cli.rs` と `main.rs` に配布済みで、`app::run` を呼ぶ前に clap が終了させるからです。この1件の成功を、未実装の部分の完成と取り違えないように注意します。
+
+事後課題の後半2件は、`app.rs` を書かなくても `cli.rs` の宣言だけで成功します。それでも残しているのは、宣言を変えたときに振る舞いが変わったことを知らせる回帰テストとしてです。たとえば `format` を `String` に変えると、`--format xml` は解析を通り、`report` の中で別の失敗になります。終了コードが2から1に変わることを、このテストが見つけます。
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` の統合テストは1件成功・5件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。対象は `src/app.rs` の `merge`・`load_all`・`report`・`run` の四つで、`cli.rs` と `output.rs` は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は1件成功・5件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
 
 ```sh
 cd lectures/08-project-structure-and-quality/exercises/starter
-cargo test --locked --test requirements cli_success
+cargo test --locked --test requirements text_report
 ```
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -731,9 +864,9 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は、残りの統合テストを通すことと、READMEに実行方法・入力形式・失敗時の動作を書くことです。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は、残りの統合テストを通したうえで、`--format csv` を加えることです。値の追加を `cli.rs` の `Format` で受け、`output.rs` に `write_csv` を足し、`app::report` で分岐させます。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、出力形式に JSON を加えます。`--json` オプションを受け付け、`{"info":1,"warn":1,"error":1}` を出力する機能を、どのモジュールに置くか、公開APIをどう変えるか（`run_path` に引数を足すか、新しい関数を作るか）を決めてください。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題では、`logsum` を他のプログラムから使うライブラリとして見直します。今の `lib.rs` はすべての module を `pub mod` で公開しています。CLIを経由せずに「パスの一覧から `Summary` を得る」入口を一つ作るとしたら、どの名前を公開し、どの module を `pub(crate)` に下げるかを決めます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -743,9 +876,9 @@ done
 - 判断の中身はライブラリに、外の世界との接続は `main` に置く。依存の向きを一方向にすると、変更の影響範囲が読める。
 - 版の要求・`Cargo.lock`・`--locked`・Rust の版の固定で、誰の手元でも同じ結果を再現する。テストは単体・統合・ドキュメントの三つの入口から確かめる。
 
-今回扱わなかったものもあります。ワークスペースによる複数packageの管理、ビルドスクリプト（`build.rs`）、手続き的マクロ、crates.io への公開は、発展編の内容です。
+今回扱わなかったものもあります。ワークスペースによる複数packageの管理、ビルドスクリプト（`build.rs`）、手続き的マクロの書き方（`#[derive(Parser)]` は使う側だけを扱いました）、crates.io への公開は、発展編の内容です。
 
-次回は並行処理です。今回の `run_path` は一つのファイルを読みました。複数のファイルを同時に読むとき、データをどうスレッドへ渡し、結果をどう集めるかを考えます。
+次回は並行処理です。今回の `load_all` は、複数のファイルを一つずつ順に読みました。これを同時に読むとき、`Args` や読み込み結果をどうスレッドへ渡し、結果をどう集めるかを考えます。`report` と `output` は変えずに、`load_all` の中身だけを差し替えます。
 
 ## 一次資料
 
@@ -756,4 +889,5 @@ done
 - [The Cargo Book: The Manifest Format（lints、rust-version）](https://doc.rust-lang.org/cargo/reference/manifest.html)：`[lints]` 表と `rust-version`。
 - [The rustdoc book: Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html)：ドキュメントテスト。
 - [Clippy の Lint 一覧](https://rust-lang.github.io/rust-clippy/master/index.html)：Clippy が指摘する項目。
-- [clap](https://docs.rs/clap)：第8節で紹介した引数解析のクレート。
+- [clap 4.6.10 derive tutorial](https://docs.rs/clap/4.6.10/clap/_derive/_tutorial/index.html)：`#[derive(Parser)]` と `#[arg]` 属性の一覧。
+- [The Cargo Book: Environment variables（CARGO_BIN_EXE_<name>）](https://doc.rust-lang.org/cargo/reference/environment-variables.html#environment-variables-cargo-sets-for-crates)：統合テストからバイナリを起動するための変数。

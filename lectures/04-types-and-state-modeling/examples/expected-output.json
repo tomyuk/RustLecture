@@ -1,4 +1,4 @@
 {
   "arguments": [],
-  "stdout": "state=done count=Some(1)\n"
+  "stdout": "INFO: 起動しました\nWARN: 再試行します\nERROR: 設定ファイル config.toml が見つかりません\n状態: Finished { accepted: 3, rejected: 1 }\n"
 }

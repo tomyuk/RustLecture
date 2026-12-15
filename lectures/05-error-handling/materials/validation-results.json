@@ -1,7 +1,7 @@
 {
   "lesson": 5,
   "passed": true,
-  "checks": 56,
+  "checks": 59,
   "warnings": [],
   "results": [
     {
@@ -75,6 +75,10 @@
     },
     {
       "name": "demo bin:policies",
+      "passed": true
+    },
+    {
+      "name": "CLI missing input exit1",
       "passed": true
     },
     {
@@ -211,7 +215,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "86 local references"
+      "detail": "88 local references"
     },
     {
       "name": "PNG:result-flow.png",
@@ -227,6 +231,14 @@
     },
     {
       "name": "at least 3 diagrams",
+      "passed": true
+    },
+    {
+      "name": "design acceptance compiles and is red on starter",
+      "passed": true
+    },
+    {
+      "name": "design acceptance formatted",
       "passed": true
     },
     {

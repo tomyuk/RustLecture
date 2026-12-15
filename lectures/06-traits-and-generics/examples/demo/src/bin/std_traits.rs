@@ -1,5 +1,5 @@
 //! 第8節：標準 trait を実装すると、標準の書き方が使えるようになる。
-use lecture06_demo::*;
+use logsum::model::*;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
@@ -44,9 +44,9 @@ impl FromStr for Tag {
 
 fn main() {
     let records = vec![
-        Record::new(Level::Error, "a".into()),
-        Record::new(Level::Info, "b".into()),
-        Record::new(Level::Error, "c".into()),
+        Record::new(Level::Error, "a"),
+        Record::new(Level::Info, "b"),
+        Record::new(Level::Error, "c"),
     ];
     // Debug の {:?} は BTreeMap にもそのまま使える（要素が Debug なら）。
     println!("{:?}", count_by_level(&records));

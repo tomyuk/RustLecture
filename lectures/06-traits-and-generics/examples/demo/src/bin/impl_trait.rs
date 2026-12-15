@@ -1,5 +1,6 @@
 //! 第5節：引数位置と戻り値位置の impl Trait。
-use lecture06_demo::*;
+use logsum::model::*;
+use logsum::summary::*;
 use std::fmt::Display;
 
 // 引数位置の impl Trait は、匿名の型引数の省略形。
@@ -16,12 +17,12 @@ fn errors(records: &[Record]) -> impl Iterator<Item = &Record> {
 
 fn main() {
     let records = vec![
-        Record::new(Level::Info, "起動".into()),
-        Record::new(Level::Error, "失敗A".into()),
-        Record::new(Level::Error, "失敗B".into()),
+        Record::new(Level::Info, "起動"),
+        Record::new(Level::Error, "失敗A"),
+        Record::new(Level::Error, "失敗B"),
     ];
     show("件数", records.len()); // usize は Display を実装している
-    show("形式", summarize(&records).render().trim_end()); // &str も Display
+    show("形式", Summary::from_records(&records)); // &str も Display
     for record in errors(&records) {
         show("error", &record.message);
     }

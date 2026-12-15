@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 待ち時間のある処理をどう構成し、完成した設計をどう評価するか。
 
-通信の代わりに非同期タイマーで待つ処理を使い、二つの待機の同時進行、タイムアウト、キャンセル、ブロッキング処理を確認する。
+`logsum` に、待ち時間の上限つきの非同期の読み込みを加える。読み込み元を `Fetch` trait で差し替え、`JoinSet` で同時に読み、`timeout` と `select!` で待ちすぎないようにする。テストは Tokio の仮想時刻で動く。
 
 ---
 
@@ -34,19 +34,19 @@ async fnの呼び出し結果は、処理が完了した値ではなくFutureで
 
 ## 5. ランタイムを入口で作る
 
-標準のfn mainはasyncではありません。本教材ではTokioのBuilderでcurrent_threadランタイムを作り、enable_timeでタイマーを有効にし、block_onへasyncブロックを渡します。内部のFutureはランタイムに実行してもらいます。
+標準のfn mainはasyncではありません。logsumは--timeout-msの経路だけでtokio::runtime::Runtime::newでランタイムを作り、block_onへfetch_allのFutureを渡します。#[tokio::main]はこの数行を生成するマクロです。内部のFutureはランタイムに実行してもらいます。
 
 ---
 
 ## 6. 二つのFutureを順にawaitする場合との差
 
-先に一つ目のwait_valueをawaitし、終わってから二つ目を作ってawaitすれば、待機時間は基本的に積み重なります。本例のcollect_pairは先に二つのタスクをJoinSetへ登録するため、両方が実行機会を得て待機を重ねられます。
+先に一つ目のfetch_oneをawaitし、終わってから二つ目を作ってawaitすれば、待機時間は基本的に積み重なります。logsumのfetch_allは先に全タスクをJoinSetへ登録するため、すべてが実行機会を得て待機を重ねられます。
 
 ---
 
 ## 7. 単一スレッドでも待機を同時に進められる
 
-current_threadでは、非同期タスクを進める主な実行スレッドは一つです。タイマーで待つタスクが実行機会を譲るので、その間に別のタスクを進められます。「同時に開始した」と「同じ瞬間にCPU上で計算した」を混同しないでください。
+#[tokio::test]やcurrent_threadのランタイムでは、非同期タスクを進める実行スレッドは一つです。タイマーで待つタスクが実行機会を譲るので、その間に別のタスクを進められます。「同時に開始した」と「同じ瞬間にCPU上で計算した」を混同しないでください。
 
 ---
 
@@ -58,13 +58,13 @@ timeoutは期限内に結果が得られなければElapsedを返すFutureを作
 
 ## 9. キャンセルは、何を落としたかで違う
 
-本例でtimeoutが所有するwait_valueのFutureを落とすと、そのFutureが保持するローカルな値は破棄されます。ただし外部へ送信済みの要求や、既に書いたファイルを自動で取り消す意味ではありません。再試行が必要なら、途中までの作用と二重実行の扱いを考えます。
+fetch_oneでtimeoutが所有するfetchのFutureを落とすと、そのFutureが保持するローカルな値は破棄されます。ただし外部へ送信済みの要求や、既に書いたファイルを自動で取り消す意味ではありません。再試行が必要なら、途中までの作用と二重実行の扱いを考えます。
 
 ---
 
 ## 10. ブロッキング処理と仮想時刻のテスト
 
-blocking_sumは計算をspawn_blockingへ渡します。これはasyncの実行スレッドを占有しにくくする入口ですが、無制限のCPU並列計算に最適なワーカープールを設計したわけではありません。既に開始したブロッキング処理は、通常、abortだけで即座に止まりません。
+重い計算をasyncの中で行うならspawn_blockingへ渡します。これはasyncの実行スレッドを占有しにくくする入口ですが、無制限のCPU並列計算に最適なワーカープールを設計したわけではありません。既に開始したブロッキング処理は、通常、abortだけで即座に止まりません。
 
 ---
 
@@ -88,13 +88,11 @@ blocking_sumは計算をspawn_blockingへ渡します。これはasyncの実行�
 
 ## 14. 演習の契約
 
-`wait_value`：tokio::time::sleepをawaitしてからvalueを返す。std::thread::sleepでは現在の実行スレッドを止めてしまう。
+`fetch_one`：`timeout(limit, fetcher.fetch(&name))` を `.await` し、三つの結果を `FetchError` の `Io`・`TimedOut`・`Parse` に分ける。`timeout` にはまだ `.await` していない Future を渡す。どの失敗にも `name` を残す。
 
-`collect_pair`：JoinSetへ二つの待機処理を登録する。完了した順に受け取っても、インデックスで出力順を元へ戻す。JoinErrorは?で呼び出し元へ返す。
+`fetch_all`：`fetcher` を `Arc` で包み、各名前について `JoinSet::spawn` で `(index, fetch_one(..))` を返すタスクを先にすべて起動する。`join_all` の結果を `index` で入力の順に並べ直す。順に `.await` しない。
 
-`bounded_value`：timeoutへ期限とwait_valueのFutureを渡してawaitする。Elapsedを正常値7に置き換えて隠さない。
-
-`blocking_sum`：所有するVecをspawn_blockingのクロージャへmoveし、u64へ変換して合計する。JoinHandleをawaitしてJoinErrorも返す。
+`fetch_until`：全体の締め切り `Instant::now() + deadline` を一度だけ計算し、`select!` で `set.join_next()` と `sleep_until(until)` を競わせる。締め切りが先なら `set` を `drop` して残りを中止する。`done` と `pending` はどちらも入力の順にする。
 
 ---
 
@@ -114,7 +112,7 @@ E0308を予測する。拒否された行だけでなく、その前の型や利
 
 ## 17. 事後課題
 
-blocking_sumをspawn_blockingで実装し、空入力とu32範囲を超える合計を確認する。キャンセルでローカルな状態が破棄されるテストの意味を説明する。最終成果物のレビューで一つ改善し、変更前後の契約と検証結果を提出する。
+残り4件のテストを通す。そのうえで CLI に `--deadline-ms` を加える。指定されたときは `fetch_until` で読み、締め切りまでに終わったファイルだけを集計して標準出力に書き、間に合わなかったファイルの名前を標準エラーに一行ずつ書く。`--timeout-ms` と同時に指定されたときの振る舞いを決めて README に書き、`FakeFetch` を使うテストとバイナリを起動するテストを1件ずつ追加する。
 
 ---
 

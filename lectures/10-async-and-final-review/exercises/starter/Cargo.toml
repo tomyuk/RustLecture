@@ -1,13 +1,23 @@
 [package]
-name="lecture10-starter"
-version="0.1.0"
-edition="2024"
-publish=false
+name = "logsum"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.100"
+description = "LEVEL|message 形式のログを検証・抽出・集計するCLI（Rust講座の共通題材）"
+publish = false
 
 [workspace]
 
 [dependencies]
-tokio = { version = "=1.54.1", features = ["rt", "time", "test-util"] }
+anyhow = "=1.0.105"
+clap = { version = "=4.6.10", features = ["derive"] }
+rayon = "=1.12.0"
+thiserror = "=2.0.21"
+tokio = { version = "=1.54.1", features = ["fs", "macros", "rt-multi-thread", "time"] }
+
+[dev-dependencies]
+tokio = { version = "=1.54.1", features = ["test-util"] }
 
 [lints.rust]
 unsafe_code = "forbid"
+missing_docs = "warn"

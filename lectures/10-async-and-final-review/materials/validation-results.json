@@ -1,7 +1,7 @@
 {
   "lesson": 10,
   "passed": true,
-  "checks": 52,
+  "checks": 55,
   "warnings": [],
   "results": [
     {
@@ -70,11 +70,19 @@
       "passed": true
     },
     {
+      "name": "demo bin:deadline",
+      "passed": true
+    },
+    {
       "name": "demo bin:overlap",
       "passed": true
     },
     {
       "name": "demo bin:spawn_send",
+      "passed": true
+    },
+    {
+      "name": "CLI missing input exit1",
       "passed": true
     },
     {
@@ -162,6 +170,10 @@
       "passed": true
     },
     {
+      "name": "compare example 4 (python)",
+      "passed": true
+    },
+    {
       "name": "no boilerplate paragraphs",
       "passed": true
     },
@@ -172,7 +184,7 @@
     {
       "name": "primary references (>=3)",
       "passed": true,
-      "detail": "8 links"
+      "detail": "10 links"
     },
     {
       "name": "example code blocks in textbook (>=15)",
@@ -181,7 +193,7 @@
     {
       "name": "demo binaries (>=3)",
       "passed": true,
-      "detail": "4 binaries"
+      "detail": "5 binaries"
     },
     {
       "name": "diagnostics (>=3)",
@@ -195,7 +207,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "91 local references"
+      "detail": "92 local references"
     },
     {
       "name": "PNG:future-runtime.png",

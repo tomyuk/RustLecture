@@ -1,4 +1,7 @@
 {
-  "arguments": [],
-  "stdout": "INFO=0 WARN=1 ERROR=0\n"
+  "arguments": [
+    "shared/data/invalid.log",
+    "--skip"
+  ],
+  "stdout": "INFO=1 WARN=0 ERROR=0 rejected=1\n"
 }

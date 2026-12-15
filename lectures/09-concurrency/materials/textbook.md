@@ -8,7 +8,7 @@ Author: Tomoyuki Kano
 
 ## この回で学ぶこと
 
-これまでのプログラムは、ファイルを一つずつ順に読んでいました。ファイルが多ければ、読み込みを同時に進めたくなります。今回の問いは「複数の処理を同時に動かすとき、データをどう受け渡すか」です。
+第8回の `logsum` は、引数で渡された複数のファイルを `load_all` で一つずつ順に読んでいました。ファイルが多ければ、読み込みを同時に進めたくなります。今回の問いは「複数の処理を同時に動かすとき、データをどう受け渡すか」です。
 
 Rustの並行処理は、第2回から使ってきた所有権と借用の規則の延長にあります。スレッドへ値を渡すのは所有権の移動で、複数のスレッドから同じ値を読むのは共有参照です。そこに `Send` と `Sync` という二つの trait が加わり、「この型はスレッドをまたいで渡せるか」「共有できるか」をコンパイラが検査します。その結果、データ競合（同じメモリへの同期されない同時アクセス）はコンパイルが通った時点で起こらなくなります。
 
@@ -21,7 +21,7 @@ Rustの並行処理は、第2回から使ってきた所有権と借用の規則
 | 0〜15分 | 最終課題の進捗確認 |
 | 15〜40分 | スレッドの起動と終了、`move`、`thread::scope`、`Send` と `Sync` |
 | 40〜65分 | `Arc` と `Mutex`、チャネル、`Rc` との違い |
-| 65〜105分 | 演習：複数ファイルの並行集計 |
+| 65〜105分 | 演習：`logsum` の読み込みを `thread::scope` と rayon で並行にする |
 | 105〜120分 | 失敗の扱い、スレッド数の上限、残る競合 |
 
 この回を終えると、次のことができるようになります。
@@ -30,6 +30,7 @@ Rustの並行処理は、第2回から使ってきた所有権と借用の規則
 - `thread::spawn` と `thread::scope` の違いを、借用できるかどうかで説明できる。
 - `Send` と `Sync` の意味を、`Rc`・`RefCell`・`Arc`・`Mutex` を例に説明できる。
 - 共有状態とメッセージ送信を、目的に応じて選べる。
+- rayon の `par_iter` で、順序を保ったままデータ並列に書き換えられる。
 - 型で防げる競合と、防げない競合を区別して説明できる。
 
 ## 1. スレッドを起動し、終わりを待つ
@@ -98,7 +99,7 @@ fn main() {
 
 よくある誤解は、`move` を付ければ別スレッドで動くのだと思い込むことです。別スレッドで動かすのは `thread::spawn` です。`move` はクロージャが外の変数を「借用」ではなく「所有」して取り込むという指定で、スレッドとは関係なく、普通のクロージャにも付けられます。
 
-一つの値を二つのスレッドへ `move` することはできません。一つ目で所有権が移ってしまうからです（[moved_twice.rs](../examples/diagnostics/moved_twice.rs)、E0382）。スレッドごとに別の値を渡すか、第5節の `Arc` で所有を共有します。配布コードの `parallel` が `paths.iter().cloned()` で `PathBuf` を一つずつ複製しているのは、スレッドごとに自分のパスを持たせるためです。
+一つの値を二つのスレッドへ `move` することはできません。一つ目で所有権が移ってしまうからです（[moved_twice.rs](../examples/diagnostics/moved_twice.rs)、E0382）。スレッドごとに別の値を渡すか、第5節の `Arc` で所有を共有します。`thread::spawn` で各スレッドにパスを渡すなら、次の例のように `paths.iter().cloned()` で `PathBuf` を一つずつ複製し、スレッドごとに自分のパスを持たせます。
 
 <!-- standalone -->
 ```rust
@@ -119,9 +120,9 @@ fn main() {
 }
 ```
 
-![独立して処理し、入力順に結果をまとめる。入力パスの列：最大32個。各ワーカーがパスを所有。スレッドごとのResult：ファイル読取と解析は独立に進む。全ハンドルをjoin：入力順で統合し、失敗も返す](figures/worker-results.png)
+![独立して処理し、入力順に結果をまとめる。入力パスの列：パスのスライスを借用のまま scope へ渡す。スレッドごとのResult：ファイル読取と解析は独立に進む。入力順にjoinしてcollect：最初の失敗を返し、残りはscopeがjoinする](figures/worker-results.png)
 
-図1：配布コードの `parallel` の形。各ワーカーが自分のパスを所有し、全ハンドルを入力順に `join` する。
+図1：配布コードの `load_scoped` の形。各ワーカーはパスを借用し、全ハンドルを入力順に `join` する。
 
 `collect` の位置にも意味があります。`map` だけでは何も起動しません。イテレータは遅延評価なので、`for handle in paths.iter().map(spawn)` と書いて中で `join` すると、「一つ起動して終わるまで待つ」の繰り返しになり、逐次処理と同じになります。
 
@@ -151,7 +152,27 @@ fn main() {
 
 `move` も `clone` もなく、`front` と `back` をそのまま借用しています。`scope` から戻った時点ですべてのスレッドが終わっているので、借用が `lines` より長く残ることはありません。
 
-一つのデータを分割して並行に処理する、という用途では `thread::scope` が最も素直な書き方です。`Arc` を使う必要もありません。配布コードの `parallel` は、事前課題との対応のために `spawn` で書いてあります。`scope` で書き直すのは設計課題の一つです。
+一つのデータを分割して並行に処理する、という用途では `thread::scope` が最も素直な書き方です。`Arc` を使う必要もありません。今回の `logsum` の `batch::load_scoped` も、この形でファイルごとにスレッドを立てます。
+
+```rust
+pub fn load_scoped(paths: &[PathBuf], policy: Policy) -> Result<Vec<Parsed>, LoadError> {
+    thread::scope(|scope| {
+        // 先に全スレッドを立ててから join する。立てるたびに join すると順次実行と変わらない
+        let handles: Vec<_> = paths
+            .iter()
+            // path は &PathBuf。policy は Copy なので move で各スレッドへ複製される
+            .map(|path| scope.spawn(move || load(path, policy)))
+            .collect();
+        handles
+            .into_iter()
+            // join の Err はスレッドの panic。握りつぶさず呼び出し元へ伝え直す
+            .map(|handle| handle.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+            .collect() // Result<Vec<_>, _> へ。入力順で最初の Err を返す
+    })
+}
+```
+
+ここでの `move` は `path`（`&PathBuf`、つまり参照そのもの）と `policy` をクロージャへ移すためのものです。参照を移しても、指している `PathBuf` の持ち主は呼び出し元の `paths` のままです。
 
 ## 4. `Send` と `Sync`
 
@@ -234,7 +255,7 @@ fn main() {
 
 `lock()` が返す `MutexGuard` は、ロックを持っていることを表す値です。ガードが生きている間だけ中身に触れられ、ガードが `drop` されるとロックが外れます。ロックを外し忘れる、という誤りが構造上起こりません。JavaやPythonで `unlock` や `release` を `finally` に書く必要があったものを、所有権の終わり（`drop`）が肩代わりしています。
 
-`lock()` の戻り値が `Result` なのは、ロックを持ったスレッドがパニックすると、そのロックが「汚染（poisoned）」されるからです。中の値が更新の途中で放置されたかもしれない、という印です。配布コードの `shared_count` は、これを `"poisoned"` という失敗に変換しています。
+`lock()` の戻り値が `Result` なのは、ロックを持ったスレッドがパニックすると、そのロックが「汚染（poisoned）」されるからです。中の値が更新の途中で放置されたかもしれない、という印です。`unwrap()` でパニックを連鎖させるか、`Err` を呼び出し元へ返す失敗に変換するかは、呼び出し元が部分的な結果をどう扱うかで決めます。
 
 Javaの `Mutex` に相当するのは `synchronized` や `ReentrantLock` ですが、守られる値とロックは別々の変数です。ロックを取らずにフィールドへ触っても、コンパイラは止めません。
 
@@ -263,7 +284,7 @@ class Main {
 
 ## 6. ロックの範囲、デッドロック、`RwLock` とアトミック
 
-ロックを持っている間、ほかのスレッドは待たされます。ロック中にファイルを読むと、その間ほかのスレッドは何もできません。`shared_count` が `load_records` をロックの外で呼び、加算だけをロックの中で行っているのはこのためです。
+ロックを持っている間、ほかのスレッドは待たされます。ロック中にファイルを読むと、その間ほかのスレッドは何もできません。共有カウンタで件数を集めるなら、ファイルの読み込みと解析はロックの外で行い、加算だけをロックの中で行います。
 
 ガードの寿命は、変数に束縛するかどうかで変わります。
 
@@ -410,7 +431,7 @@ fn main() {
 
 ## 8. スレッド数を制限する
 
-配布コードの `parallel` は、ファイル一つにスレッドを一つ起動します。ファイルが千個あればスレッドも千本で、OSの資源を使い切るおそれがあります。`MAX_FILES` で33個以上を断っているのは、その単純な防御です。
+配布コードの `load_scoped` は、ファイル一つにスレッドを一つ起動します。ファイルが千個あればスレッドも千本で、OSの資源を使い切るおそれがあります。事後課題のテスト `many_files_scoped` は64個で動くことを確かめていますが、上限は決めていません。上限をどう設計するかは本回の設計課題です。
 
 数が多いときは、スレッドの本数を固定し、仕事をチャネルで配る「ワーカープール」にします。
 
@@ -456,7 +477,34 @@ fn main() {
 
 受信を `let job = ...;` という独立した文に分けているのには理由があります。`while let Ok(n) = job_rx.lock().unwrap().recv() { ... }` と書くと、条件式の中で作られたガードはループ本体の終わりまで生き続けます。本体を処理している間もロックが外れず、ほかのワーカーは仕事を受け取れません。結果は正しいまま逐次処理と同じ速さになるので、テストでは気付けない誤りです。動作例の [worker_pool](../examples/demo/src/bin/worker_pool.rs) は、これに結果の並べ直しを加えたものです。
 
-実務では、このプールを自分で書くより、データ並列のライブラリ rayon を使うことが多いでしょう。`paths.par_iter().map(load_records).collect()` のように、イテレータの `iter` を `par_iter` に変えるだけで、CPUの数に合わせたスレッドで処理します。この講座では外部クレートを演習に使わないので、紹介にとどめます。
+実務では、このプールを自分で書くより、データ並列のライブラリ rayon を使うことが多いでしょう。`logsum` の `batch::load_rayon` は、本体が一行です。
+
+```rust
+use rayon::prelude::*; // par_iter などを使えるようにする trait 群
+
+pub fn load_rayon(paths: &[PathBuf], policy: Policy) -> Result<Vec<Parsed>, LoadError> {
+    // iter を par_iter に変えるだけ。要素の処理がプールのスレッドに分配される
+    paths.par_iter().map(|path| load(path, policy)).collect()
+}
+```
+
+`Cargo.toml` には `rayon = "=1.12.0"` を足します。rayon は最初に使われたときに、論理CPUの数だけスレッドを持つプールを一つ作り、以後はそれを使い回します。ファイルが千個でもスレッドは千本になりません。`par_iter` の `collect` は、処理が終わった順ではなく入力の順で結果を並べます。`Result` へ `collect` した場合は、入力順で最初の `Err` が返ります。
+
+rayon は仕事を「盗み合う」（work stealing）方式で、空いたスレッドが他のスレッドの残りの仕事を取りに行きます。上の自前のプールと違い、仕事の配り方を書く必要がありません。その代わり、クロージャには `Fn + Send + Sync` が求められます。複数のスレッドが同じクロージャを同時に呼ぶからです。クロージャの中から外の `Vec` に `push` しようとすると、`&mut` を共有することになりコンパイルが通りません。結果は `collect` か `reduce` で集めます。
+
+Pythonの `concurrent.futures.ThreadPoolExecutor.map` や、Javaの `parallelStream()` に相当します。Javaの `parallelStream().forEach` は順序を保証しませんが、`collect` は保ちます。rayon も同じで、`for_each` は順序を保証せず、`collect` は保ちます。
+
+<!-- compare -->
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+def count_lines(text):
+    return len(text.splitlines())
+
+files = ["INFO|a\nERROR|b", "WARN|c", "ERROR|d\nERROR|e\nINFO|f"]
+with ThreadPoolExecutor(max_workers=3) as pool:
+    print(list(pool.map(count_lines, files)))  # map は入力順で返す
+```
 
 なお、ファイルの読み込みのようにI/Oを待つ時間が長い処理では、スレッドを増やしても速くなるとは限りません。ディスクが一つなら、読み込みはそこで順番待ちになります。この講座では速度を測っていないので、並行化を「速くなる」とは書いていません。I/O待ちを多数さばく方法は、次回の非同期処理で扱います。
 
@@ -466,11 +514,11 @@ fn main() {
 
 `join` の結果は二重の `Result` になります。外側の `Ok`/`Err` がスレッドの終わり方（正常終了かパニックか）、内側が仕事の結果です。
 
-![エラーを見付けても、終了管理を続ける。一部のワーカーが失敗：最初の失敗を記録する。残りのハンドル：すべてjoinして終了を観測する。呼び出し元へ返す：Err。部分結果を成功とはしない](figures/drain-before-return.png)
+![エラーを見付けても、終了管理を続ける。一部のワーカーが失敗：collect が入力順で最初の Err を選ぶ。残りのハンドル：scope の終わりで必ず join される。呼び出し元へ返す：Err。部分結果を成功とはしない](figures/drain-before-return.png)
 
 図3：失敗を見付けても、残りのハンドルをすべて `join` してから `Err` を返す。
 
-`parallel` は、最初の失敗を覚えたうえで、残りのスレッドもすべて `join` します。失敗を見つけた時点で `return` すると、残りのスレッドは誰にも待たれないまま動き続けます（`JoinHandle` を落としてもスレッドは止まりません）。
+`thread::spawn` で立てたスレッドの場合、失敗を見つけた時点で `return` すると、残りのスレッドは誰にも待たれないまま動き続けます（`JoinHandle` を落としてもスレッドは止まりません）。次の例のように、最初の失敗を覚えたうえで、残りのスレッドもすべて `join` します。`load_scoped` は `collect` が最初の `Err` で止まりますが、`thread::scope` が閉じる前に残りのスレッドを必ず `join` するので、同じ保証が得られます。
 
 <!-- standalone -->
 ```rust
@@ -505,7 +553,7 @@ fn main() {
 }
 ```
 
-一つでも失敗したら、部分的な結果を成功として返さない、というのが今回の契約です。テストの `invalid_input` は、三つ目のファイルが不正なときに `Load { index: 2, .. }` が返ることを確かめます。
+一つでも失敗したら、部分的な結果を成功として返さない、というのが今回の契約です。テストの `first_failure_in_input_order` は、2番目（存在しない）と4番目（不正な行）の両方が失敗するとき、先に並んでいる2番目の失敗が返ることを確かめます。どのスレッドが先に終わったかに関係なく、同じ失敗が返ります。
 
 ## 10. Python・Rubyのスレッドとの違い
 
@@ -593,24 +641,47 @@ fn main() {
 
 ## 12. 配布コードを読む
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+完成例は [solutions/reference/src/batch.rs](../solutions/reference/src/batch.rs) にあります。第8回の `logsum` に `batch` module と `--mode` 引数が加わりました。
 
 | 関数 | 方式 | 結果の順序 | 失敗の扱い |
 | --- | --- | --- | --- |
-| `parallel` | ファイルごとに `spawn`、入力順に `join` | 入力順 | 最初の失敗を `BatchError` で返す。残りも `join` する |
-| `shared_count` | `Arc<Mutex<usize>>` へ加算 | 合計のみ | 最初の失敗を `String` で返す |
-| `channel_count` | `mpsc` で件数を送信 | 合計のみ | 受信した失敗と、`join` で見つけたパニック |
+| `app::load_all`（`--mode sequential`） | `iter().map(load)` | 入力順 | 最初の失敗で止まる |
+| `batch::load_scoped`（`--mode scoped`） | ファイルごとに `scope.spawn`、入力順に `join` | 入力順 | 入力順で最初の失敗。残りは scope が `join` する |
+| `batch::load_rayon`（`--mode rayon`） | `par_iter().map(load)` | 入力順 | 入力順で最初の失敗 |
 
-`parallel` でよくある誤りは、`?` で早く戻ることです。`handle.join().unwrap()?` のように書くと、最初の失敗で残りのハンドルが落とされます。テストは通りますが、契約の「全ハンドルを入力順に join する」を満たしません。
+三つとも `Result<Vec<Parsed>, _>` を返し、`app::merge` と `app::report` は第8回のままです。読み込みの方式を差し替えても、出力の側は変わりません。テスト `cli_modes_print_same_report` は、三つのモードの標準出力が一致することをバイナリの外から確かめます。
 
-`shared_count` でよくある誤りは、ロックを取ってからファイルを読むことです。結果は正しいままですが、ロック中は他のスレッドが加算できず、並行に読む意味がなくなります。テストではこの誤りを見つけられないので、レビューで確かめます。
+`app.rs` の分岐は次のとおりです。
 
-```sh
-cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml -- shared/data/sample.log shared/data/sample.log
-cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml --bin scoped
+```rust
+pub fn load_all(args: &Args) -> anyhow::Result<Vec<Parsed>> {
+    match args.mode {
+        Mode::Sequential => load_sequential(args),
+        // 並行版は LoadError を返す。anyhow の文脈を付けて、順次版と同じ型にそろえる
+        Mode::Scoped => load_scoped(&args.paths, args.policy()).context("集計に失敗しました"),
+        Mode::Rayon => load_rayon(&args.paths, args.policy()).context("集計に失敗しました"),
+    }
+}
 ```
 
-動作例には、本文の節に対応する実行プログラムが四つあります。
+`load_scoped` でよくある誤りは、`map` の中で `spawn` と `join` を続けて書くことです。`.map(|path| scope.spawn(..).join())` とすると、一つ起動して終わるまで待つ繰り返しになり、結果は正しいまま逐次処理と同じになります。テストではこの誤りを見つけられないので、レビューで確かめます。
+
+`load_rayon` でよくある誤りは、結果を `Mutex<Vec<_>>` に `push` して集めることです。コンパイルは通り、件数も合いますが、順序がスレッドの終了順になります。テスト `rayon_keeps_input_order` がこれを見つけます。
+
+```sh
+cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml -- shared/data/sample.log --mode rayon
+cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.toml --bin rayon_paths
+```
+
+一行目の出力は、`--mode` を変えても同じです。
+
+```text
+files=1 INFO=2 WARN=1 ERROR=1 rejected=0
+   1 再試行
+   1 接続失敗
+```
+
+動作例には、本文の節に対応する実行プログラムが五つあります。
 
 | プログラム | 対応する節 | 内容 |
 | --- | --- | --- |
@@ -618,33 +689,34 @@ cargo run --locked --manifest-path lectures/09-concurrency/examples/demo/Cargo.t
 | [rc_vs_arc](../examples/demo/src/bin/rc_vs_arc.rs) | 4〜5 | `Rc<RefCell>` と `Arc<Mutex>` で同じカウンタ |
 | [atomic_rwlock](../examples/demo/src/bin/atomic_rwlock.rs) | 6 | `AtomicUsize` と `RwLock` |
 | [worker_pool](../examples/demo/src/bin/worker_pool.rs) | 8 | 本数を固定したワーカーと、結果の並べ直し |
+| [rayon_paths](../examples/demo/src/bin/rayon_paths.rs) | 8 | 順次・`scope`・rayon の三通りで同じ集計になること |
 
 ## 13. テストは何を確かめているか
 
-[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。入力は `tests/fixtures/` の `app.log`（6件）、`second.log`（2件）、`broken.log`（2件と不正な1行）です。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `empty_batch` | 入力なしで空の結果 | 空のときにスレッドを待ち続ける | 授業内 |
-| `all_records` | 全ファイルの件数を集める | 一部のスレッドを `join` しない | 授業内 |
-| `input_order` | 結果が入力順 | 終わった順につなげる | 授業内 |
-| `missing_input` | 存在しないファイルで `Load { index: 0 }` | 失敗を握りつぶす | 授業内 |
-| `invalid_input` | 3番目の不正で `Load { index: 2 }` | 失敗の位置を取り違える | 授業内 |
-| `bounded_workers` | 33個で `TooManyFiles` | 上限を検査せずに起動する | 授業内 |
-| `shared_success` | 共有カウンタで3件 | ロックの中で加算しない | 事後課題 |
-| `same_as_channel` | 共有方式とチャネル方式が一致 | 二方式で集計がずれる | 事後課題 |
-| `shared_failure` | 存在しないファイルで `Err` | 失敗したスレッドを数えずに成功を返す | 事後課題 |
-| `shared_empty` | 入力なしで0 | 空のときにロック済みの値を読めない | 事後課題 |
+| `scoped_keeps_input_order` | 件数が `[6, 2, 2]` の順 | 終わった順につなげる | 授業内 |
+| `rayon_keeps_input_order` | 件数が `[6, 2, 2]` の順 | `for_each` と `Mutex<Vec>` で集める | 授業内 |
+| `scoped_and_rayon_agree` | 二方式の合算結果が一致 | 片方だけ `Policy` を渡し忘れる | 授業内 |
+| `first_failure_in_input_order` | 2番目と4番目が失敗したら2番目 | 先に終わったスレッドの失敗を返す | 授業内 |
+| `merge_moves_all_records` | 合算して10件・不正1行 | 不正な行の記録を落とす | 授業内 |
+| `cli_modes_print_same_report` | 三モードの標準出力が一致 | `--mode` の分岐を忘れる | 授業内 |
+| `empty_path_list` | 入力なしで空の `Vec` | 空のときに待ち続ける・パニックする | 事後課題 |
+| `many_files_scoped` | 64ファイルで128件 | 固定長の配列や上限で断る | 事後課題 |
+| `rayon_reports_parse_error` | 不正な行で `LoadError::Parse`（2行目） | 失敗を `unwrap` でパニックにする | 事後課題 |
+| `paths_are_borrowed_not_moved` | 呼んだ後も `paths` を使える | シグネチャを `Vec<PathBuf>` に変える | 事後課題 |
 
 テストは結果の値を確かめます。並行に動いたかどうか、ロックの範囲が狭いかどうかは、テストからは見えません。これらはコードを読んで説明する項目として、提出物に含めます。
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。対象は `src/batch.rs` の `load_scoped` と `load_rayon` の二つで、`--mode` の分岐を含む `app.rs`・`cli.rs` は配布済みです。`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。前回までの回帰テストはすべて成功します。
 
 ```sh
 cd lectures/09-concurrency/exercises/starter
-cargo test --locked input_order
+cargo test --locked --test requirements scoped_keeps_input_order
 ```
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -663,9 +735,9 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は `shared_count` の実装と、一部のファイルが失敗した場合の動作の検証です。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は、残りの4件を通したうえで、三つ目の方式としてチャネル版を加えることです。`thread::scope` の中で `mpsc` を使い、各スレッドが `(入力の位置, 結果)` を送り、受信側で入力順に並べ直します。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、`parallel` を `thread::scope` で書き直します。`paths` を `cloned()` せずに借用のまま渡せるか、`MAX_FILES` の上限をワーカー数の上限に置き換えられるか、の二点を試し、元の版と比べた利点と制約を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題では、同時に動くスレッドの数に上限を設ける `--jobs N` を設計します。要求と受け入れ条件だけが与えられ、関数のシグネチャとテストは自分で決めます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -677,7 +749,7 @@ done
 
 今回扱わなかったものもあります。`Condvar`、`Barrier`、`OnceLock` と `LazyLock`、メモリ順序（`Ordering`）の詳しい規則、ロックを使わないデータ構造は、発展編の内容です。
 
-次回は非同期処理です。スレッドは一本ごとにOSの資源を使うので、数千の接続を待つような場面には向きません。`async` と `await` は、少ないスレッドで多くの待ちをさばく仕組みです。`tokio::spawn` にも今回と同じ `Send + 'static` の条件が付きます。
+次回は非同期処理です。スレッドは一本ごとにOSの資源を使うので、数千の接続を待つような場面には向きません。`async` と `await` は、少ないスレッドで多くの待ちをさばく仕組みです。`logsum` には `--timeout-ms` を加え、遅い入力を待ちすぎない読み込みを tokio で書きます。`tokio::spawn` にも今回と同じ `Send + 'static` の条件が付きます。
 
 ## 一次資料
 
@@ -687,4 +759,5 @@ done
 - [std::sync::Mutex](https://doc.rust-lang.org/std/sync/struct.Mutex.html)：ロックと汚染（poisoning）。
 - [std::sync::mpsc](https://doc.rust-lang.org/std/sync/mpsc/index.html)：`channel` と `sync_channel`。
 - [The Rustonomicon: Send and Sync](https://doc.rust-lang.org/nomicon/send-and-sync.html)：二つの trait の正式な意味。
+- [rayon 1.12.0](https://docs.rs/rayon/1.12.0/rayon/)：`par_iter`、`ThreadPoolBuilder`、順序の保証。
 - [Rust Atomics and Locks（Mara Bos）](https://marabos.nl/atomics/)：メモリ順序とロックの実装を扱う、発展編向けの資料。

@@ -2,11 +2,11 @@
 
 Author: Tomoyuki Kano
 
-目安1〜2時間。第10回の最終課題準備は講座全体の別枠も使う。
+目安1〜2時間。最終課題（第13回発表）の準備は講座全体の別枠も使う。
 
 ## 要件
 
-redactでErrorだけのメッセージを[redacted]へ置き換え、into_messagesでRecordを消費してStringを取り出す。新しい集計条件を一つ追加し、中間Vecの要否を説明する。
+残り4件のテストを通す。そのうえで top_messages を、&Record を流すイテレータ（`impl IntoIterator<Item = &'a Record>`）から受け取れる版に書き換え、main の `.cloned().collect()` をなくす。書き換えの前後で、文字列の複製が何回起きるかを説明する。
 
 starter内でcargo test --locked -- --ignoredを実行すると保留4件だけを動かせる。成功したら4件のignore属性を外し、通常のcargo test --lockedで配布10件と追加テストを実行する。ignore解除後に--ignoredだけを実行して0件になっても完了確認にはならない。
 

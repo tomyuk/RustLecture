@@ -1,18 +1,22 @@
 # 第3回 解答と設計理由
 
-先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs。
+先に[演習](../exercises/README.md)へ取り組む。完成例はreference/src/、要求の10テストはreference/tests/requirements.rs、前回までの回帰テストはreference/tests/lessonNN.rs。
 
-## split_record
+## split_line
 
-split_onceで最初の | だけを分け、両側の空を調べる。戻す二つは入力の一部への参照で、to_ownedやcloneで複製しない。INFOかどうかの妥当性検証は第5回へ残す。
+split_onceで最初の | だけを分け、左右を trim してから空を調べる。返す `LineView` の二つのフィールドは入力の一部への参照で、to_ownedやcloneで複製しない。レベルが正しい表記かどうかの検証は第4回へ残す。
 
-## mark_in_place
+## content_lines
 
-&mut Stringを受け取ることで呼び出し元が所有し続ける文字列へ追加する。push_strは長さを変えるので、&mut strへの置換は適切ではない。
+lines で行に分け、trim したうえで空行と `#` で始まる行を除く。`Vec` は新しく作るが、要素は入力を借りる `&str` のまま。
 
-## longer
+## longest_message
 
-二つの引数と戻り値に同じ寿命パラメータを書く。選ぶ条件はlenの大小であり、参照元の値を関数内で新しく作らない。
+スライスの借用と、要素が指す本文の寿命を書き分ける。戻り値に `'a` を付け、同じ長さなら先に現れた方を返す。空なら `None`。
+
+## normalize_level
+
+&mut Stringを受け取り、呼び出し元が所有し続ける文字列を大文字にそろえる。長さが変わりうるので、&mut strへの置換は適切ではない。
 
 ## 解答の検証
 

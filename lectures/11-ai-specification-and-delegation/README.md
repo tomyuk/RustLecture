@@ -2,11 +2,11 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-13 / 改訂: 2026-12-14 / 120分 / Rust edition 2024
 
-AIへ何を委ね、何を仕様と検証の基準として残すか。
+AIへ何を委ね、何を仕様と検証の基準として人の手に残すか。
 
-既存のログ集計CLIへ最小レベル指定を追加する。既定の利用方法、全行の厳密な検証、終了コード、出力形式を保存しながら、要求をAIへ渡せる作業単位にする。
+総合レビューの改善候補から「CIで ERROR を見落とさない」を選び、`logsum` に `--fail-on LEVEL` を加える。実装の前に Manifest・既存の契約・ADR・受け入れテストを書き、テストを凍結してから、AIへの依頼文と `src/gate.rs` の実装に進む。
 
 ## 読む順序
 
@@ -18,14 +18,15 @@ AIへ何を委ね、何を仕様と検証の基準として残すか。
 
 ## 配置
 
-- materials/：詳細本文、PNG図表、スライド原稿、講師進行、検証。
+- materials/：講義本文、PNG図、スライド原稿、講師進行、検証。
 - examples/demo/：完成した動作例とテスト。
 - examples/diagnostics/：意図的な失敗例と期待する診断。
-- exercises/starter/：受講者が実装する独立したCargoプロジェクト。
-- solutions/reference/：完成例、全10テスト、実行入口。
+- exercises/starter/：受講者が実装する独立した Cargo プロジェクト。
+- solutions/reference/：完成例と全テスト。
+- contracts/：凍結した受け入れ契約と sha256。
 - assignments/：事前・事後課題と提出テンプレート。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態は check 成功、`cargo test --test requirements` は3件成功・3件失敗・4件保留。失敗は未実装の `todo!` によるもので、配布時に意図した状態。
 
 [シラバス](syllabus.md) / [スライド](materials/slides.md) / [講師ガイド](materials/instructor-guide.md) / [検証記録](materials/validation.md)
 
@@ -33,4 +34,4 @@ AIへ何を委ね、何を仕様と検証の基準として残すか。
 
 ## MDESとの接続
 
-[この回のManifest・Design・Evolve・Sustain](mdes.md)と[全体の監査](../../docs/mdes-alignment-audit.md)を参照する。教材の整備と実際の統合・リリースの適合は別に確認する。
+[この回の Manifest・Design・Evolve・Sustain](mdes.md)と[全体の監査](../../docs/mdes-alignment-audit.md)を参照する。用語は本文の中で説明している。

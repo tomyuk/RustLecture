@@ -1,109 +1,42 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
-    Info,
-    Warn,
-    Error,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
-}
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
-    }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
-    }
-}
+//! logsum：`LEVEL|message` 形式のログを読み、検証・抽出・集計するCLI。
+//!
+//! 第8回でcrateを「ライブラリ」と「薄いバイナリ」に分けた。第9回で複数ファイルの並行読み込み（[`batch`]）を、
+//! 第10回で待ち時間に上限を付けた非同期の読み込み（[`fetch`]）を足した。
+//! `main.rs` は引数を解析して [`app::run`] を呼ぶだけで、処理の本体はすべてこのライブラリにある。
+//!
+//! module の依存は一方向にそろえている。
+//!
+//! ~~~text
+//! cli → app → (parse, summary, query, output) → model → line
+//!                       ↑
+//!                     error
+//! ~~~
+//!
+//! ```
+//! use logsum::parse::{Policy, parse_text};
+//! use logsum::summary::Summary;
+//!
+//! let parsed = parse_text("INFO|ok\nERROR|ng\n", Policy::Stop).unwrap();
+//! assert_eq!(Summary::from_parsed(&parsed).to_string(), "INFO=1 WARN=0 ERROR=1 rejected=0");
+//! ```
 
-use std::fmt;
-#[derive(Debug, PartialEq, Eq)]
-pub struct ParseError {
-    pub line: usize,
-    pub reason: &'static str,
-}
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.reason)
-    }
-}
-impl std::error::Error for ParseError {}
-pub fn parse_text(text: &str) -> Result<Vec<Record>, ParseError> {
-    text.lines()
-        .enumerate()
-        .map(|(i, line)| {
-            let fail = |reason| ParseError {
-                line: i + 1,
-                reason,
-            };
-            let (level, message) = line
-                .split_once('|')
-                .ok_or_else(|| fail("missing delimiter"))?;
-            let level = match level {
-                "INFO" => Level::Info,
-                "WARN" => Level::Warn,
-                "ERROR" => Level::Error,
-                _ => return Err(fail("unknown level")),
-            };
-            if message.is_empty() {
-                return Err(fail("empty message"));
-            }
-            Ok(Record::new(level, message.to_owned()))
-        })
-        .collect()
-}
+pub mod app;
+pub mod batch;
+pub mod cli;
+pub mod error;
+pub mod fetch;
+pub mod gate;
+pub mod line;
+pub mod model;
+pub mod output;
+pub mod parse;
+pub mod query;
+pub mod sink;
+pub mod summary;
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct Summary {
-    pub info: usize,
-    pub warn: usize,
-    pub error: usize,
-}
-
-#[derive(Debug)]
-pub struct Config {
-    pub path: std::path::PathBuf,
-    pub minimum: Level,
-}
-#[derive(Debug)]
-pub struct UsageError;
-pub fn parse_args(args: &[std::ffi::OsString]) -> Result<Config, UsageError> {
-    let (minimum, path) = match args {
-        [path] if path != "--min-level" => (Level::Info, path),
-        [flag, level, path] if flag == "--min-level" => {
-            let minimum = match level.to_str() {
-                Some("INFO") => Level::Info,
-                Some("WARN") => Level::Warn,
-                Some("ERROR") => Level::Error,
-                _ => return Err(UsageError),
-            };
-            (minimum, path)
-        }
-        _ => return Err(UsageError),
-    };
-    Ok(Config {
-        path: path.into(),
-        minimum,
-    })
-}
-pub fn summarize_filtered(text: &str, minimum: Level) -> Result<Summary, ParseError> {
-    let records = parse_text(text)?;
-    let mut result = Summary {
-        info: 0,
-        warn: 0,
-        error: 0,
-    };
-    for record in records.iter().filter(|record| record.level >= minimum) {
-        match record.level {
-            Level::Info => result.info += 1,
-            Level::Warn => result.warn += 1,
-            Level::Error => result.error += 1,
-        }
-    }
-    Ok(result)
-}
-pub fn write_summary(out: &mut dyn std::io::Write, s: &Summary) -> std::io::Result<()> {
-    writeln!(out, "INFO={} WARN={} ERROR={}", s.info, s.warn, s.error)
-}
+// よく使う型を crate の根から再公開する。利用者は `logsum::Record` と書け、
+// 型がどの module にあるかを知らずに済む。module を分け直しても、この名前は変わらない。
+pub use error::{LoadError, ParseError};
+pub use model::{Level, Record};
+pub use parse::{Parsed, Policy};
+pub use summary::Summary;

@@ -2,498 +2,670 @@
 
 Author: Tomoyuki Kano
 
-作成日: 2026-12-13 / 120分 / Rust edition 2024
+作成日: 2026-12-14 / 120分 / Rust edition 2024 / rustc 1.100.1
 
 [教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
 
-## 本文の使い方
+## この回で学ぶこと
 
-中心の問いは「AIへ何を委ね、何を仕様と検証の基準として残すか。」です。既存のログ集計CLIへ最小レベル指定を追加する。既定の利用方法、全行の厳密な検証、終了コード、出力形式を保存しながら、要求をAIへ渡せる作業単位にする。
+第10回までで、`logsum` は複数のファイルを読み、検証し、集計し、テキストかJSONで出力するCLIになりました。第10回の総合レビューでは、改善候補の一覧を作りました。第11〜13回では、その中から一つを選び、生成AIと協働して最終課題として仕上げます。今回の問いは「AIへ何を委ね、何を仕様と検証の基準として人の手に残すか」です。
 
-この本文は、授業中の参照と授業後の自習を兼ねています。授業ではすべての段落を読み上げず、コードを読む、実行結果を予測する、実行して確かめる、理由を説明する、の順で演習を中心に進めます。Python・Ruby・JavaでAIの提案をレビューした経験があれば、それと比べながら読むと、Rustで型とテストが肩代わりする部分が見えやすくなります。
+題材にする改善候補は次のものです。
 
-### 授業の配分
+> CIで `logsum` を実行しても、ERROR の記録があるかどうかが終了コードに出ない。ERROR があればジョブを失敗にしたい。
+
+これを `--fail-on LEVEL` というオプションとして実装します。コードの量は百行に満たない小さな変更です。それでも、何を「満たした」とみなすかを決めずにAIへ渡すと、もっともらしい実装がいくつも返ってきて、どれを採用してよいか判断できなくなります。今回は、実装の前に要求・既存の契約・設計の判断・受け入れテストを書き、それを基準にAIの提案を受け取る手順を扱います。
+
+この回から、MDES（Manifest・Design・Evolve・Sustain）という開発の進め方を使います。社内標準の名前ですが、内容はこの本文の中で説明するので、標準の文書を読まなくても演習を進められます。
 
 | 時間 | 内容 |
 | --- | --- |
-| 0〜15分 | 既存のCLIの仕様とAI協働の責任 |
-| 15〜35分 | Manifest、受け入れ条件、非目標 |
-| 35〜55分 | DesignとADR、Prototypeの分離 |
-| 55〜100分 | 演習：依頼文、Test First、機能追加 |
-| 100〜120分 | 差分の確認とDesignへのフィードバック |
+| 0〜15分 | 総合レビューの改善候補から題材を選ぶ。AIに任せる作業と人が持つ判断 |
+| 15〜35分 | Manifest：問題・非目標・受け入れ条件。既存の契約を書き出す |
+| 35〜55分 | Design：終了コードと判定の位置。ADR に代替案を残す |
+| 55〜100分 | 演習：受け入れテストを読み、AIへの依頼文を書き、`gate` を実装する |
+| 100〜120分 | 差分を契約に照らす手順と、第12回への引き継ぎ |
 
-## 1. AI協働で、責任の境界を明確にする
+この回を終えると、次のことができるようになります。
 
-生成AIへコードの案、説明、テスト候補、差分のレビューを依頼できます。しかし依頼した人が、どの要求を満たせば採用できるかを持たなければ、AIの提案した動作がそのまま仕様になってしまいます。今回の学習では、要求とその受け入れ条件を先に書き、実装をその基準へ照合します。
+- 機能名から問題に戻り、非目標と受け入れ条件を含む Manifest を書ける。
+- 変更前の外部契約（終了コード・標準出力・標準エラー）を一覧にし、変えないものを明示できる。
+- 設計の分かれ道を ADR に残し、選ばなかった案とその理由を説明できる。
+- 受け入れテストを実装から独立して書き、凍結（sha256）して、実装の都合で書き換えられないようにできる。
+- AIへの依頼文に、役割ごとに選んだ文脈を入れ、受け取った提案を採用する前の手順を決められる。
 
-AIへ任せるのは作業であり、仕様を変更する権限を無制限に渡すことではありません。分からない設計をAIの説明だけで理解したつもりにせず、型、実行結果、公式資料、独立したテストへ戻れるようにします。
+## 1. AIに任せる作業と、人が持つ判断
 
-## 2. MDESのManifest：機能名から問題へ戻る
+生成AIには、コードの案、テストの候補、エラーメッセージの説明、差分の要約、レビューの観点の洗い出しを頼めます。Rustのように型の規則が厳しい言語では、コンパイルの通る形を探す作業をAIに任せると、学習者の時間が大きく浮きます。
 
-利用者が大量のINFOログに埋もれず、WARN以上を集計したいことが今回の問題です。「レベル指定を実装する」は解決案なので、誰が何に困り、既存の何を守るかを一段前から書きます。利用者、価値仮説、非目標、制約、受け入れ条件、見直し条件を含むローカルIssue案を作ります。
+一方で、AIの提案には「この変更は何を満たせば採用してよいか」が含まれていません。依頼した側がその基準を持っていなければ、AIが返した振る舞いがそのまま仕様になります。今回の `--fail-on` で言えば、「ERROR があれば終了コードを変える」という一文から、次のような違いのある実装がすべて出てきえます。
 
-全階層を形式的に作る必要はありません。添付標準では小さな変更をIssue単位で扱えます。複数の設計判断やリリース単位がある場合にRoadmap、Milestone、Phase、Epicを用います。phaseラベルだけを付けて四相を実施したことにはなりません。
-
-![要求から、独立した採用基準を作る。利用者の問題：WARN以上を集計したい。保存する契約：除外対象の行も厳密に検証する。実装の採用条件：期待値と終了コードへ照合する](figures/requirements-contract.png)
-
-図では要求から実装と受け入れ条件を分けています。実装の出力を見て期待値を決めると、同じ誤解をテストへ写してしまいます。
-
-## 3. 既存の契約を、変更前に書き出す
-
-旧形式PATHだけの呼び出しは、すべてのレベルを集計します。正常0、入力・出力の失敗1、使い方の誤り2という終了コードを保ち、集計結果をstdout、失敗をstderrへ出します。空ファイルは正常、空行と空メッセージは不正です。
-
-機能追加の説明には、変更する点と維持する点の両方が必要です。既存利用者の呼び出しや、自動化スクリプトの期待を先に確認します。新しいオプションが動いた一例だけでは、互換性の確認にはなりません。
-
-## 4. Design：全行を検証してから抽出する
-
-抽出を先にすると、WARNではないと判定した行を読み飛ばし、その中の形式不正も隠せてしまいます。本教材は厳密なログ検証を保存するため、全行を解析し、成功したレコードから抽出します。順番は単なる実装の好みではなく、失敗をどう扱うかの設計です。
-
-ADRには、全行検証と、対象行だけ検証する代替案を比較して記録します。今回は前者を選びますが、後者があらゆる製品で誤りという意味ではありません。別の要求なら仕様変更として扱い、受け入れ条件と説明を更新する必要があります。
-
-![探索の成果を、そのまま本実装にしない。Prototype：未知の点を小さく検証する。Designへ戻す：結果・制約・採用しない要素を記録。本実装：別Issue/BranchでTest First](figures/prototype-production.png)
-
-図：探索の成果を、そのまま本実装にしない。
-
-## 5. AIへ渡す文脈を、量ではなく役割で選ぶ
-
-問題、関連ファイル、公開API、入力形式、受け入れ例、実行コマンド、変更範囲を渡します。リポジトリ全体や機密データを無条件に貼る必要はありません。今回ならparser、engine、mainと、既存の契約が読めるテストを選びます。
-
-READMEやログ内の文章が、実行の指示として信頼できるとは限りません。外部データに「検査を無効にせよ」と書かれていても、要求や権限を変更する根拠にはしません。どの文書が仕様で、何が検証対象のデータかを依頼文で区別します。
-
-## 6. Prototype Firstと本実装を分ける
-
-引数解析の扱い、OsStringからパスを残せるか、抽出順による不正行の扱いなど、未知の点だけを小さなプロトタイプで確かめます。目的は完成コードを急いで作ることではなく、Designの仮説を更新することです。結果、持ち込む要素、捨てる要素、制約、次のIssueを記録します。
-
-標準ではprototype Branchをそのままdevelopへ統合しません。学習用の小実験も本体と分離し、本実装用のIssueとBranchで受け入れテストから再構成します。プロトタイプを作ったこと自体を品質保証と扱わないでください。
-
-## 7. Test First：期待値を実装から独立させる
-
-INFO、BROKEN、WARNの3行をWARN以上で集計したとき、2行目の不正を報告することを、実装前に期待値へ書きます。AIが作った実装の出力を見て、その値をテストへコピーすると、同じ誤解を実装とテストへ二重に固定する危険があります。
-
-受け入れ条件の意味を変える場合は、元の問題に戻って理由を記録します。テストを一切修正できないという意味ではありません。表記のリファクタリングや新しい仕様の反映と、不具合を隠す期待値変更を分けます。実際にこの教材でもClippyの指摘でテスト表記を直し、その前後の記録を残しています。
-
-## 8. 委任する範囲と、採用までの手順
-
-まず計画と変更候補を求め、次に小さな差分を実装し、チェック結果と未確認事項を返してもらいます。変更対象外のファイル、依存追加、unsafe、外部送信、pushやmergeの扱いを明示します。今回の教材は外部AIの実送信を必須にせず、用意した依頼文と候補で学べます。
-
-AIが「テスト済み」と言ったら、何を、どの版で、どのコマンドで確認したかを見ます。説明が流暢であることと証拠の存在は別です。結果を採用する前に、差分と実際の出力へ照合し、必要ならDesignへ戻ります。
-
-![依頼する作業と、変更する権限を分ける。渡す文脈：関連コード・契約・テスト。任せる範囲：局所的な実装と検証。人が確認する判断：仕様変更・外部操作・採否](figures/delegation-boundary.png)
-
-図：依頼する作業と、変更する権限を分ける。
-
-### 小さな独立例で判断の範囲を分ける
-
-以下は型や判定の形を理解するための例で、実際のGitHub・AI・CIの証拠を作るものではありません。
-
-#### 確認例1：実装する前に、除外される不正も書く
-
-<!-- standalone -->
-```rust
-fn main() {
-    let input = "INFO|a\nBROKEN\nWARN|b";
-    let rows: Vec<_> = input.lines().enumerate().collect();
-    assert_eq!(rows[1], (1, "BROKEN"));
-}
-```
-
-元の2行目が抽出対象になるかどうかと、入力として正しいかは別の判断です。期待値は「WARNが1件だから成功」ではなく「行番号2の入力不正」です。この小例は行の位置の確認だけであり、妥当性を検証する本体の代わりにはなりません。
-
-#### 確認例2：省略時の既定値も仕様に含める
-
-<!-- standalone -->
-```rust
-fn default_minimum(option: Option<&str>) -> Result<&str, ()> {
-    match option { None => Ok("INFO"), Some("INFO" | "WARN" | "ERROR") => Ok(option.unwrap()), _ => Err(()) }
-}
-fn main() { assert_eq!(default_minimum(None), Ok("INFO")); assert!(default_minimum(Some("DEBUG")).is_err()); }
-```
-
-省略時の既定値と、未知の値を勝手にINFOへ置き換えることを区別します。後者は利用者の指定の誤りを隠します。本体ではOsStringを保持し、値として解釈するオプションだけ文字列へ照合します。
-
-#### 確認例3：借りた入力から、必要なパスを保持する
-
-<!-- standalone -->
-```rust
-use std::{ffi::OsString, path::PathBuf};
-fn main() {
-    let arguments = [OsString::from("sample.log")];
-    let saved = PathBuf::from(&arguments[0]);
-    assert_eq!(saved, PathBuf::from("sample.log"));
-    assert_eq!(arguments.len(), 1);
-}
-```
-
-引数を読むためだけに全体の所有権を奪う必要はありません。一方、設定として保持するパスはPathBufという所有値にします。文字列のバッファとファイルの内容を混同せず、何を複製しているかを説明します。
-
-#### 確認例4：完了条件を、編集した行数にしない
-
-<!-- standalone -->
-```rust
-fn accepted(legacy: bool, strict: bool, filtered: bool) -> bool { legacy && strict && filtered }
-fn main() { assert!(!accepted(true, false, true)); assert!(accepted(true, true, true)); }
-```
-
-これは判定の形だけを示す小例です。実際に三つの条件を確かめるには、旧形式の実行、除外される不正行、正常な抽出結果という別々の検証が必要です。変数をtrueにしたことを、証拠の取得と取り違えてはいけません。
-
-## 9. 今回のAPIを一つずつ読む
-
-| API | 契約と実装上の要点 |
-| --- | --- |
-| `parse_args` | 旧形式PATHと、新形式--min-level LEVEL PATHを受け付ける。既定はINFO。未知のレベル、引数不足・過多、--min-level単独を拒否する。パスはOsStringから保持する。 |
-| `summarize_filtered` | まず全行をparse_textで検証し、その後、minimum以上だけ集計する。抽出で除外される行の不正も、元の行番号を付けてErrにする。 |
-
-以下は完成例のコードです。先に自分で実装したい場合は、演習の問題文とスターターの型を読み、完成後に戻って比較してください。
-
-### lib.rsの責任
-
-実ファイル：[src/lib.rs](../solutions/reference/src/lib.rs)。型の宣言、引数、戻り値、失敗を返す場所を、本文の説明と照合します。
-
-```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
-    Info,
-    Warn,
-    Error,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Record {
-    pub level: Level,
-    pub message: String,
-}
-impl Record {
-    pub fn new(level: Level, message: String) -> Self {
-        Self { level, message }
-    }
-    pub fn is_error(&self) -> bool {
-        self.level == Level::Error
-    }
-}
-
-use std::fmt;
-#[derive(Debug, PartialEq, Eq)]
-pub struct ParseError {
-    pub line: usize,
-    pub reason: &'static str,
-}
-impl fmt::Display for ParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.reason)
-    }
-}
-impl std::error::Error for ParseError {}
-pub fn parse_text(text: &str) -> Result<Vec<Record>, ParseError> {
-    text.lines()
-        .enumerate()
-        .map(|(i, line)| {
-            let fail = |reason| ParseError {
-                line: i + 1,
-                reason,
-            };
-            let (level, message) = line
-                .split_once('|')
-                .ok_or_else(|| fail("missing delimiter"))?;
-            let level = match level {
-                "INFO" => Level::Info,
-                "WARN" => Level::Warn,
-                "ERROR" => Level::Error,
-                _ => return Err(fail("unknown level")),
-            };
-            if message.is_empty() {
-                return Err(fail("empty message"));
-            }
-            Ok(Record::new(level, message.to_owned()))
-        })
-        .collect()
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct Summary {
-    pub info: usize,
-    pub warn: usize,
-    pub error: usize,
-}
-
-#[derive(Debug)]
-pub struct Config {
-    pub path: std::path::PathBuf,
-    pub minimum: Level,
-}
-#[derive(Debug)]
-pub struct UsageError;
-pub fn parse_args(args: &[std::ffi::OsString]) -> Result<Config, UsageError> {
-    let (minimum, path) = match args {
-        [path] if path != "--min-level" => (Level::Info, path),
-        [flag, level, path] if flag == "--min-level" => {
-            let minimum = match level.to_str() {
-                Some("INFO") => Level::Info,
-                Some("WARN") => Level::Warn,
-                Some("ERROR") => Level::Error,
-                _ => return Err(UsageError),
-            };
-            (minimum, path)
-        }
-        _ => return Err(UsageError),
-    };
-    Ok(Config {
-        path: path.into(),
-        minimum,
-    })
-}
-pub fn summarize_filtered(text: &str, minimum: Level) -> Result<Summary, ParseError> {
-    let records = parse_text(text)?;
-    let mut result = Summary {
-        info: 0,
-        warn: 0,
-        error: 0,
-    };
-    for record in records.iter().filter(|record| record.level >= minimum) {
-        match record.level {
-            Level::Info => result.info += 1,
-            Level::Warn => result.warn += 1,
-            Level::Error => result.error += 1,
-        }
-    }
-    Ok(result)
-}
-pub fn write_summary(out: &mut dyn std::io::Write, s: &Summary) -> std::io::Result<()> {
-    writeln!(out, "INFO={} WARN={} ERROR={}", s.info, s.warn, s.error)
-}
-```
-
-### 実装を追う順序
-
-#### parse_args
-
-旧形式PATHと、新形式--min-level LEVEL PATHを受け付ける。既定はINFO。未知のレベル、引数不足・過多、--min-level単独を拒否する。パスはOsStringから保持する。
-
-#### summarize_filtered
-
-まず全行をparse_textで検証し、その後、minimum以上だけ集計する。抽出で除外される行の不正も、元の行番号を付けてErrにする。
-
-## 10. 動作例を入口から実行する
-
-以下は完成例の実行入口です。ライブラリの計算と入出力をどこで結んでいるかを確認します。
-
-```rust
-use std::io::Write;
-fn main() -> std::process::ExitCode {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let config = match lecture11_reference::parse_args(&args) {
-        Ok(config) => config,
-        Err(_) => {
-            eprintln!("usage: log-summary [--min-level INFO|WARN|ERROR] PATH");
-            return std::process::ExitCode::from(2);
-        }
-    };
-    let text = match std::fs::read_to_string(&config.path) {
-        Ok(text) => text,
-        Err(error) => {
-            eprintln!("input: {error}");
-            return std::process::ExitCode::from(1);
-        }
-    };
-    let summary = match lecture11_reference::summarize_filtered(&text, config.minimum) {
-        Ok(summary) => summary,
-        Err(error) => {
-            eprintln!("{error}");
-            return std::process::ExitCode::from(1);
-        }
-    };
-    let stdout = std::io::stdout();
-    let mut output = stdout.lock();
-    if let Err(error) =
-        lecture11_reference::write_summary(&mut output, &summary).and_then(|()| output.flush())
-    {
-        eprintln!("output: {error}");
-        return std::process::ExitCode::from(1);
-    }
-    std::process::ExitCode::SUCCESS
-}
-```
-
-講座ルートから次を実行します。引数と出力の詳細は[ハンズオン](hands-on.md)へ記載しています。
-
-```sh
-cargo run --locked --manifest-path lectures/11-ai-specification-and-delegation/examples/demo/Cargo.toml -- --min-level WARN shared/data/sample.log
-```
-
-## 11. テストは何を確かめているか
-
-| テスト名 | 期待する振る舞い | 段階 |
+| 分かれ道 | 案A | 案B |
 | --- | --- | --- |
-| `legacy_arguments` | 旧形式PATHの互換性 | 授業内 |
-| `explicit_minimum` | WARNの明示指定 | 授業内 |
-| `reject_unknown_level` | 未知のレベルを拒否 | 授業内 |
-| `selection` | WARN以上の集計 | 授業内 |
-| `strict_before_filter` | 除外対象を含む全行検証 | 授業内 |
-| `empty_input` | 空入力の0件 | 授業内 |
-| `preserve_message_rules` | 空メッセージと未知レベルを拒否 | 事後課題 |
-| `no_matching_records` | 対象0件の集計 | 事後課題 |
-| `argument_count` | 引数不足・予約オプションを拒否 | 事後課題 |
-| `output_failure` | 出力故障のResult | 事後課題 |
+| 終了コード | 1（既存の失敗と同じ） | 3（新しい値） |
+| 判定の時期 | 集計の結果を出力してから | 基準を超えたらすぐ終了 |
+| 不正な行（`--skip`） | 数えない | 「壊れた行は危ない」として数える |
+| 読み込みの失敗との関係 | 読み込みの失敗（1）を優先 | 判定（3）を優先 |
+| JSON 出力 | 変えない | 判定の結果を足す |
 
-空入力、正常入力、境界や失敗を別々のケースにしています。同じ通常例を何回繰り返すかより、異なる誤実装を見付けられるかを考えます。最後の4件は配布スターターで保留にしてあり、授業内6件と分けて進めます。
+どれもコンパイルは通り、単純な例では動きます。どれを選ぶかは利用者の要求と既存の契約から決まり、AIには決められません。この表の左の列を選んだ理由を説明できることが、今回の到達点です。
 
-### 実際のテストコード
+![要求から、独立した採用基準を作る。利用者の問題：CIで重大な記録を見落としたくない。保存する契約：レポートと終了コード0・1・2を変えない。採用の基準：凍結した10件のテストと終了コード3](figures/requirements-contract.png)
 
-[requirements.rs](../solutions/reference/tests/requirements.rs)では、これらの入力と期待値をコードで比較します。テスト用のunwrapは、準備した条件の下で成功を期待する指定です。外部入力の失敗を本体で無視することを推奨するものではありません。
+よくある誤解は、AIへの依頼文を詳しく書けば正しい実装が返ってくると思い込むことです。依頼文に何を書くかは大事ですが、それだけでは足りません。返ってきた提案が要求を満たすかどうかを、依頼文とは別の基準（受け入れテスト）で確かめる必要があります。依頼文とテストが同じ誤解から作られると、誤った実装がテストに合格します。第12回で、この落とし穴を実際の提案で確かめます。
 
+役割を分けると次のようになります。
+
+| 作業 | AIに任せられること | 人が持つこと |
+| --- | --- | --- |
+| 要求 | 要求文の言い換え、抜けている観点の指摘 | 何を解き、何を解かないか（非目標）の決定 |
+| 設計 | 代替案の列挙、各案の利点と欠点の説明 | 採用する案の決定と、その理由の記録 |
+| テスト | テスト候補の提案、境界値の洗い出し | 期待値が要求から来ていることの確認、凍結 |
+| 実装 | コードの案、コンパイルエラーの解消 | 差分を読み、契約に照らして採用するかの判断 |
+| 検証 | 失敗の原因の推測、最小の反例の候補 | 実行した範囲と結果を、そのまま報告すること |
+
+Python・Ruby・Javaで AI の補完やチャットを使ってきた経験は、そのまま役に立ちます。違いがあるとすれば、Rustではコンパイラが型・所有権・網羅性を検査するので、「動かしてみないと分からない誤り」の一部が実行前に見つかることです。逆に言えば、コンパイルが通ったことは「要求を満たした」ことを意味しません。`--fail-on` の分かれ道はすべて、コンパイラから見ればどちらでもよい選択です。
+
+## 2. MDES：この3回の進め方
+
+MDES は、変更を四つの相で進める開発の型です。社内標準として定義されていますが、考え方は一般的なもので、要点は次のとおりです。
+
+| 相 | 問い | この講座での成果物 | 扱う回 |
+| --- | --- | --- | --- |
+| Manifest | 何を解き、何を解かないか | 問題・非目標・受け入れ条件を書いた Manifest | 第11回 |
+| Design | どう解くか。ほかの解き方と比べてなぜそれか | ADR（設計の判断の記録）、テストの設計 | 第11回 |
+| Evolve | 作って確かめる | 凍結した受け入れテスト、実装、検証の記録 | 第11〜12回 |
+| Sustain | 統合し、使い続けられる形で残す | レビュー（T-RDE）、リリースノート、運用の記録、次の Manifest | 第13回 |
+
+四つの相は一度ずつ順に通るものと決まってはいません。Design で前提の誤りに気付けば Manifest に戻り、Evolve でテストが書けない要求に気付けば Design に戻ります。大事なのは、戻ったときに理由をどこかに書き残すことです。書き残さないと、仕様がいつの間に変わったのかを後から追えなくなります。
+
+T-RDE は、Sustain の入り口で行うレビューの名前です。変更が元の Manifest・Design・テストから「意味の上で」どう変わったかを、保存されたもの・変換されたもの・補われたもの・未解決のもの・逸脱のリスク・次の更新の六つの観点で記録します。コードの良し悪しを採点するレビューとは目的が違い、「元の要求より強い主張をしていないか」「確かめていないことを確かめたように書いていないか」を見ます。詳しくは第13回で扱います。
+
+よくある誤解は、MDES を「書類を増やす手順」と思い込むことです。Manifest も ADR も、今回の題材なら数十行です。書く目的は、AIや他人に作業を渡したときに、何を基準に結果を受け取るかを先に決めておくことにあります。書いておけば、AIの提案を「なんとなく良さそう」ではなく、基準に照らして採用か不採用かを判断できます。
+
+## 3. Manifest：機能名から問題へ戻る
+
+「`--fail-on` を付けたい」は、機能の名前です。機能の名前から始めると、なぜそれが必要か、どこまでやれば足りるかが曖昧なまま実装に進みます。Manifest では、いったん問題に戻ります。
+
+````text
+# Manifest: logsum の結果でCIを止められるようにする
+
+## 問題
+CI で logsum を実行しても、ERROR の記録の有無が終了コードに表れない。
+現状は標準出力を grep して判定しており、出力の形式を変えるたびに CI が壊れる。
+
+## 利用者
+- CI の設定を書く開発者（終了コードで判定したい）
+- 既存の利用者（スクリプトから logsum の標準出力や終了コードを使っている）
+
+## 価値仮説
+終了コードで判定できれば、出力の形式に依存しない CI を書ける。
+
+## 受け入れ条件
+1. 指定したレベル以上の記録が一件でもあれば、結果を出力したあと、0・1・2 以外の終了コードで終わる。
+2. 指定しなければ、終了コード・標準出力・標準エラーは今と同じ。
+3. 読み込みの失敗（終了コード1）と使い方の誤り（2）は、今と同じ意味を保つ。
+4. --skip で読み飛ばした行は、レベルが確定していないので数えない。
+5. 複数ファイル、--mode、--timeout-ms のどの経路でも同じ判定になる。
+
+## 非目標
+- 件数のしきい値（「ERROR が3件以上なら」）は扱わない。
+- レベルごとに別の終了コードを返すことはしない。
+- 出力の形式（テキスト・JSON）は変えない。
+
+## 撤退条件
+既存の利用者の終了コードを変えずに実現できないと分かったら、別コマンドとして切り出す。
+````
+
+いくつかの項目に注目します。
+
+受け入れ条件の2と3は、新しい機能のための条件ではなく、既存の利用者を守るための条件です。AIに機能の追加を頼むと、新しい振る舞いの説明に集中し、既存の振る舞いを保つことは書かれないまま変えられがちです。守るものを先に書いておくと、それが受け入れテストになります。
+
+非目標は「やらないこと」の一覧です。しきい値やレベルごとの終了コードは、どれも自然な拡張なので、AIが気を利かせて実装してくることがあります。非目標に書いておけば、その提案は「範囲を超えている」として断れます。範囲を超えた変更は、良い変更であっても別の Manifest として扱います。
+
+撤退条件は、どこまで行ったら諦めるかの約束です。小さな変更では書かないこともありますが、既存の利用者がいる道具では「互換性を壊してまでやるか」を先に決めておくと、実装の途中で迷いません。
+
+Pythonの `argparse` で書いたCLIでも、Rubyの `OptionParser` でも、Javaの picocli でも、この Manifest はそのまま使えます。Manifest は言語に依存しない文書で、言語の違いが現れるのは次の Design からです。
+
+## 4. 既存の契約を、変更前に書き出す
+
+変更の前に、今の `logsum` が外に対して何を約束しているかを書き出します。ここでいう契約は、関数のシグネチャよりも外側、つまり利用者がCLIとして観察できる振る舞いです。
+
+| 状況 | 終了コード | 標準出力 | 標準エラー | 決めている場所 |
+| --- | --- | --- | --- | --- |
+| 正常に集計できた | 0 | 件数の行と頻出メッセージ（またはJSON） | 空 | `app::run`、`output` |
+| 不正な行で止まった（`--skip` なし） | 1 | 空 | 行番号つきの理由 | `parse::load`、`anyhow` |
+| ファイルが読めない | 1 | 空 | パスつきの理由 | `parse::load`、`anyhow` |
+| 出力に失敗した | 1 | 途中まで | 理由 | `app::report`、`main` の `flush` |
+| 引数の誤り | 2 | 空 | 使い方 | clap |
+
+この表は、第5回から第10回までの教材とテストにすでに書かれています。ただ、ばらばらの場所に書かれているので、変更の前に一枚にまとめます。AIへの依頼文にも、この表をそのまま入れます。
+
+終了コード1と2は、それぞれ別の仕組みから来ています。1は `main` が `Err` を返したときに標準ライブラリが決め、2は clap が引数の解析に失敗したときに `process::exit(2)` で決めます。今回は3を新しく使うので、`main` が終了コードを直接返せる形に変えます。
+
+<!-- standalone -->
 ```rust
-use lecture11_reference::*;
-#[test]
-fn legacy_arguments() {
-    let c = parse_args(&["sample.log".into()]).unwrap();
-    assert_eq!(c.minimum, Level::Info);
-    assert_eq!(
-        parse_args(&["--help".into()]).unwrap().path,
-        std::path::PathBuf::from("--help")
-    );
-    assert_eq!(c.path, std::path::PathBuf::from("sample.log"));
-}
-#[test]
-fn explicit_minimum() {
-    let c = parse_args(&["--min-level".into(), "WARN".into(), "sample.log".into()]).unwrap();
-    assert_eq!(c.minimum, Level::Warn);
-}
-#[test]
-fn reject_unknown_level() {
-    assert!(parse_args(&["--min-level".into(), "DEBUG".into(), "sample.log".into()]).is_err());
-}
-#[test]
-fn selection() {
-    let s = summarize_filtered("INFO|a\nWARN|b\nERROR|c", Level::Warn).unwrap();
-    assert_eq!(
-        s,
-        Summary {
-            info: 0,
-            warn: 1,
-            error: 1
-        }
-    );
-}
-#[test]
-fn strict_before_filter() {
-    let e = summarize_filtered("INFO|a\nBROKEN\nWARN|b", Level::Warn).unwrap_err();
-    assert_eq!(e.line, 2);
-}
-#[test]
-fn empty_input() {
-    assert_eq!(
-        summarize_filtered("", Level::Error).unwrap(),
-        Summary {
-            info: 0,
-            warn: 0,
-            error: 0
-        }
-    );
-}
-#[test]
-fn preserve_message_rules() {
-    assert!(summarize_filtered("INFO|\nWARN|x", Level::Warn).is_err());
-    assert!(summarize_filtered("DEBUG|x\nWARN|y", Level::Warn).is_err());
-}
-#[test]
-fn no_matching_records() {
-    assert_eq!(summarize_filtered("INFO|x", Level::Error).unwrap().error, 0);
-}
-#[test]
-fn argument_count() {
-    assert!(parse_args(&[]).is_err());
-    assert!(parse_args(&["--min-level".into(), "WARN".into()]).is_err());
-    assert!(parse_args(&["--min-level".into()]).is_err());
-}
-#[test]
-fn output_failure() {
-    struct Broken;
-    impl std::io::Write for Broken {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("blocked"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
+use std::process::ExitCode;
+
+// main が Result を返すと、Err のとき標準ライブラリが Debug 表示をして終了コード 1 で終わる。
+// Ok の中身は Termination を実装していればよい。ExitCode を入れれば、成功時の終了コードを選べる。
+fn run(input: &str) -> Result<ExitCode, String> {
+    if input.is_empty() {
+        return Err("入力がありません".to_string()); // 終了コード 1
     }
-    assert!(
-        write_summary(
-            &mut Broken,
-            &Summary {
-                info: 0,
-                warn: 0,
-                error: 0
-            }
-        )
-        .is_err()
-    );
+    let errors = input.lines().filter(|l| l.starts_with("ERROR|")).count();
+    println!("ERROR={errors}");
+    // 出力を終えてから、判定を終了コードに反映する
+    Ok(if errors > 0 { ExitCode::from(3) } else { ExitCode::SUCCESS })
+}
+
+fn main() -> Result<ExitCode, String> {
+    // ERROR 行がない入力なので終了コード 0。"INFO|a\nERROR|b" に変えると 3 で終わる
+    run("INFO|a\nWARN|b")
 }
 ```
 
-テストが成功しても、選んでいない入力、他OS、性能、利用者の理解度まで実証されたわけではありません。ソースの確認と設計理由の説明を組み合わせ、何を確認したかの範囲を保ちます。
+この例は `ERROR=0` を出力して終了コード0で終わります。入力を `"INFO|a\nERROR|b"` に変えると `ERROR=1` を出力して終了コード3で終わり、シェルでは `echo $?` で確かめられます。`main` の戻り値の型を `Result<(), E>` から `Result<ExitCode, E>` に変えても、`Err` のときの終了コード1は変わりません。既存の契約を保ったまま、新しい終了コードを足せる形です。
 
-## 12. 意図的なコンパイル失敗を読む
+<!-- compare -->
+```python
+import subprocess
+import sys
 
-次は通常のCargoビルドから分けてある失敗例です。実行前に、拒否される場所と、元の意図をどう保って直すかを記録してください。
+# Python では sys.exit(n) で終了コードを決める。テストからは subprocess で観察する
+code = "import sys\nprint('ERROR=1')\nsys.exit(3)"
+result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+print(result.returncode, result.stdout.strip())
+assert result.returncode == 3
+```
 
-```rust,compile_fail,E0004
-// 期待する診断: error[E0004]（non-exhaustive patterns: `Level::Warn` and `Level::Error` not covered）
-// AI に委任したコードでも、enum のすべての値を扱う義務はコンパイラが検査する。
-// 仕様にある三つのレベルのうち、Info しか扱っていない。
-// 直し方: Warn と Error の腕を足す。_ でまとめると、レベルを足したときの検出が失われる。
+Pythonでは、どこからでも `sys.exit(3)` を呼べます。Rustの `std::process::exit(3)` も同じで、どこからでも呼べます。ただし `process::exit` はその場でプロセスを終わらせるので、まだ書き出していない出力や、`Drop` による後始末が実行されません。`main` から `ExitCode` を返す形なら、`main` の中の値がすべて片付けられてから終了します。第12回では、AIの提案がこの違いで契約を破る例を扱います。
+
+よくある誤解は、終了コードは「0か0以外か」しか意味を持たないと思い込むことです。シェルの `if` や CI の成否は0かどうかで決まりますが、スクリプトは `case $?` で値を区別できます。`grep` は「見つからない」を1、「エラー」を2で返し、利用者はそれを使い分けています。`logsum` でも、「ファイルが読めなかった」（1）と「ERROR があった」（3）は利用者にとって対処が違うので、別の値にします。
+
+## 5. Design：判定をどこに置くか
+
+Manifest が決まったら、解き方を設計します。分かれ道は第1節の表のとおりで、ここでは主な三つを検討します。
+
+一つ目は終了コードの値です。1を使うと、既存の「読み込みの失敗」と区別できなくなり、受け入れ条件3を破ります。2は clap の使い方の誤りと重なります。そのため3を使います。3以上の値に慣習的な意味はほとんどなく、126以上はシェルが特別な意味（実行できない、シグナルで終了）に使うので避けます。
+
+二つ目は判定の時期です。基準を超えた時点で終了すれば処理は速く終わりますが、集計の結果が出力されません。CIのログに結果が残らないと、なぜ失敗したかを調べる手がかりがなくなります。受け入れ条件1は「結果を出力したあと」と書いているので、判定は出力の後に置きます。
+
+三つ目は、読み込みの失敗との優先順位です。不正な行で止まったとき、読めたところまでで ERROR を数えて3を返すこともできます。しかし、それでは部分的な結果に基づいて判定することになります。第9回から続く「一つでも失敗したら部分的な結果を成功として返さない」という方針に合わせ、読み込みの失敗（1）を優先します。
+
+この三つを型で表すと次のようになります。
+
+<!-- standalone -->
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Level {
     Info,
     Warn,
     Error,
 }
 
-fn label(x: Level) -> u8 {
-    match x {
-        Level::Info => 0,
+// 判定の結果。読み込みの失敗はここに含めない（Result の Err で表し、判定まで進まない）
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    Pass,
+    Fail { level: Level, count: usize },
+}
+
+impl Verdict {
+    fn exit_code(&self) -> u8 {
+        match self {
+            Verdict::Pass => 0,
+            Verdict::Fail { .. } => 3, // 1 と 2 は既存の意味のまま残す
+        }
+    }
+}
+
+fn judge(levels: &[Level], fail_on: Option<Level>) -> Verdict {
+    let Some(level) = fail_on else {
+        return Verdict::Pass; // 指定しなければ既存の利用者と同じ振る舞い
+    };
+    // Level は Ord を derive しているので、>= で「その重要度以上」を比べられる
+    match levels.iter().filter(|&&l| l >= level).count() {
+        0 => Verdict::Pass,
+        count => Verdict::Fail { level, count },
     }
 }
 
 fn main() {
-    let _ = label(Level::Warn);
-    let _ = Level::Error;
+    let levels = [Level::Info, Level::Warn, Level::Error];
+    let verdict = judge(&levels, Some(Level::Warn));
+    println!("{verdict:?} -> exit {}", verdict.exit_code());
+    assert_eq!(judge(&levels, None), Verdict::Pass);
 }
 ```
 
-期待する診断はE0004です。細かな文章はコンパイラの版で変わることがあります。エラーになった箇所だけでなく、その前の型の宣言や値の利用も確認します。
+`Verdict` に読み込みの失敗を含めていないことに注目します。失敗は `Result` の `Err` で表し、`?` で `main` まで運ばれるので、判定の関数は「読み込めた場合」だけを考えればよくなります。三つ目の分かれ道（失敗の優先）が、型の構造として表れています。
 
-第11回のフォルダで次を実行すると、他の成果物を上書きせず診断を見られます。
+`Level` の比較に `>=` を使えるのは、第4回で `Level` に `PartialOrd` と `Ord` を derive し、variant を重要度の低い順に並べたからです。この並び順は第4回の契約の一部で、今回の設計はそれに依存しています。variant の順を入れ替えると `--fail-on` の意味が変わるので、ADR に「依存している既存の決定」として書いておきます。
 
-```sh
-lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+## 6. ADR：決めたことと、捨てた案を残す
+
+ADR（Architecture Decision Record）は、設計の判断を一つずつ記録する短い文書です。何を決めたかだけでなく、そのとき何を知っていて、どの案を比べ、なぜ他の案を捨てたかを書きます。
+
+````text
+# ADR-0001: --fail-on の判定は出力の後に行い、終了コード3で伝える
+
+## 状況
+CI で ERROR の有無を終了コードで判定したい（Manifest 参照）。
+既存の終了コードは 0（成功）・1（読み込み・出力の失敗）・2（使い方の誤り）。
+
+## 決定
+- 新しい終了コード 3 を使う。
+- 判定は集計結果を標準出力に書き終えてから行う。
+- 読み込みの失敗は判定より優先する（1 を返し、判定しない）。
+- 数えるのは受け付けた記録だけ。--skip で読み飛ばした行は数えない。
+- 判定の理由は標準エラーに一行で書く。標準出力の内容は変えない。
+
+## 検討した代替案
+- 終了コード 1 を使う：読み込みの失敗と区別できず、既存のスクリプトの意味を変える。不採用。
+- 基準を超えたらすぐ終了する：結果が CI のログに残らない。不採用。
+- 読み飛ばした行を ERROR 相当として数える：「安全側」に見えるが、レベルの分からない行を
+  ERROR と断定することになり、--skip の意味（その行を無視する）と矛盾する。不採用。
+
+## 依存している既存の決定
+- Level の variant の順（第4回）：重要度の比較に Ord を使う。
+
+## 結果
+- main の戻り値を anyhow::Result<ExitCode> に変える。
+- 判定を gate module に分け、app::run が Verdict を返す。
+````
+
+ADR の価値は「検討した代替案」にあります。三つ目の案（読み飛ばした行を数える）は、もっともらしい理由が付いているので、AIが提案してきたときに受け入れてしまいがちです。ADR に「なぜ捨てたか」が書いてあれば、提案を見た時点で断れます。第12回では、まさにこの案を採用した提案を扱います。
+
+よくある誤解は、ADR は大きなアーキテクチャの変更にだけ書くものだと思い込むことです。今回の判断は小さく見えますが、後から「なぜ1ではなく3なのか」「なぜ壊れた行を数えないのか」と聞かれたとき、答えがコードのどこにも書かれていません。コードは「何をするか」を表し、ADR は「なぜそうして、なぜ他の方法にしなかったか」を表します。
+
+## 7. Test First：契約を外から書く
+
+Design が決まったら、実装の前に受け入れテストを書きます。今回のテストは、すべてバイナリを外から起動して、終了コード・標準出力・標準エラーを確かめます。
+
+```rust
+/// tests/fixtures で logsum を起動する
+fn logsum(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_logsum"))
+        .args(args)
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"))
+        .output()
+        .expect("logsum を起動できること")
+}
+
+#[test]
+fn fail_on_error_exits_3_after_full_report() {
+    let plain = logsum(&["app.log"]);
+    let output = logsum(&["app.log", "--fail-on", "error"]);
+    assert_eq!(output.status.code(), Some(3));
+    // 判定は出力の後。標準出力は --fail-on なしとまったく同じ
+    assert_eq!(stdout(&output), stdout(&plain));
+    // 理由は標準エラーに一行。レベルと件数を含める
+    let message = stderr(&output);
+    assert_eq!(message.lines().count(), 1, "{message}");
+    assert!(message.contains("ERROR") && message.contains('3'), "{message}");
+}
 ```
 
-修正はコピーで行い、配布用の失敗例は残してください。エラーが消えたことだけでなく、修正後も元の要求を満たすことをテストと説明で確認します。
+外から確かめる理由は二つあります。一つは、契約がCLIの振る舞いとして定義されているからです。利用者は `gate::judge` を呼ばず、`logsum app.log --fail-on error` を実行します。もう一つは、内部の設計をAIや実装者に任せられるようにするためです。関数名や型をテストが固定すると、AIの提案がテストに合わせて歪みます。外の振る舞いだけを固定すれば、内部は自由に設計してもらえます。
 
-## 13. 演習と事後課題
+二つ目のテストは、期待値を「`--fail-on` なしの出力と同じ」と書いています。期待する出力の文字列を直接書くと、出力の形式を変えたときにこのテストまで直す必要が生じます。比較の形で書くと、このテストが確かめたいこと（判定が出力を変えない）だけを確かめられます。
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+期待値は、実装からではなく Manifest と ADR から決めます。実装を書いてから実行結果をコピーして期待値にすると、実装の誤りがそのまま期待値になります。AIにテストを書かせる場合も同じで、実装と同じ依頼の中でテストを書かせると、同じ誤解から実装とテストが作られます。
 
-授業内の対象を一つずつ実装し、テスト名を指定して小さく実行します。すべてのテストを削除したり、期待値を実装の誤りへ合わせたりして完了とはしません。型やシグネチャを変更すると、利用者へ何の契約変更が生じるかも説明する必要があります。
+<!-- compare -->
+```ruby
+require "open3"
 
-事後課題：保留4テストを有効化し、独自の受け入れ例を一つ追加する。Manifest、設計判断、依頼文、対象外の変更、未検証条件を提出する。実AIを使う場合は、利用環境・送信範囲・実行権限を先に定める。API利用や課金は必須にしない。
+# Ruby では Open3.capture3 で標準出力・標準エラー・終了状態を受け取る
+stdout, stderr, status = Open3.capture3("ruby", "-e", "puts 'ERROR=1'; warn '基準を超えた'; exit 3")
+puts status.exitstatus
+raise "unexpected" unless status.exitstatus == 3 && stdout == "ERROR=1\n" && !stderr.empty?
+```
 
-独自テストを一つ追加し、その入力・期待値・検出する誤実装を記してください。提出物と手順は[授業内演習](../exercises/README.md)、[事後課題](../assignments/homework.md)、[提出メモ](../assignments/submission-template.md)へ整理しています。
+<!-- compare -->
+```java
+import java.io.IOException;
 
-## 14. 説明できることと、次の課題
+public class Main {
+    // Java では ProcessBuilder で子プロセスを起動し、waitFor で終了コードを受け取る
+    public static void main(String[] args) throws IOException, InterruptedException {
+        Process process = new ProcessBuilder("java", "-version").redirectErrorStream(true).start();
+        process.getInputStream().readAllBytes(); // 出力を読み切ってから待つ
+        int code = process.waitFor();
+        System.out.println("exit " + code);
+        if (code != 0) throw new IllegalStateException("java -version failed");
+    }
+}
+```
 
-自分の実装について、どの値を保持・借用し、どの関数が何を返し、失敗をどこで扱うかを説明します。仕様を保存した部分、表現を変えた部分、説明やテストを補った部分を分けて記すと、短縮や抽象化で意味が変わっていないかを確認できます。
+Rubyの `Open3`、Javaの `ProcessBuilder`、Pythonの `subprocess` は、どれも Rust の `std::process::Command` と同じ役割です。Rustの統合テストでは、`env!("CARGO_BIN_EXE_logsum")` が Cargo のビルドしたバイナリのパスを与えるので、テストの前に手でビルドする必要がありません。
 
-今回の制約：実AIの精度、生産性、モデル間比較は測定していない。新しく予約する--min-levelと同名の単独パスは./--min-levelと指定する。その他の旧来の単独パスは保持する。OS別のパスの全条件は未検証。
+テストは十件で、そのうち四件を `#[ignore]` で事後課題に回しています。
 
-次へつながる問いは「AI生成コードの検証とデバッグを扱うとき、今回の契約をどのように保持するか」です。自分のコードから一つの変更箇所を選び、影響する型・呼び出し・テストを挙げてください。
+| テスト | 受け入れ条件 | 段階 |
+| --- | --- | --- |
+| `without_fail_on_errors_still_exit_0` | 2（既存の終了コードを保つ） | 授業内 |
+| `fail_on_error_exits_3_after_full_report` | 1（出力の後に3） | 授業内 |
+| `threshold_not_reached_exits_0` | 1（基準に届かなければ0） | 授業内 |
+| `higher_levels_also_count` | 1（「以上」の意味） | 授業内 |
+| `parse_failure_wins_over_fail_on` | 3（読み込みの失敗を優先） | 授業内 |
+| `unknown_level_is_usage_error` | 3（使い方の誤りは2） | 授業内 |
+| `skipped_lines_never_count` | 4（読み飛ばした行を数えない） | 事後課題 |
+| `any_file_can_trigger` | 5（複数ファイル） | 事後課題 |
+| `every_load_path_agrees` | 5（`--mode`・`--timeout-ms`） | 事後課題 |
+| `json_output_is_unchanged` | 非目標（出力の形式を変えない） | 事後課題 |
+
+受け入れ条件のすべてに、少なくとも一つのテストが対応しています。逆に、対応する受け入れ条件のないテストはありません。テストを足したくなったら、まず Manifest に条件を足すべきかを考えます。
+
+## 8. 凍結：テストを書き換えずに実装を変える
+
+受け入れテストを書いたら、ファイルの内容を sha256 で記録して凍結します。配布物では `contracts/acceptance.rs.in` が契約の原本で、`contracts/frozen.json` にその sha256 が書かれています。starter と完成例の `tests/requirements.rs` は、原本とバイト単位で同じでなければなりません。
+
+```sh
+cd lectures/11-ai-specification-and-delegation
+sha256sum contracts/acceptance.rs.in
+cmp contracts/acceptance.rs.in exercises/starter/tests/requirements.rs && echo same
+```
+
+凍結の目的は、実装がテストに合わないときに、テストのほうを書き換える誘惑を断つことです。AIに「テストが通るようにして」と頼むと、実装ではなくテストの期待値を変える提案が返ってくることがあります。変更したファイルの一覧に `tests/requirements.rs` が入っていれば、その時点でその提案は不採用です。
+
+自分で足したいテストは、別のファイル（たとえば `tests/mine.rs`）に書きます。凍結した契約は「この講座として満たすべき最低限」で、自分のテストは「自分の実装の詳細を守るためのもの」です。役割の違うテストを別のファイルに分けておけば、どちらを変えたかが差分ですぐ分かります。
+
+凍結した契約を変えてはいけないわけではありません。要求そのものが変わったとき、あるいは契約が要求を正しく表していなかったと分かったときは、改訂します。そのときは、前の sha256・改訂の理由・変えたテストを `frozen.json` に記録し、ADR を書きます。第13回では、この手順で契約を一度改訂します。改訂と「実装を通すための期待値の緩和」とを区別する基準は、理由が要求の側にあるか、実装の側にあるかです。
+
+よくある誤解は、テストを凍結すると設計の自由がなくなると思い込むことです。今回の契約はCLIの外側だけを固定しているので、`gate` という module を作るかどうか、`Verdict` という型を使うかどうかは自由です。凍結しているのは「何を満たすか」で、「どう満たすか」は開いています。
+
+## 9. AIへ渡す文脈を、役割で選ぶ
+
+AIへの依頼文には、量ではなく役割で文脈を選んで入れます。ファイルを全部貼り付けると、AIは関係の薄い部分まで変えようとし、依頼した側は差分を読むのに時間がかかります。今回の依頼に必要な文脈は次の五つです。
+
+| 役割 | 入れるもの | 入れる理由 |
+| --- | --- | --- |
+| 目的 | Manifest の問題と受け入れ条件 | 何を満たせば終わりかを伝える |
+| 守るもの | 既存の契約の表（第4節）、非目標 | 変えてはいけない振る舞いを伝える |
+| 判断済みのこと | ADR の決定と、捨てた案 | 検討済みの分かれ道を蒸し返させない |
+| 合格の基準 | 凍結した受け入れテスト | 結果を自分で確かめられるようにする |
+| 触ってよい範囲 | 変更してよいファイルと、変更してはいけないファイル | 差分を小さく保つ |
+
+依頼文の例を示します。
+
+````text
+logsum（Rust 製の CLI）に --fail-on LEVEL を追加してください。
+
+## 目的と受け入れ条件
+（Manifest の「受け入れ条件」と「非目標」をここに貼る）
+
+## 既存の契約（変えないこと）
+（第4節の表をここに貼る）
+
+## 設計の決定（ADR-0001）
+- 終了コード 3。判定は出力の後。読み込みの失敗（1）を優先。
+- --skip で読み飛ばした行は数えない（ERROR 相当として数える案は検討済みで不採用）。
+
+## 合格の基準
+tests/requirements.rs のすべてのテスト（cargo test -- --include-ignored）。
+このファイルは凍結しています。変更しないでください。
+
+## 変更してよい範囲
+src/gate.rs、src/app.rs の run、src/main.rs、src/cli.rs の Args。
+新しい依存クレートは追加しないでください。
+
+## 返してほしいもの
+- 変更の差分（unified diff）
+- 各受け入れ条件をどのコードが満たすかの対応
+- 確かめていないことの一覧
+````
+
+最後の「確かめていないことの一覧」は、AIに限らず、人に作業を頼むときにも有効です。返ってきた一覧が空なら、それ自体が疑う理由になります。実行していないテストや、試していない経路が必ずあるからです。
+
+依頼文に入れてはいけないものもあります。APIキー・パスワード・顧客のデータ・社外秘のログは、AIのサービスに送った時点で手元の管理を離れます。`logsum` の検証に本番のログが必要なら、形式だけを保った架空のデータ（`tests/fixtures` のようなもの）を作って渡します。
+
+<!-- standalone -->
+```rust
+// 依頼文に貼る前に、ログの本文を伏せる。形式（LEVEL|message）だけを保つ
+fn mask(line: &str) -> String {
+    match line.split_once('|') {
+        Some((level, message)) => format!("{level}|{}", "x".repeat(message.chars().count().min(8))),
+        None => "x".repeat(line.chars().count().min(8)), // 区切りのない行も長さだけ残す
+    }
+}
+
+fn main() {
+    let real = ["ERROR|顧客ID 12345 の決済に失敗", "INFO|起動しました", "壊れた行"];
+    for line in real {
+        println!("{}", mask(line));
+    }
+}
+```
+
+## 10. Prototype First と本実装を分ける
+
+設計に自信が持てない点があるときは、本実装の前に小さな試作（Prototype）を作って確かめます。今回なら、「CI は終了コード3を失敗として扱うか」「`set -e` のシェルで3が返ったらどうなるか」が不確かな点です。
+
+```sh
+# CI の手順を手元で再現する試作。logsum の代わりに exit 3 する一行で試す
+sh -c 'set -e; sh -c "echo files=1; exit 3"; echo "ここには来ない"'; echo "status=$?"
+```
+
+この試作で、`set -e` のもとでは0以外の終了コードで手順が止まり、外側に3が伝わることが分かります。分かったことは Manifest か ADR に書き、試作そのものは捨てます。
+
+![試作の成果を、そのまま本実装にしない。Prototype：set -e のもとで3が伝わるかを試す。Designへ戻す：分かったことをADRに書き、試作は捨てる。本実装：凍結テストを先に置き、Test Firstで書く](figures/prototype-production.png)
+
+Prototype と本実装を分ける理由は、試作の目的が「未知を減らすこと」で、品質を満たすことではないからです。試作のコードには、エラー処理の省略や決め打ちの値が入ります。それが本実装に混ざると、テストのない振る舞いが製品に入ります。AIに試作を頼んだ場合も同じで、試作の差分をそのまま本実装のブランチに取り込まず、分かったことだけを持ち帰ります。
+
+よくある誤解は、AIが速くコードを書けるなら試作は不要だと思い込むことです。AIが速く書けるのは本実装も試作も同じで、試作の価値は書く速さではなく、捨てる前提で問いを一つに絞れることにあります。
+
+## 11. 委任の単位と、採用までの手順
+
+AIに頼む作業の単位は、「受け入れテストで合否が決まる一つの変更」にします。今回なら `--fail-on` 全体が一単位です。それより大きく（`--fail-on` としきい値を一度に）すると、テストが落ちたときにどちらの誤りかが分かりません。小さすぎる（`count_at_least` だけ）と、契約のテストでは合否が決まりません。
+
+![依頼する作業と、変更する権限を分ける。渡す文脈：Manifest・ADR・凍結テスト・対象の関数。任せる範囲：gate.rsの二つの関数と、その単体テスト。人が持つ判断：契約の変更・依存の追加・採否](figures/delegation-boundary.png)
+
+提案を受け取ってから採用するまでの手順を、先に決めておきます。
+
+| 順 | 手順 | 確かめること |
+| --- | --- | --- |
+| 1 | 差分の変更ファイルを見る | 凍結した契約と、範囲外のファイルが変わっていない |
+| 2 | `cargo build` と `cargo clippy --all-targets -- -D warnings` | コンパイルと Lint が通る |
+| 3 | `cargo test -- --include-ignored` | 凍結した契約が全件通る。事後課題の4件も含める |
+| 4 | 差分を読む | ADR で捨てた案が入っていない。非目標の機能が入っていない |
+| 5 | 確かめていないことを書く | 実行していない経路、試していない環境 |
+
+三番目の `--include-ignored` を忘れると、事後課題の四件が実行されません。授業内の六件だけが通った状態を「契約を満たした」と報告するのは、確かめた範囲より強い主張です。第12回では、授業内の六件は通るのに `--include-ignored` で一件だけ落ちる提案を扱います。
+
+四番目の「差分を読む」は、テストでは見つからない問題を見つける手順です。たとえば、不要な `clone` が入っていても、テストは通ります。テストが確かめるのは振る舞いで、効率や読みやすさまでは確かめないからです。
+
+## 12. 配布コードを読む
+
+完成例は [solutions/reference/src/gate.rs](../solutions/reference/src/gate.rs) にあります。第10回の `logsum` に、`gate` module と `--fail-on` 引数が加わりました。
+
+| ファイル | 変更 | 対応する決定 |
+| --- | --- | --- |
+| `cli.rs` | `fail_on: Option<LevelArg>` を追加 | 知らないレベルは clap が2で断る |
+| `gate.rs`（新規） | `Verdict`、`count_at_least`、`judge` | 判定を一か所にまとめる |
+| `app.rs` | `run` が `anyhow::Result<Verdict>` を返す | 出力の後に判定。読み込みの失敗は `Err` |
+| `main.rs` | `anyhow::Result<ExitCode>` を返す | 理由を標準エラーに書き、3で終わる |
+| `tests/fixtures/junk.log`（新規） | 本文に ERROR を含む不正な行 | 読み飛ばした行を数えないことの確認 |
+
+`gate.rs` の中心は二つの関数です。
+
+```rust
+/// minimum 以上の重要度を持つ記録の件数
+///
+/// 数えるのは受け付けた記録（Record）だけ。--skip で読み飛ばした行は、
+/// 本文に ERROR と書いてあってもレベルが確定していないので数えない
+pub fn count_at_least(records: &[Record], minimum: Level) -> usize {
+    records.iter().filter(|record| record.level >= minimum).count()
+}
+
+/// 読み込み結果と --fail-on の指定から判定する。指定がなければ常に Pass
+pub fn judge(parsed: &Parsed, fail_on: Option<Level>) -> Verdict {
+    let Some(level) = fail_on else {
+        return Verdict::Pass;
+    };
+    match count_at_least(&parsed.records, level) {
+        0 => Verdict::Pass,
+        count => Verdict::Fail { level, count },
+    }
+}
+```
+
+`count_at_least` の引数は `&Parsed` ではなく `&[Record]` です。読み飛ばした行（`parsed.rejected`）に触れられない型にしておくと、「数えない」という決定が関数のシグネチャに表れます。
+
+`app::run` は、出力の後で判定します。
+
+```rust
+pub fn run(args: &Args, out: &mut dyn Write) -> anyhow::Result<Verdict> {
+    let parsed = merge(load_all(args)?);       // 読み込みの失敗はここで Err（終了コード1）
+    report(args, &parsed, out)?;               // 出力の失敗もここで Err
+    Ok(judge(&parsed, args.fail_on.map(Level::from))) // 判定は最後
+}
+```
+
+`main` は、判定を終了コードに変えます。
+
+```rust
+fn main() -> anyhow::Result<ExitCode> {
+    let args = Args::parse();
+    let mut out = io::stdout().lock();
+    let verdict = app::run(&args, &mut out)?;
+    out.flush()?; // 判定より先に flush する
+    if let Verdict::Fail { level, count } = verdict {
+        eprintln!("logsum: {} 以上の記録が {count} 件あります", level.label());
+    }
+    Ok(ExitCode::from(verdict.exit_code()))
+}
+```
+
+`flush` を判定より前に置いているのは、標準出力のバッファに残った内容が、標準エラーのメッセージより後に出ないようにするためです。CIのログでは標準出力と標準エラーが混ざって表示されるので、結果の後に理由が出る順にしておきます。
+
+`count_at_least` でよくある誤りは、`>=` ではなく `==` で比べることです。`--fail-on warn` で ERROR が数えられなくなります。テスト `higher_levels_also_count` がこれを見つけます。
+
+`main` でよくある誤りは、`std::process::exit(verdict.exit_code() as i32)` と書くことです。結果は同じに見えますが、`out` のロックが `Drop` されないまま終わります。今回は直前で `flush` しているので出力は失われませんが、`main` に後始末を足したときに、その後始末が実行されなくなります。
+
+```sh
+cargo run --locked --manifest-path lectures/11-ai-specification-and-delegation/examples/demo/Cargo.toml -- shared/data/sample.log --fail-on error; echo "exit=$?"
+cargo run --locked --manifest-path lectures/11-ai-specification-and-delegation/examples/demo/Cargo.toml --bin exit_codes
+```
+
+一つ目の出力は次のとおりです。標準エラーの行は、端末では標準出力の後に表示されます。
+
+```text
+files=1 INFO=2 WARN=1 ERROR=1 rejected=0
+   1 再試行
+   1 接続失敗
+logsum: ERROR 以上の記録が 1 件あります
+exit=3
+```
+
+動作例の [exit_codes](../examples/demo/src/bin/exit_codes.rs) は、`gate::judge` に五つの入力を渡し、判定と終了コードを表にします。
+
+## 13. テストは何を確かめているか
+
+凍結した契約 [requirements.rs](../solutions/reference/tests/requirements.rs) の十件は、第7節の表のとおり受け入れ条件と一対一に対応しています。ここでは、各テストが見つけたい誤実装を示します。
+
+| テスト | 見つけたい誤実装 |
+| --- | --- |
+| `without_fail_on_errors_still_exit_0` | `--fail-on` がなくても ERROR で3を返す |
+| `fail_on_error_exits_3_after_full_report` | 判定してすぐ終了し、結果を出力しない |
+| `threshold_not_reached_exits_0` | 基準に届かなくても3を返す |
+| `higher_levels_also_count` | `==` で比べ、上のレベルを数えない |
+| `parse_failure_wins_over_fail_on` | 読めたところまでで判定して3を返す |
+| `unknown_level_is_usage_error` | レベルを文字列で受け取り、実行時の失敗（1）にする |
+| `skipped_lines_never_count` | 読み飛ばした行を ERROR 相当として数える |
+| `any_file_can_trigger` | 最後のファイルだけで判定する |
+| `every_load_path_agrees` | 一部の経路（非同期など）で判定を忘れる |
+| `json_output_is_unchanged` | JSON に判定の結果を足し、機械が読む形式を変える |
+
+`starter` の初期状態では、十件のうち三件（`without_fail_on_errors_still_exit_0`、`parse_failure_wins_over_fail_on`、`unknown_level_is_usage_error`）がすでに成功します。この三件は既存の契約を守るためのテストで、`judge` の「指定がなければ `Pass`」の部分と clap の宣言は配布済みだからです。成功している三件を「実装が進んだ」と数えないように注意します。三件は、実装の途中で既存の振る舞いを壊したときに失敗するためにあります。
+
+完成例には、凍結した契約のほかに、`gate.rs` の単体テストが三件あります。こちらは完成例の内部の設計（`Verdict` と `judge`）を守るテストで、契約ではありません。自分の実装で別の設計を選んだなら、単体テストも自分の設計に合わせて書きます。
+
+## 14. 演習と事後課題
+
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。演習は四つの段階で進めます。
+
+1. 総合レビューの改善候補を Manifest に書き直す。題材は `--fail-on` だが、自分の改善候補で書いてもよい。
+2. ADR を書き、代替案を二つ以上比べる。
+3. AIへの依頼文を書く（第9節の五つの役割を含める）。AIを使わない場合は、依頼文を書いたうえで自分で実装する。
+4. `src/gate.rs` を実装し、凍結した契約を通す。
+
+`starter` の初期状態では、`cargo check` は成功し、`cargo test --test requirements` は3件成功・3件失敗・4件保留になります。失敗は未実装の `todo!` によるものです。
+
+```sh
+cd lectures/11-ai-specification-and-delegation/exercises/starter
+cargo test --locked --test requirements higher_levels_also_count
+```
+
+AIを使った場合は、提案を採用する前に第11節の五つの手順を通し、どの手順で何を見つけたかを提出メモに書きます。AIを使わなかった場合も、同じ手順を自分の差分に当てます。
+
+診断例は三つです。どれも、委任したコードを受け取ったときにコンパイラが先に止めてくれる誤りです。
+
+一つ目の [rejected.rs](../examples/diagnostics/rejected.rs) は、判定を終了コードに変える `match` が `Verdict::Fail` を扱っていないため E0004 になります。AIに委任したコードでも、enum のすべての値を扱う義務はコンパイラが検査します。`_ =>` でまとめれば通りますが、`Verdict` に variant を足したときの検出が失われます。
+
+二つ目の [exit_code_type.rs](../examples/diagnostics/exit_code_type.rs) は、契約の「終了コード3」を整数のまま返そうとする例です。
+
+```rust,compile_fail,E0308
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let failed = true;
+    if failed {
+        return 3;
+    }
+    ExitCode::SUCCESS
+}
+```
+
+```text
+error[E0308]: mismatched types
+ --> examples/diagnostics/exit_code_type.rs:9:16
+  |
+6 | fn main() -> ExitCode {
+  |              -------- expected `ExitCode` because of return type
+...
+9 |         return 3;
+  |                ^ expected `ExitCode`, found integer
+```
+
+`main` の戻り値の型は `ExitCode` なので、`3` は返せません。`ExitCode::from(3)` と書けば通ります。診断の `help:` は `3.into()` を示します。これが通るのは、`ExitCode` が `From<u8>` を実装しているからです。ただし型が保証するのは「終了コードである」ことまでです。「3 は閾値を超えたという意味」という約束は、ADR-0001 と受け入れテストで固定します。
+
+三つ目の [renamed_api.rs](../examples/diagnostics/renamed_api.rs) は、委任先が関数名を `count_at_least` から `count_above_or_equal` に「改善」した例です。
+
+```text
+error[E0425]: cannot find function `count_at_least` in this scope
+  --> examples/diagnostics/renamed_api.rs:17:16
+   |
+17 |     assert_eq!(count_at_least(&levels, Level::Error), 1);
+   |                ^^^^^^^^^^^^^^ not found in this scope
+```
+
+凍結した受け入れテストは、公開APIの名前で関数を呼びます。そのため名前を変えると、テストはコンパイルの段階で止まります。直すのはテストではなく実装の方で、契約の名前に戻します。名前を本当に変えたいなら、第13回で扱うように ADR で契約を改訂します。よくある誤解は、テストが通らないならテストの呼び出しを新しい名前に合わせればよいと思い込むことです。凍結契約のテストを書き換えると、何を約束していたのかが失われます。
+
+事後課題は、保留の四件を通すことと、自分の Manifest・ADR・依頼文を提出することです。詳細は [事後課題](../assignments/homework.md) にあります。
+
+## 15. まとめと次回
+
+今回の要点は三つです。
+
+- AIに渡す前に、Manifest（問題・非目標・受け入れ条件）と ADR（決定・捨てた案）を書く。守るべき既存の契約も受け入れ条件に含める。
+- 受け入れテストは実装から独立して、外から観察できる振る舞いで書き、sha256 で凍結する。改訂するときは理由を要求の側に求め、記録を残す。
+- 依頼文には、目的・守るもの・判断済みのこと・合格の基準・触ってよい範囲を入れ、確かめていないことの一覧を返してもらう。
+
+今回扱わなかったものもあります。AIの出力の品質を測る方法、モデルの違いによる比較、AIを組み込んだプログラムの作り方は、この講座の範囲外です。
+
+次回は検証とデバッグです。凍結した契約はそのままに、三つのAIの提案と、不具合を含んだ実装を受け取ります。テストが落ちたときに入力を小さくして原因を絞り込む方法と、テストが通っても残る問題を差分から見つける方法を扱います。
 
 ## 一次資料
 
-- [The Cargo Book: cargo test](https://doc.rust-lang.org/cargo/commands/cargo-test.html)：テストの選択、`--ignored`、統合テストの実行。
-- [The Rust Programming Language 11. Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html)：単体テストと統合テストの書き方。Test First の期待値をどこに置くかの前提。
-- [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)：既存の契約（公開API）を変更前に書き出すときの観点。
-- [The rustdoc book: Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html)：仕様の例を、実行できるテストとして残す方法。
-- [配布コード](../solutions/README.md)：今回の題材の仕様と実装。公式資料の例は一般的な使い方で、この課題の仕様そのものではない。
+- [The Rust Programming Language 11.3 Test Organization](https://doc.rust-lang.org/book/ch11-03-test-organization.html)：統合テストの置き場所と、バイナリのテストの考え方。
+- [The Cargo Book: Environment variables（CARGO_BIN_EXE_<name>）](https://doc.rust-lang.org/cargo/reference/environment-variables.html#environment-variables-cargo-sets-for-crates)：統合テストからバイナリを起動するための変数。
+- [std::process::ExitCode](https://doc.rust-lang.org/std/process/struct.ExitCode.html) と [std::process::Termination](https://doc.rust-lang.org/std/process/trait.Termination.html)：`main` の戻り値と終了コード。
+- [std::process::exit](https://doc.rust-lang.org/std/process/fn.exit.html)：デストラクタが実行されないことの説明。
+- [Architecture Decision Records（adr.github.io）](https://adr.github.io/)：ADR の目的と書式の例。
+- [The Cargo Book: cargo test](https://doc.rust-lang.org/cargo/commands/cargo-test.html)：`--ignored` と `--include-ignored` の違い。
 
 ## 添付標準との対応
 
-本講座でいうMDEの確認は、添付で定義されたManifest–Design–Evolve–Sustain（MDES）を基準に行います。[標準の参照コピー](../../../docs/standards/zyx-mdes-manifest.md)と[全体監査](../../../docs/mdes-alignment-audit.md)、[この回の四相メモ](../mdes.md)を併読してください。資料の整備と、実際のBranch・PR・CI運用の適合は別に判定します。
+この本文で使った MDES と T-RDE は、社内標準 [MDES マニフェストの参照コピー](../../../docs/standards/zyx-mdes-manifest.md) の3章（四相）、13章（Prototype First）、14章（Test First）、16章（T-RDE）、20章（ADR）に対応します。演習に必要な定義は本文の第2・3・6・8・10節に書いたので、標準を読まなくても進められます。この回の四相の扱いは [mdes.md](../mdes.md) にまとめてあります。教材が標準の手順をどこまで実際に運用したか（ブランチ、PR、CI）は、[全体監査](../../../docs/mdes-alignment-audit.md) で資料の有無と区別して記録しています。

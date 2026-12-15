@@ -1,11 +1,18 @@
 [package]
-name="lecture09-demo"
-version="0.1.0"
-edition="2024"
-publish=false
-default-run="lecture09-demo"
+name = "lecture09-demo"
+version = "0.9.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+default-run = "lecture09-demo"
 
 [workspace]
+
+[dependencies]
+logsum = { path = "../../solutions/reference" }
+anyhow = "=1.0.105"
+clap = { version = "=4.6.10", features = ["derive"] }
+rayon = "=1.12.0"
 
 [lints.rust]
 unsafe_code = "forbid"

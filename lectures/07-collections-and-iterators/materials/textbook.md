@@ -485,7 +485,7 @@ fn main() {
 
 ## 10. ループとイテレータのどちらで書くか
 
-同じ集計は、`for` ループでもイテレータでも書けます。配布コードの `count_loop` と `count_iter` はその例で、テストの `equivalent` が両者の結果が一致することを確かめています。
+同じ集計は、`for` ループでもイテレータでも書けます。配布コードの `count_by` は `fold` で `HashMap` を育てる形ですが、外に `HashMap` を置いて `for` で `entry` を更新しても同じ結果になります。書き換えたときは、同じ入力で同じ件数が返るテストを残しておきます。
 
 性能はどちらも同等です。イテレータのアダプタは単相化とインライン化によって、多くの場合手書きのループと同じ機械語になります。選ぶ基準は読みやすさです。
 
@@ -590,30 +590,71 @@ fn main() {
 
 - `clone()` や `cloned()` は、本当に所有値が必要な場所にだけあるか。結果を元のデータより長く使わないなら、参照の `Vec<&T>` で足りる。
 - 途中で `collect` して `Vec` を作り、すぐにまた `iter()` していないか。連鎖をつなげれば中間の `Vec` は要らない。
-- 最後に元のデータを使わないなら、`into_iter()` で所有権ごと流せば複製が要らない。`into_messages` はこの形。
+- 最後に元のデータを使わないなら、`into_iter()` で所有権ごと流せば複製が要らない。レコードを捨ててメッセージだけ残すなら `records.into_iter().map(|r| r.message)` で `String` をそのまま移せる。
 
-配布コードの `select` が `Vec<&Record>` を返すのは、一つ目の観点の答えです。呼び出し元はレコードを読むだけなので、複製せずに参照を返しています。
+配布コードの `at_least` が `impl Iterator<Item = &Record>` を返すのは、一つ目と二つ目の観点の答えです。呼び出し元はレコードを読むだけなので、複製も中間の `Vec` も作らずに参照を流しています。
 
-## 12. 配布コードを読む
+## 12. 配布コードを読む：logsum に `query` を足す
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。五つの関数は、要素の受け取り方がすべて違います。
+第6回の `logsum` は、レベル別の件数を数えるところまででした。今回は `query` module を足し、記録の絞り込み・任意のキーでの数え上げ・頻出メッセージの抽出・伏せ字への置き換えを、イテレータとクロージャで書きます。完成例は [solutions/reference/src/query.rs](../solutions/reference/src/query.rs) にあります。四つの関数は、要素の受け取り方とクロージャの境界がそれぞれ違います。
 
-| 関数 | 受け取るもの | 流れる要素 | 返すもの |
-| --- | --- | --- | --- |
-| `select` | `&[Record]` | `&Record` | `Vec<&Record>`（元を借りたまま） |
-| `count_loop` | `&[Record]` | `&Record` | `HashMap<Level, usize>` |
-| `count_iter` | `&[Record]` | `&Record` | 同上（`fold` 版） |
-| `redact` | `&mut [Record]` | `&mut Record` | なし（その場で変更） |
-| `into_messages` | `Vec<Record>` | `Record` | `Vec<String>`（中身を移動） |
+| 関数 | 受け取るもの | 流れる要素 | 返すもの | クロージャ |
+| --- | --- | --- | --- | --- |
+| `at_least` | `&[Record]`、`Level` | `&Record` | `impl Iterator<Item = &Record>`（遅延） | `move` で `Level` を持つ |
+| `count_by` | `&'a [Record]`、キー関数 | `&'a Record` | `HashMap<K, usize>` | `F: Fn(&'a Record) -> K` |
+| `top_messages` | `&[Record]`、件数 | `&Record` | `Vec<(&str, usize)>` | 並べ替えの比較関数 |
+| `redact` | `&mut [Record]`、語 | `&mut Record` | 書き換えた件数 | `FnMut`（外の件数を増やす） |
 
-`select` でよくある誤りは、比較の向きです。`r.level > minimum` と書くと、`minimum` と同じ重要度が落ちます。`include_equal` テストはこれを見つけます。
+`at_least` は `Vec` を作らず、イテレータそのものを返します。
 
-`redact` でよくある誤りは、新しい `Vec` を作って返そうとすることです。シグネチャが `&mut [Record]` で戻り値がないので、契約は「その場で変更する」です。
+```rust
+pub fn at_least(records: &[Record], minimum: Level) -> impl Iterator<Item = &Record> + '_ {
+    // minimum は Copy なので、move でクロージャに値を持たせる。records の借用とは独立している。
+    records
+        .iter()
+        .filter(move |record| record.level >= minimum)
+}
+```
 
-`into_messages` でよくある誤りは、`records.iter().map(|r| r.message.clone())` と書くことです。テストは通りますが、所有権を受け取っているのに文字列を複製しています。`into_iter()` なら `r.message` を移動するだけです。
+`move` を外すと、クロージャは引数 `minimum` を借用しようとします。関数が返ったあとも動くイテレータが、関数の引数（スタック上の値）を借りることになるので、E0373で拒否されます。第9回の `thread::spawn` と同じ規則です。`+ '_` は「このイテレータは `records` を借りている」ことを戻り値の型に書くもので、呼び出し側は `records` を生かしたままイテレータを使う必要があります。
+
+`count_by` の寿命注釈は、第6節のFn系traitと第3回の寿命が交わる場所です。
+
+```rust
+pub fn count_by<'a, K, F>(records: &'a [Record], key: F) -> HashMap<K, usize>
+where
+    K: Eq + Hash,
+    F: Fn(&'a Record) -> K,
+{
+    let mut counts = HashMap::new();
+    for record in records {
+        *counts.entry(key(record)).or_insert(0) += 1;
+    }
+    counts
+}
+```
+
+`F: Fn(&Record) -> K` と書くと、どうなるでしょうか。省略された寿命は「どんな短い借用でも受け取れる関数」という意味になります（高階の境界 `for<'b> Fn(&'b Record) -> K`）。すると `K` は、借用の長さに依存しない一つの型でなければなりません。`|r| r.message.as_str()` は引数から借りた `&str` を返すので、`K` が借用の長さに依存してしまい、「lifetime may not live long enough」で拒否されます。`'a` を明示して「`records` と同じ期間の借用だけを受け取る」と書くと、`K = &'a str` として扱えます。`top_messages` が `count_by(records, |r| r.message.as_str())` と書けるのは、この注釈のおかげです。
+
+よくある誤解は、寿命のエラーが出たら `clone()` で `String` にすればよいと思い込むことです。`|r| r.message.clone()` でもコンパイルは通りますが、メッセージの数だけ文字列を複製します。数え上げのキーは元の記録を借りれば十分です。
+
+`top_messages` でよくある誤りは、`HashMap` の順をそのまま返すことです。`HashMap` の反復順は実行ごとに変わりえます。同じ件数のメッセージの順が実行のたびに入れ替わると、テストも利用者の目視も安定しません。件数の降順、同じ件数ならメッセージの昇順、と並べ替えの規則を必ず決めます。
+
+`redact` でよくある誤りは、新しい `Vec` を作って返そうとすることです。シグネチャが `&mut [Record]` なので、契約は「その場で変更する」です。
+
+`main` は、WARN以上の記録を頻出順に三件表示します。
+
+```rust
+let serious: Vec<_> = at_least(&parsed.records, Level::Warn).cloned().collect();
+for (message, count) in top_messages(&serious, 3) {
+    println!("{count:>3} {message}");
+}
+```
+
+ここで `cloned()` を使っているのは、`top_messages` が `&[Record]` を受け取るからです。`&Record` のイテレータを直接渡せる版を事後課題で考えます。
 
 ```sh
-cargo run --locked --manifest-path lectures/07-collections-and-iterators/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/07-collections-and-iterators/examples/demo/Cargo.toml -- shared/data/sample.log
 cargo run --locked --manifest-path lectures/07-collections-and-iterators/examples/demo/Cargo.toml --bin lazy
 ```
 
@@ -628,30 +669,30 @@ cargo run --locked --manifest-path lectures/07-collections-and-iterators/example
 
 ## 13. テストは何を確かめているか
 
-[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3〜6回のテストは `tests/lesson03.rs` から `tests/lesson06.rs` に残っています。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `threshold` | `Warn` 以上が2件、元は3件のまま | 元の列を消費・変更する | 授業内 |
-| `empty_select` | 空の入力で空の結果 | 先頭要素を前提にする | 授業内 |
-| `include_equal` | 境界の重要度を含む | `>` と `>=` の取り違え | 授業内 |
-| `loop_counts` | ループ版で `Info` が1件 | `entry` の初期値の誤り | 授業内 |
-| `equivalent` | ループ版と `fold` 版が一致 | 片方だけ集計がずれる | 授業内 |
-| `repeated_level` | 同じ重要度3件で3 | 上書きして1件になる | 授業内 |
-| `redact_errors` | `Error` だけ伏せ字 | 全件、または別の重要度を変える | 事後課題 |
-| `owned_messages` | 入力順のメッセージ | 順序が変わる | 事後課題 |
-| `empty_counts` | 空の入力で空の `HashMap` | 0件のキーを入れる | 事後課題 |
-| `empty_transform` | 空の入力で変更・変換ができる | 空のときにパニックする | 事後課題 |
+| `at_least_keeps_order` | 境界の重要度を含み、元の順を保つ | `>` と `>=` の取り違え。並べ替える | 授業内 |
+| `at_least_info_returns_all` | INFO以上は全件 | 先頭を飛ばす | 授業内 |
+| `count_by_level` | レベル別に数える | `entry` の初期値の誤り。上書き | 授業内 |
+| `count_by_any_key` | 任意のキーで数える | キーの型を `Level` に固定する | 授業内 |
+| `top_messages_sorted_by_count_then_text` | 件数の降順、同数はメッセージ順 | `HashMap` の順のまま返す | 授業内 |
+| `redact_in_place` | その場で書き換え、件数を返す | 新しい列を作って捨てる | 授業内 |
+| `top_messages_with_large_n` | 種類より多い `n` でも種類数まで | `n` 件を前提にパニックする | 事後課題 |
+| `top_messages_of_empty` | 空なら空 | 先頭要素を前提にする | 事後課題 |
+| `redact_empty_word_changes_nothing` | 空の語では何もしない | 全文字の間に `***` を入れる | 事後課題 |
+| `at_least_is_lazy` | `next` で一件ずつ取り出せる | `Vec` を作ってから返す | 事後課題 |
 
-`empty_counts` は、`count_iter(&[])` が空の `HashMap` を返すことを求めています。「全重要度に0を入れておく」設計もありえますが、今回は「出現したものだけを数える」と決めています。表示の側で `unwrap_or(0)` を使っているのはそのためです。
+`redact_empty_word_changes_nothing` は、`str::replace` の仕様から来るテストです。`"abc".replace("", "*")` は `"*a*b*c*"` を返します。空文字列はどの位置にも一致するからです。入力が空のときの扱いは、標準ライブラリの関数に任せず、自分の関数の契約として決めます。
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。`query.rs` の四つの関数が `todo!` で、`count_by` のシグネチャ（寿命注釈を含む）は配布済みです。
 
 ```sh
 cd lectures/07-collections-and-iterators/exercises/starter
-cargo test --locked include_equal
+cargo test --locked at_least_keeps_order
 ```
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -670,9 +711,9 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は `redact` と `into_messages` の実装、新しい集計条件の追加です。中間のコレクションが必要かどうかを、追加した条件ごとに説明します。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は残り4件のテストを通すことと、`top_messages` を `&Record` のイテレータから受け取れる版に書き換えて、`main` の `cloned()` をなくすことです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、クロージャを受け取る集計関数 `count_by` を設計します。キーを取り出すクロージャを受け取り、キーごとの件数を返す関数です。クロージャの境界（`Fn`・`FnMut`・`FnOnce`）、戻り値の型（`HashMap` か `BTreeMap` か）、キーの型への制約を決めて、理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題では、二段の集計を設計します。「メッセージの先頭語（最初の空白まで）ごとに、レベル別の件数を数える」関数です。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
 ## 15. まとめと次回
 
@@ -684,7 +725,7 @@ done
 
 今回扱わなかったものもあります。`DoubleEndedIterator` や `ExactSizeIterator` などの補助 trait、`peekable`・`scan`・`chunk_by`、`VecDeque` や `BinaryHeap` などのコレクションは、標準ライブラリの文書で必要に応じて調べてください。
 
-次回は、ここまでのコードをモジュールとクレートに整理します。今回の `select` や `count_iter` を、どのモジュールに置き、どこまで `pub` にするかを考えます。テスト、ドキュメント、Lint、依存関係の管理も扱います。
+次回は、`logsum` をライブラリと薄いバイナリに分け、引数解析を `clap` に任せます。ここまで `main` に手書きしてきた `--skip` の解析を、どのモジュールに置き、どこまで `pub` にするかを考えます。統合テスト、ドキュメント、Lint、依存関係の管理も扱います。
 
 ## 一次資料
 

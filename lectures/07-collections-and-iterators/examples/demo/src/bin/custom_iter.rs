@@ -1,5 +1,5 @@
 //! 第8節：自分の型に Iterator を実装する。next を一つ書けば、全アダプタが使える。
-use lecture07_demo::*;
+use logsum::model::*;
 
 /// "LEVEL|message" の行を一つずつ Record にして返す。入力の &str を借用したまま進む。
 struct Records<'a> {

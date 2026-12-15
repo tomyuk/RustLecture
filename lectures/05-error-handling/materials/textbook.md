@@ -22,7 +22,7 @@ Python・Ruby・Javaの例外に慣れていると、最初は書く量が増え
 | 15〜40分 | 失敗の三分類、`Result` と `?`、例外との比較 |
 | 40〜65分 | 独自エラー型、`From` による変換、`main` からの失敗 |
 | 65〜105分 | 演習：ファイル読み込みとレコード検証 |
-| 105〜120分 | 止めるか続けるかの方針、`Box<dyn Error>`、外部クレートの紹介 |
+| 105〜120分 | 止めるか続けるかの方針、`Box<dyn Error>`、thiserror と anyhow で書き直す |
 
 この回を終えると、次のことができるようになります。
 
@@ -295,7 +295,7 @@ fn main() {
 
 ## 6. 呼び出し側が判断できるエラー型
 
-失敗の型を `String` にすると、書くのは簡単ですが、呼び出し側は文字列を読むことしかできません。「何行目で失敗したか」を取り出すには文字列を解析し直すことになります。今回の配布コードは、行番号と理由を持つ構造体を使います。
+失敗の型を `String` にすると、書くのは簡単ですが、呼び出し側は文字列を読むことしかできません。「何行目で失敗したか」を取り出すには文字列を解析し直すことになります。`logsum` も、行番号と理由を持つ構造体 `ParseError` を使います。ここでは `Display` と `Error` を手で実装して仕組みを確かめ、第10節で `thiserror` の derive に置き換えます。
 
 <!-- standalone -->
 ```rust
@@ -338,7 +338,7 @@ fn main() {
 
 `Display` と `Debug` の役割は分けて考えます。`Display` はエラーメッセージとして利用者に見せる文で、`Debug` はデバッグやテストの失敗表示で使う、構造がそのまま見える表示です。
 
-失敗の種類が複数あるときは `enum` にします。配布コードの `LoadError` は、ファイルの読み込みの失敗と、解析の失敗を区別します。
+失敗の種類が複数あるときは `enum` にします。`logsum` の `LoadError` も、ファイルの読み込みの失敗と、解析の失敗を区別します。
 
 <!-- standalone -->
 ```rust
@@ -404,7 +404,7 @@ fn main() {
 
 ## 7. `From` と `?` で失敗の型をつなぐ
 
-`load_records` の中では、`read_to_string` が `io::Error` を、`parse_text` が `ParseError` を返します。関数の失敗型は `LoadError` です。`?` が展開時に `From::from` を呼ぶので、`From<io::Error> for LoadError` と `From<ParseError> for LoadError` を実装しておけば、どちらにも `?` が使えます。
+ファイルを読んで解析する関数の中では、`read_to_string` が `io::Error` を、`parse_text` が `ParseError` を返します。関数の失敗型は `LoadError` です。`?` が展開時に `From::from` を呼ぶので、`From<io::Error> for LoadError` と `From<ParseError> for LoadError` を実装しておけば、どちらにも `?` が使えます。
 
 <!-- standalone -->
 ```rust
@@ -539,9 +539,9 @@ fn main() -> ExitCode {
 
 ![不正行を正常な結果へ混ぜない。1行目：INFO|ok：成功したレコード。2行目：BAD|x：行番号2とunknown level。関数全体の結果：Err。途中結果を全件成功とはしない](figures/strict-policy.png)
 
-図3：配布コードの `parse_text` は止める方針。2行目が不正なら、1行目が正しくても全体は `Err` になる。
+図3：止める方針（`Policy::Stop`）。2行目が不正なら、1行目が正しくても全体は `Err` になる。
 
-どちらが正しいかは要件で決まります。会計の集計なら、一行でも読めない行があるのに合計を出すのは危険です。アクセスログの概況なら、壊れた行を飛ばして傾向を見るほうが役に立ちます。決めずに書き始めると、「不正な行は黙って飛ばす」という第三の、たいてい望ましくない方針になりがちです。
+どちらが正しいかは要件で決まります。`logsum` では、呼び出し側が `Policy::Stop` と `Policy::Skip` のどちらかを選び、CLIでは `--skip` を付けたときに続ける方針になります。会計の集計なら、一行でも読めない行があるのに合計を出すのは危険です。アクセスログの概況なら、壊れた行を飛ばして傾向を見るほうが役に立ちます。決めずに書き始めると、「不正な行は黙って飛ばす」という第三の、たいてい望ましくない方針になりがちです。
 
 止める方針は、`Result` のイテレータを `collect` するだけで書けます。`Iterator<Item = Result<T, E>>` を `Result<Vec<T>, E>` に集めると、最初の `Err` で反復を止めて、その `Err` を返します。
 
@@ -569,7 +569,7 @@ fn main() {
 }
 ```
 
-`partition` の後の `unwrap` は、`is_ok` で分けた直後なので失敗しません。これは第3節の「失敗しないと言える場所」の例です。動作例の [policies](../examples/demo/src/bin/policies.rs) は、配布コードの `parse_line` を使って二つの方針を並べています。
+`partition` の後の `unwrap` は、`is_ok` で分けた直後なので失敗しません。これは第3節の「失敗しないと言える場所」の例です。動作例の [policies](../examples/demo/src/bin/policies.rs) は、`logsum` の `parse_text` を二つの方針で呼び比べています。
 
 ## 10. `Box<dyn Error>` と外部クレート
 
@@ -602,14 +602,119 @@ fn main() {
 
 便利な反面、呼び出し側は `match` で種類を分けられなくなります。ライブラリとして公開する関数は具体的な `enum` を返し、アプリケーションの `main` に近い層で `Box<dyn Error>` にまとめる、という分担が一般的です。動作例の [boxed_error](../examples/demo/src/bin/boxed_error.rs) で、配布コードの `ParseError` と組み合わせた例を動かせます。
 
-実務では、この二つの役割を外部クレートで書くことが多いでしょう。この講座の演習では外部クレートを使わないので、名前と役割だけを紹介します。
+実務では、この二つの役割を外部クレートで書くことが多く、`logsum` もそうしています。今回から `Cargo.toml` に依存を二つ足します。
 
-| クレート | 役割 | 今回のコードで置き換わる部分 |
+```toml
+[dependencies]
+anyhow = "=1.0.105"
+thiserror = "=2.0.21"
+```
+
+`=` を付けた版の指定は「この版だけを使う」という意味です。講座では全員が同じ版で同じ結果を得られるように固定しています。実務のライブラリでは `"2.0"` のように範囲で書き、実際に使う版は `Cargo.lock` で固定するのが普通です。`cargo build --locked` は、`Cargo.lock` と食い違う解決が必要になったときに失敗します。
+
+| クレート | 使う側 | 役割 | `logsum` での場所 |
+| --- | --- | --- | --- |
+| `thiserror` | ライブラリ | エラー型の `enum`・構造体に `Display`・`Error`・`From` を derive で付ける | `src/error.rs` |
+| `anyhow` | アプリケーション | どんなエラーも `anyhow::Error` にまとめ、`.context(...)` で「何をしようとしていたか」を足す | `src/main.rs` |
+
+`thiserror` で書いた `logsum` のエラー型です。
+
+```rust
+use std::io;
+use std::path::PathBuf;
+use thiserror::Error;
+
+/// 一行が読めなかった理由。
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ParseErrorKind {
+    #[error("区切り文字 | がありません")]
+    MissingSeparator,
+    #[error("レベルまたはメッセージが空です")]
+    EmptyField,
+    #[error("不明なレベル {0:?} です")]
+    UnknownLevel(String),
+}
+
+/// 何行目が、なぜ読めなかったか。
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("{line}行目: {kind}")]
+pub struct ParseError {
+    pub line: usize,
+    pub kind: ParseErrorKind,
+}
+
+/// ファイルから読み込むときの失敗。
+#[derive(Debug, Error)]
+pub enum LoadError {
+    #[error("{} を読めません", path.display())]
+    Io {
+        path: PathBuf,
+        #[source] // Error::source() で元の io::Error をたどれる
+        source: io::Error,
+    },
+    #[error(transparent)] // 表示も source() も中身の ParseError に任せる
+    Parse(#[from] ParseError), // From<ParseError> for LoadError を生成する
+}
+```
+
+属性と、生成されるコードの対応は次のとおりです。
+
+| 属性 | 生成されるもの | 第6・7節で手で書いたもの |
 | --- | --- | --- |
-| `thiserror` | ライブラリ用。`enum` のエラー型に `Display`・`Error`・`From` を derive で付ける | `LoadError` の三つの `impl` |
-| `anyhow` | アプリケーション用。`Box<dyn Error>` に文脈（`.context("...")`）を足して返す | `main` 近くの `Box<dyn Error>` と `map_err` |
+| `#[error("...")]` | `impl Display`。`{line}` や `{0}` でフィールドを埋め込む | `fmt` の中の `write!` |
+| `#[derive(Error)]` | `impl std::error::Error` | `impl Error for ... {}` |
+| `#[source]` | `source()` がそのフィールドを返す | `fn source(&self)` の `match` |
+| `#[from]` | `impl From<ParseError> for LoadError`（`#[source]` も兼ねる） | `impl From` |
+| `#[error(transparent)]` | 表示と `source()` を中のエラーへ委ねる | なし |
 
-`thiserror` を使うと、第6節の `LoadError` は `#[derive(Debug, thiserror::Error)]` と各値への `#[error("...")]`、`#[from]` の属性だけで書けます。生成されるのは今回手で書いたものと同じ実装です。手で一度書いておくと、derive が何をしているのかが読めるようになります。
+derive が生成するのは、手で書いた場合と同じ普通のRustのコードです。手で一度書いておくと、derive が何をしているのかが読めます。よくある誤解は、`thiserror` を使うと例外のような特別な仕組みが入ると思い込むことです。`LoadError` は相変わらず `Result` の `Err` に入る普通の値で、`match` で種類を分けられます。
+
+`Io` の種類には、手書きの版にはなかった `path` を持たせました。`io::Error` の表示は「No such file or directory (os error 2)」のように、どのファイルかを含みません。複数のファイルを読むCLIでは、どのファイルで失敗したかが分からないと利用者は対処できません。`io::Error` を `?` でそのまま変換せず、`map_err` で `path` を足してから返します。
+
+```rust
+pub fn load(path: &Path, policy: Policy) -> Result<Parsed, LoadError> {
+    // io::Error には、どのファイルかの情報がない。ここで path を足す。
+    let text = fs::read_to_string(path).map_err(|source| LoadError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    // ParseError → LoadError は #[from] が生成した From で変換される。
+    Ok(parse_text(&text, policy)?)
+}
+```
+
+CLI側の `main` は `anyhow::Result<()>` を返します。ライブラリの `LoadError` は `?` で `anyhow::Error` に変換され、`with_context` で「何をしようとしていたか」が一段足されます。
+
+```rust
+use anyhow::{Context, bail};
+
+fn main() -> anyhow::Result<()> {
+    let mut args = std::env::args_os().skip(1);
+    let Some(path) = args.next().map(PathBuf::from) else {
+        bail!("使い方: logsum PATH [--skip]"); // bail! は Err(anyhow!(...)) を返す
+    };
+    // (中略：--skip の解析)
+    // with_context のクロージャは、失敗したときだけ呼ばれて文字列を作る。
+    let parsed = load(&path, policy)
+        .with_context(|| format!("{} の集計に失敗しました", path.display()))?;
+    println!("受け付けた行: {}", parsed.records.len());
+    Ok(())
+}
+```
+
+ファイルがないときの表示です。`anyhow` は `main` から返った `Err` を、文脈と `source()` の連鎖をたどって表示し、終了コード1で終わります。
+
+```text
+Error: absent.log の集計に失敗しました
+
+Caused by:
+    0: absent.log を読めません
+    1: No such file or directory (os error 2)
+```
+
+一行目が `with_context` で足した文脈、`0:` が `LoadError::Io` の表示、`1:` が `#[source]` でつないだ `io::Error` です。利用者は「どのファイルを」「なぜ」読めなかったかを一度に読めます。
+
+ライブラリの関数が `anyhow::Error` を返さない理由もここにあります。`anyhow::Error` に入れると、呼び出し側は `match` で `Io` と `Parse` を分けられなくなります。第9回で複数のファイルを並行に読むとき、`LoadError::Io { path, .. }` から失敗したファイル名を取り出すのは、型が残っているからできることです。
 
 ## 11. Rubyの例外と、Rustの `Result`
 
@@ -640,28 +745,57 @@ rescue Errno::ENOENT => e
 end
 ```
 
-`load` は `parse_line` の例外をそのまま通しています。Rustの `parse_text` が `collect` で最初の `Err` を返すのと、結果としては同じ動きです。違いは、Rustでは `parse_text` のシグネチャに `Result<Vec<Record>, ParseError>` と書かれ、呼び出し側が `Err` を扱わないとコンパイルが通らないことです。`Result` を受け取って何もしないと、`unused_must_use` の警告が出ます。
+`load` は `parse_line` の例外をそのまま通しています。Rustの `parse_text` が `Policy::Stop` で最初の `Err` を返すのと、結果としては同じ動きです。違いは、Rustでは `parse_text` のシグネチャに `Result<Parsed, ParseError>` と書かれ、呼び出し側が `Err` を扱わないとコンパイルが通らないことです。`Result` を受け取って何もしないと、`unused_must_use` の警告が出ます。
 
-## 12. 配布コードを読む
+## 12. 配布コードを読む：logsum に `error` と `parse` を足す
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。
+第4回の `logsum` は、読めない行を `None` で表し、数えて読み飛ばしていました。今回は `error` module と `parse` module を足し、読めない理由を型で返します。止めるか続けるかは、呼び出し側が `Policy` で選びます。完成例は [solutions/reference/src/parse.rs](../solutions/reference/src/parse.rs) と [error.rs](../solutions/reference/src/error.rs) にあります。
 
 | 名前 | 種類 | 役割 | この回の論点 |
 | --- | --- | --- | --- |
-| `ParseError` | 構造体 | 行番号と理由 | `Display`、`Error`、比較できる |
-| `LoadError` | `enum` | 読み込みの失敗と解析の失敗 | `source`、`From` 二つ |
-| `parse_line` | 関数 | 一行を解析 | `ok_or_else` と `?`、`return Err` |
-| `parse_text` | 関数 | 全行を解析 | `collect` で止める方針 |
-| `load_records` | 関数 | ファイルを読んで解析 | 二種類の `?` |
+| `ParseErrorKind` | `enum` | 読めない理由の種類 | `thiserror` の `#[error]`、データを持つ種類 |
+| `ParseError` | 構造体 | 行番号と理由 | 比較できるエラー型。テストで `assert_eq!` できる |
+| `LoadError` | `enum` | 読み込みの失敗と解析の失敗 | `#[source]` と `#[from]`、ファイル名を持たせる |
+| `Policy` | `enum` | 止めるか続けるか | `#[default]` で既定値を決める |
+| `Parsed` | 構造体 | 受け付けた行と、読み飛ばした行の理由 | 続ける方針でも失敗を捨てない |
+| `parse_line` | 関数 | 一行を解析 | `ok_or_else` と `?`、理由を区別する |
+| `parse_text` | 関数 | 全行を解析 | 方針による分岐を `match` の組で書く |
+| `load` | 関数 | ファイルを読んで解析 | `map_err` で文脈を足す。`#[from]` による `?` |
 
-`parse_line` でよくある誤りは、`line.split('|')` で全部分けてしまうことです。メッセージに `|` が含まれる行（`WARN|a|b`）で、メッセージが `a` だけになります。`split_once` は最初の区切りで二つに分けます。`pipe_in_message` テストはこれを見つけます。
+`parse_text` の中心は、一行の結果と方針の組に対する `match` です。
 
-`parse_text` でよくある誤りは、行番号を0から数えることです。`enumerate` は0から始まるので、`i + 1` にします。エディタの行番号と一致しないと、利用者はどの行を直せばよいか分かりません。
+```rust
+match (parse_line(line, index + 1), policy) {
+    (Ok(record), _) => parsed.records.push(record),
+    (Err(error), Policy::Stop) => return Err(error),
+    (Err(error), Policy::Skip) => parsed.rejected.push(error),
+}
+```
 
-`load_records` で確かめたいのは、改行コードの扱いです。Windowsで作ったファイルは行末が `\r\n` です。`str::lines` は `\n` と `\r\n` の両方を行末として扱うので、`\r` がメッセージに残りません。`split('\n')` で書くと `\r` が残ります。
+組（タプル）で `match` すると、二つの条件の組み合わせが一覧になり、扱い漏れがあればE0004になります。`if policy == Policy::Stop { ... }` と書くより、どの組み合わせで何をするかが読み取りやすくなります。
+
+`parse_line` でよくある誤りは、`line.split('|')` で全部分けてしまうことです。メッセージに `|` が含まれる行（`WARN|a|b`）で、メッセージが `a` だけになります。第3回の `split_line` と同じく `split_once` を使います。
+
+`parse_text` でよくある誤りは、行番号を0から数えることと、空行や注釈行を行番号から外してしまうことです。`enumerate` は0から始まるので `i + 1` にし、読み飛ばす行も数えます。エディタの行番号と一致しないと、利用者はどの行を直せばよいか分かりません。テスト `stop_policy_returns_first_error` がこれを見つけます。
+
+行を分ける方法にも落とし穴があります。Windowsで作ったファイルは行末が `\r\n` です。`str::lines` は `\n` と `\r\n` の両方を行末として扱うので、`\r` がメッセージに残りません。`split('\n')` で分けると、各行の末尾に `\r` が残り、最後に空の要素も一つ増えます。
+
+<!-- standalone -->
+```rust
+fn main() {
+    let text = "INFO|a\r\nWARN|b\r\n";
+    let by_lines: Vec<&str> = text.lines().collect();
+    let by_split: Vec<&str> = text.split('\n').collect();
+    println!("{by_lines:?}"); // ["INFO|a", "WARN|b"]
+    println!("{by_split:?}"); // ["INFO|a\r", "WARN|b\r", ""]
+}
+```
+
+`load` でよくある誤りは、`fs::read_to_string(path)?` と書いて `io::Error` をそのまま返すことです。`LoadError` に `From<io::Error>` がないので、これはE0277で拒否されます。`From<io::Error>` を足してコンパイルを通す直し方もありますが、ファイル名が失われます。
 
 ```sh
-cargo run --locked --manifest-path lectures/05-error-handling/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/05-error-handling/examples/demo/Cargo.toml -- shared/data/invalid.log --skip
+cargo run --locked --manifest-path lectures/05-error-handling/examples/demo/Cargo.toml -- shared/data/invalid.log
 cargo run --locked --manifest-path lectures/05-error-handling/examples/demo/Cargo.toml --bin exit_code -- absent.log
 echo $?
 ```
@@ -672,35 +806,35 @@ echo $?
 | --- | --- | --- |
 | [option_result](../examples/demo/src/bin/option_result.rs) | 4 | `ok_or_else`、`ok`、`map_err`、`and_then` |
 | [exit_code](../examples/demo/src/bin/exit_code.rs) | 8 | 種類ごとの終了コードと原因の連鎖 |
-| [policies](../examples/demo/src/bin/policies.rs) | 9 | 止める方針と集めて続ける方針 |
+| [policies](../examples/demo/src/bin/policies.rs) | 9 | `Policy::Stop` と `Policy::Skip` |
 | [boxed_error](../examples/demo/src/bin/boxed_error.rs) | 10 | `Box<dyn Error>` と `downcast_ref` |
 
 ## 13. テストは何を確かめているか
 
-[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3・4回のテストは `tests/lesson03.rs` と `tests/lesson04.rs` に残っています。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `valid` | 正しい行を解析する | 区切りの前後を取り違える | 授業内 |
-| `delimiter` | 区切りなしで、渡した行番号の `Err` | 行番号を固定値で返す | 授業内 |
-| `invalid_level` | 知らない重要度で `"unknown level"` | `DEBUG` を `Info` として通す | 授業内 |
-| `empty_message` | 空のメッセージで `"empty message"` | 空のまま `Record` を作る | 授業内 |
-| `correct_line` | 2行目の不正で `line == 2` | 0始まりの行番号 | 授業内 |
-| `pipe_in_message` | `a|b` がメッセージに残る | `split` で全部分ける | 授業内 |
-| `empty_file` | 空の入力は空の `Vec` | 空の入力を失敗にする | 事後課題 |
-| `blank_line` | 空行は1行目の失敗 | 空行を黙って飛ばす | 事後課題 |
-| `missing_file` | ファイルなしで `LoadError::Io` | `unwrap` でパニックする | 事後課題 |
-| `crlf_file` | `\r\n` のファイルも2件 | `\r` がメッセージに残る、空行と数える | 事後課題 |
+| `parse_line_accepts_valid` | 正しい行を解析する。小文字のレベルも読む | 区切りの前後を取り違える | 授業内 |
+| `parse_line_reports_reason_and_line` | 理由の種類と、渡した行番号を返す | 行番号を固定値で返す。理由を一種類にまとめる | 授業内 |
+| `stop_policy_returns_first_error` | 空行も数えた行番号で止まる | 0始まり、空行を数えない | 授業内 |
+| `skip_policy_collects_errors` | 続ける方針で理由を集める | 黙って捨てる | 授業内 |
+| `display_messages_are_readable` | 利用者向けの表示 | `Debug` 表示を返す | 授業内 |
+| `missing_file_keeps_path_and_source` | ファイル名と元の `io::Error` を残す | `unwrap` でパニックする。`source` をつながない | 授業内 |
+| `comments_are_not_errors` | `#` 行は失敗にしない | 注釈行を解析しようとする | 事後課題 |
+| `default_policy_is_stop` | 既定の方針は止める | 既定を続ける方針にする | 事後課題 |
+| `parse_error_converts_into_load_error` | `?` で `LoadError::Parse` になる | `From` を用意しない | 事後課題 |
+| `skip_policy_never_fails` | 続ける方針は `Err` を返さない | 全行不正で `Err` にする | 事後課題 |
 
-`empty_file` と `blank_line` は、一見似た入力で逆の結果を求めています。空のファイルは「レコードが0件」という正しい状態で、空の行は「区切りのない行」という不正です。この区別は要件として決めたもので、テストがそれを固定しています。
+`default_policy_is_stop` は、既定値という「要件として決めたこと」をテストで固定しています。続ける方針は便利ですが、利用者が気づかないうちに壊れた行を読み飛ばします。既定を止める方にしておけば、続けたい利用者は `--skip` を付けるという明示的な選択をすることになります。
 
 ## 14. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。`error.rs` のエラー型は配布済みで、`parse.rs` の三つの関数が `todo!` になっています。
 
 ```sh
 cd lectures/05-error-handling/exercises/starter
-cargo test --locked delimiter
+cargo test --locked parse_line_reports_reason_and_line
 ```
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -719,21 +853,21 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は、ファイル不在・空の入力・空行・改行コードのテストを通すことと、独自のテストを一つ追加することです。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は、注釈行・既定の方針・`From` による変換・続ける方針のテストを通すことと、`ParseErrorKind` に種類を一つ足して、CLIの表示がどう変わるかを記録することです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、集めて続ける方針の関数 `parse_all` を設計します。戻り値の型を `(Vec<Record>, Vec<ParseError>)` にするか、`Result<Vec<Record>, Vec<ParseError>>` にするか、独自の構造体にするかを選び、理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題は、要求文だけを渡す演習です。複数のファイルを受け取り、一つが読めなくても残りを読み続け、失敗をパスと行番号つきで報告し、終了コードを0・1・2で分ける、という要求を、エラーの型と `main` の設計として行います。受け入れ条件は、バイナリを外から起動して出力と終了コードを確かめるテスト（`exercises/design/acceptance.rs`）として配布します。関数のシグネチャ、型、自分のテストは自分で決めます。手順と評価の観点は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
 ## 15. まとめと次回
 
 今回の要点は三つです。
 
 - 外部の入力と環境に由来する失敗は `Result` で返し、自分のコードの誤りは `panic!` で止める。
-- `?` は `match` と `From::from` の省略形。失敗の型をつなぐには `From` を実装し、文脈を足すには `map_err` を使う。
+- `?` は `match` と `From::from` の省略形。失敗の型をつなぐには `From` を実装し、文脈を足すには `map_err` を使う。ライブラリは `thiserror` で型を残し、アプリケーションは `anyhow` で文脈を足す。
 - エラー型は、呼び出し側が判断に使う情報（種類、行番号、原因）を持たせて設計する。止めるか続けるかの方針は、要件として先に決める。
 
-今回扱わなかったものもあります。パニックを捕まえる `catch_unwind`、`#[non_exhaustive]` 属性による公開エラー型の拡張、`Error::provide` によるバックトレースの受け渡しは、発展編の内容です。
+今回扱わなかったものもあります。`anyhow` の `downcast_ref` による型の取り出し、パニックを捕まえる `catch_unwind`、`#[non_exhaustive]` 属性による公開エラー型の拡張、`Error::provide` によるバックトレースの受け渡しは、発展編の内容です。
 
-次回は trait とジェネリクスです。今回、`Display`・`Error`・`From` という三つの trait を自分の型に実装しました。`?` が `From` を呼ぶのも、`Box<dyn Error>` が `Error` を実装した型を受け取るのも trait の仕組みです。次回は、自分で trait を定義する側に回ります。
+次回は trait とジェネリクスです。今回、`Display`・`Error`・`From` という三つの trait を自分の型に実装し、`thiserror` にその実装を生成させました。`?` が `From` を呼ぶのも、`Box<dyn Error>` が `Error` を実装した型を受け取るのも trait の仕組みです。次回は、自分で trait を定義する側に回ります。
 
 ## 一次資料
 
@@ -742,4 +876,4 @@ done
 - [std::error::Error](https://doc.rust-lang.org/std/error/trait.Error.html)：`source` と、エラー型の設計の指針。
 - [std::process::ExitCode](https://doc.rust-lang.org/std/process/struct.ExitCode.html)：`main` から終了コードを返す。
 - [The Rust Reference: The question mark operator](https://doc.rust-lang.org/reference/expressions/operator-expr.html#the-question-mark-operator)：`?` の正式な意味。
-- [thiserror](https://docs.rs/thiserror) と [anyhow](https://docs.rs/anyhow)：第10節で紹介した外部クレート。
+- [thiserror](https://docs.rs/thiserror/2.0.21/thiserror/) と [anyhow](https://docs.rs/anyhow/1.0.105/anyhow/)：第10節で使った外部クレート。講座で固定した版の文書。

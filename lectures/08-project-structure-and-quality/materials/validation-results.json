@@ -1,7 +1,7 @@
 {
   "lesson": 8,
   "passed": true,
-  "checks": 57,
+  "checks": 59,
   "warnings": [],
   "results": [
     {
@@ -63,6 +63,10 @@
     },
     {
       "name": "demo bin:args",
+      "passed": true
+    },
+    {
+      "name": "demo bin:clap_args",
       "passed": true
     },
     {
@@ -182,6 +186,10 @@
       "passed": true
     },
     {
+      "name": "compare example 4 (python)",
+      "passed": true
+    },
+    {
       "name": "no boilerplate paragraphs",
       "passed": true
     },
@@ -192,7 +200,7 @@
     {
       "name": "primary references (>=3)",
       "passed": true,
-      "detail": "8 links"
+      "detail": "9 links"
     },
     {
       "name": "example code blocks in textbook (>=15)",
@@ -201,7 +209,7 @@
     {
       "name": "demo binaries (>=3)",
       "passed": true,
-      "detail": "3 binaries"
+      "detail": "4 binaries"
     },
     {
       "name": "diagnostics (>=3)",
@@ -215,7 +223,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "85 local references"
+      "detail": "89 local references"
     },
     {
       "name": "PNG:module-boundaries.png",

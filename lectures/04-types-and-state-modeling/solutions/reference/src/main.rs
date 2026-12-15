@@ -1,13 +1,13 @@
-use lecture04_reference::*;
+//! 第4回の段階の logsum。固定の本文を Record に変換し、最終状態を表示する。
+
+use logsum::model::read_records;
+
+const SAMPLE: &str = "# 第4回のサンプル\nINFO|起動しました\nwarn|再試行します\nDEBUG|この行は読めない\nERROR|設定ファイル config.toml が見つかりません\n";
 
 fn main() {
-    let records = vec![Record::new(Level::Info, "起動".into())];
-    // finish は &[Record] を借りる。&records（&Vec<Record>）は自動で &[Record] になる。
-    let state = finish(&records);
-    // completed_count は Option<usize>。{:?} で Some(1) と表示される。
-    println!(
-        "state={} count={:?}",
-        state_label(&state),
-        completed_count(&state)
-    );
+    let (records, state) = read_records(SAMPLE);
+    for record in &records {
+        println!("{}: {}", record.level.label(), record.message);
+    }
+    println!("状態: {state:?}");
 }

@@ -2,26 +2,36 @@
 
 Author: Tomoyuki Kano
 
-目安1〜2時間。第10回の最終課題準備は講座全体の別枠も使う。
+目安2〜3時間。最終成果物の仕上げを含む。
 
 ## 要件
 
-ReleasePacketのゲートを実装し、直接の作業Branchからmainへのリリース、古い証拠、リリース文書不足、次Manifestの欠落を拒否する。実際の運用で確認すべき証拠と、教材の模擬チェックの限界を提出する。
+保留の4件を `cargo test --locked -- --include-ignored` で通す。あわせて、最終成果物の作業PRの説明（テンプレートに沿う）と Sustain の記録（リリースノート・運用手順・既知の制約・受け入れ条件つきの Follow-up・次の Manifest）を提出する。凍結した `tests/requirements.rs` は書き換えない。
 
-starter内でcargo test --locked -- --ignoredを実行すると保留4件だけを動かせる。成功したら4件のignore属性を外し、通常のcargo test --lockedで配布10件と追加テストを実行する。ignore解除後に--ignoredだけを実行して0件になっても完了確認にはならない。
+```sh
+cargo test --locked -- --include-ignored
+```
 
-## 追加検証
+## 作業PRの説明
 
-独自テストを一つ追加する。入力・期待値・検出したい誤実装を示す。実際に測定していない性能や、他環境で未確認の動作を検証済みとしない。
+[work-pr.md](../../../docs/mdes/templates/work-pr.md) に沿って書く。変更の要約、テスト結果（版つき）、T-RDE の六つの観点と判定、既知の制約、Follow-up。GitHub に実際に PR を開くことは必須ではない。開いた場合は、CI がどのイベントで動いたかも書く。
+
+## Sustain の記録
+
+[sustain.md](../../../docs/mdes/templates/sustain.md) に沿って書く。
+
+1. リリースノート：利用者から見た変更。互換性への影響を含める。
+2. 運用手順：終了コードの一覧と、CI での使い方。
+3. 既知の制約：確かめていない環境と経路。
+4. Follow-up：受け入れ条件、担当、時期。
+5. 次の Manifest：問題、価値仮説、非目標。
 
 ## 提出前
 
 ```sh
 cargo fmt --all -- --check
-cargo test --locked
+cargo test --locked -- --include-ignored
 cargo clippy --all-targets --locked -- -D warnings
 ```
 
-配布10件＋独自テストが成功し、0件失敗・0件ignoredが完了の目安。型・公開範囲・失敗の意味を変えた場合はその理由を記す。
-
-評価は動作35点、テスト25点、設計・説明25点、再現性15点。講座全体の各回課題30%の内部評価として扱い、全体配分は変更しない。
+評価は動作20点、T-RDE と判定25点、作業PRの説明20点、Sustain の記録35点。講座全体の各回課題の内部評価として扱う。最終成果物の評価は[講座の評価](../../../docs/assessment.md)を参照する。

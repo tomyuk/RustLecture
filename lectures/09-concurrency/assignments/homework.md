@@ -2,11 +2,11 @@
 
 Author: Tomoyuki Kano
 
-目安1〜2時間。第10回の最終課題準備は講座全体の別枠も使う。
+目安1〜2時間。最終課題（第13回発表）の準備は講座全体の別枠も使う。
 
 ## 要件
 
-shared_countを実装し、成功、チャネルとの一致、ファイル不在、空入力を確認する。部分的に失敗したときでも、作ったスレッドをすべてjoinしてから返す理由を説明する。
+残り4件のテストを通す。そのうえで三つ目の方式 `load_channel(paths: &[PathBuf], policy: Policy) -> Result<Vec<Parsed>, LoadError>` を加える。`thread::scope` の中で `mpsc::channel` を使い、各スレッドが `(入力の位置, 結果)` を送り、受信側で入力順に並べ直す。`load_scoped` と同じ入力で同じ結果になるテストと、失敗が入力順で最初のものになるテストを追加し、`drop` で送信側を閉じる位置を説明する。
 
 starter内でcargo test --locked -- --ignoredを実行すると保留4件だけを動かせる。成功したら4件のignore属性を外し、通常のcargo test --lockedで配布10件と追加テストを実行する。ignore解除後に--ignoredだけを実行して0件になっても完了確認にはならない。
 

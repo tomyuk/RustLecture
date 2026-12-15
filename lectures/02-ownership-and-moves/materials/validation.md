@@ -2,14 +2,14 @@
 
 Author: Tomoyuki Kano
 
-検証日: 2026-12-13
+検証日: 2026-12-14
 
 ## 環境
 
-- macOS（Darwin）/ arm64。
-- rustc 1.95.0 (59807616e 2026-04-14)。
-- cargo 1.95.0 (f2d3ce0bd 2026-03-21)。
-- edition 2024。外部依存クレートなし。3個の独立したCargoプロジェクトにCargo.lockを収録。
+- Linux / x86_64。
+- rustc 1.100.1 (20ddd0171 2026-11-25)。
+- cargo 1.100.1 (3acc79c0c 2026-11-05)。
+- edition 2024。すべての package は `rust-version = "1.100"` を宣言する。外部依存クレートなし。3個の独立したCargoプロジェクトにCargo.lockを収録。
 
 ## コードの検証
 
@@ -47,3 +47,8 @@ python3 lectures/02-ownership-and-moves/scripts/verify-materials.py
 ## 確認の限界
 
 実受講者の理解度や所要時間、他OSでの動作、実用上の性能は未検証。PPTX/PDF化、LMS登録は未実施。所有関係の図はメモリアドレスや機械語の実測ではない。cloneを使わないことだけを実務上の品質の証明とは扱わない。
+
+
+## 運用メモ
+
+開講のたびに、その時点の安定版の rustc で全回を再検証し、CI の版（`.github/workflows/course-ci.yml`）と各 package の `rust-version`、この記録の環境を同時に更新する。

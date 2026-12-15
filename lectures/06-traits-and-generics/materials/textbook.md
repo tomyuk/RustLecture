@@ -478,6 +478,7 @@ Rustの標準ライブラリは、多くの機能を trait で提供していま
 | `Default` | `T::default()`、`..Default::default()` | できる | 引数なしコンストラクタ |
 | `From` / `Into` | `T::from(x)`、`x.into()`、`?` での変換 | できない | 変換用コンストラクタ |
 | `FromStr` | `s.parse::<T>()` | できない | `valueOf(String)` |
+| `AsRef<T>` | `x.as_ref()` で `&T` を借りる | できない | `os.PathLike` / インターフェース型の引数 |
 | `Iterator` | `for`、`map`、`filter` などの全メソッド | できない | `__iter__` / `Iterator` |
 | `Drop` | スコープ終了時の後始末 | できない | `with`・`__exit__` / try-with-resources |
 
@@ -550,6 +551,52 @@ fn main() {
     assert_eq!(a, b);
     println!("{:?}", " Net ".parse::<Tag>()); // Ok(Tag("net"))
     println!("{:?}", "  ".parse::<Tag>()); // Err("空のタグ: \"  \"")
+}
+```
+
+### 9.1 引数を受け取る側で `AsRef` と `Into` を使う
+
+`From` と `FromStr` は「型を作る側」の trait でした。関数の引数で使うと、呼び出す側の書き方が広がります。
+
+`AsRef<Path>` を境界にすると、`&str`、`String`、`PathBuf` のどれを渡しても、関数の中では `&Path` として借りられます。所有権は受け取らないので、呼び出した側の値はそのまま残ります。`impl Into<String>` を境界にすると、`&str` でも `String` でも受け取れ、関数の中で一度だけ所有する `String` に変換します。`String` を渡した場合は複製せずにそのまま移動します。
+
+使い分けの目安は、中で借りるだけなら `AsRef`、値を構造体に保存するなど所有が必要なら `Into` です。よくある誤解は、`Into` を使えば変換の費用が消えると思い込むことです。`&str` を渡せば確保と複製は起きます。費用が消えるのは、すでに `String` を持っている呼び出し側だけです。
+
+<!-- standalone -->
+```rust
+use std::path::{Path, PathBuf};
+
+// 借りるだけ：&str、String、PathBuf のどれでも受け取れる
+fn extension_of(path: impl AsRef<Path>) -> String {
+    let path: &Path = path.as_ref();
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("(なし)")
+        .to_string()
+}
+
+struct Label {
+    text: String,
+}
+
+impl Label {
+    // 所有が必要：&str なら変換し、String ならそのまま移動する
+    fn new(text: impl Into<String>) -> Self {
+        Label { text: text.into() }
+    }
+}
+
+fn main() {
+    let owned = String::from("app.log");
+    let buf = PathBuf::from("/var/log/syslog");
+    println!("{}", extension_of("data.csv")); // csv
+    println!("{}", extension_of(&owned)); // log
+    println!("{}", extension_of(&buf)); // (なし)
+    println!("{owned} はまだ使える");
+
+    let a = Label::new("disk");
+    let b = Label::new(String::from("net"));
+    println!("{} {}", a.text, b.text);
 }
 ```
 
@@ -751,26 +798,40 @@ fn main() {
 
 今回の配布コードは、テスト用のメモリと実際の `Write` の二つの実装を持ち、事後課題で利用者が出力先を足すので、trait を選んでいます。
 
-## 13. 配布コードを読む
+## 13. 配布コードを読む：logsum に `summary` と `sink` を足す
 
-完成例は [solutions/reference/src/lib.rs](../solutions/reference/src/lib.rs) にあります。型と関数の役割は次のとおりです。
+第5回までの `logsum` は、読み込んだ結果の件数を `main` で直接表示していました。今回は集計を `summary` module に、出力を `sink` module に分けます。集計は入出力を一切含まず、出力先は `SummarySink` trait を実装した型が引き受けます。完成例は [solutions/reference/src/summary.rs](../solutions/reference/src/summary.rs) と [sink.rs](../solutions/reference/src/sink.rs) にあります。
 
 | 名前 | 種類 | 役割 | この回の論点 |
 | --- | --- | --- | --- |
-| `Summary` | 構造体 | 三つの件数と表示形式 | `Copy`、`render` で形式を一か所に |
+| `Summary` | 構造体 | レベル別の件数と読み飛ばした数 | `Copy`、`Default`、`Display` で形式を一か所に |
+| `Summary::from_parsed` | 関連関数 | 読み込み結果から集計 | 構造体更新記法 `..` |
+| `Summary::from_records` | 関連関数 | 記録の列から集計 | 入出力を含まない。`match` に全バリアント |
 | `SummarySink` | trait | 出力先の約束 | 関連型 `Error`、`&mut self` |
 | `MemorySink` | 構造体 | テスト用の出力先 | `Error = Infallible` |
-| `WriterSink<W>` | 構造体 | 任意の `Write` を包む | 合成、`write_all` の失敗を返す |
-| `summarize` | 関数 | 件数を数える | 入出力を含まない |
-| `publish` | 関数 | 集計して出力 | ジェネリクス、`S::Error` |
+| `WriterSink<W>` | 構造体 | 任意の `Write` を包む | 合成、書き込みの失敗を返す |
+| `publish` | 関数 | 出力先へ渡す | ジェネリクス、`S::Error` |
 | `publish_dyn` | 関数 | 同上を trait object で | 関連型の固定 |
+
+`Summary` の表示形式は `Display` の実装一か所にあります。`WriterSink` は `writeln!(self.0, "{summary}")` と書くだけで、形式を知りません。形式を変えるときは `Display` だけを直せば、標準出力にもファイルにもテスト用の `Vec<u8>` にも同じ形式が届きます。
+
+`main` は、標準出力のロックを `WriterSink` で包んで `publish` に渡します。
+
+```rust
+let summary = Summary::from_parsed(&parsed);
+// 標準出力のロックを取ってから WriterSink に渡す。ロックは sink と同じ期間だけ保持される。
+let mut sink = WriterSink(io::stdout().lock());
+publish(&summary, &mut sink).context("結果を書き出せませんでした")?;
+```
+
+`publish` が返す `io::Error` は、第5回の `anyhow` の `context` で文脈を足されて `main` から返ります。出力先が `MemorySink` なら失敗の型は `Infallible` で、`context` を呼ぶ必要もありません。失敗の型が出力先ごとに違ってよいのは、関連型 `Error` のおかげです。
 
 `publish` でよくある誤りは、戻り値を `io::Result<()>` に固定することです。そうすると `MemorySink` のように `io::Error` を返さない出力先が使えなくなります。`S::Error` と書けば、出力先が選んだ失敗の型がそのまま呼び出し元に届きます。
 
-`WriterSink::emit` でよくある誤りは、`write` を使うことです。`write` は一部だけ書いて成功を返すことがあり、戻り値の書き込みバイト数を見ないと取りこぼします。`write_all` は全部書くか失敗するかのどちらかです。もう一つの誤りは、`let _ = self.0.write_all(..); Ok(())` と失敗を捨てることです。`error_propagates` テストはこれを見つけます。
+`WriterSink::emit` でよくある誤りは、`let _ = writeln!(...); Ok(())` と失敗を捨てることです。ディスクがいっぱいのときやパイプの相手が先に終了したときに、出力が欠けたまま成功として終わってしまいます。事後課題の `sink_errors_reach_caller` がこれを見つけます。
 
 ```sh
-cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo/Cargo.toml
+cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo/Cargo.toml -- shared/data/invalid.log --skip
 cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo/Cargo.toml --bin static_dyn
 ```
 
@@ -785,30 +846,32 @@ cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo
 
 ## 14. テストは何を確かめているか
 
-[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
+[requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3〜5回のテストは `tests/lesson03.rs` から `tests/lesson05.rs` に残っています。
 
 | テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
 | --- | --- | --- | --- |
-| `empty_summary` | 空の入力で全部0 | 初期値の取り違え | 授業内 |
-| `memory_output` | メモリへ一行書く | `render` を使わず独自形式で書く | 授業内 |
-| `repeated_output` | 二回呼べば二行 | 出力先を毎回作り直す | 授業内 |
-| `writer_output` | `Vec<u8>` へ同じ形式で書く | 出力先ごとに形式がずれる | 授業内 |
-| `error_propagates` | 書き込みの失敗が `Err` で返る | 失敗を捨てて `Ok` を返す | 授業内 |
-| `count_warn` | `Warn` を数える | `match` の腕の取り違え | 授業内 |
-| `dynamic_sink` | `&mut dyn` 経由で同じ結果 | `publish_dyn` だけ別の集計を書く | 事後課題 |
-| `boxed_sink` | `Box<dyn>` から呼べる | 所有と借用の取り違え | 事後課題 |
-| `real_file` | 実ファイルに書ける | `File` で `write_all` を使わない | 事後課題 |
-| `changed_format_sink` | 利用者が出力先を足せる | `publish` の型を固定する | 事後課題 |
+| `summary_counts_levels` | レベル別と読み飛ばしを数える | `match` の腕の取り違え。`rejected` を数えない | 授業内 |
+| `summary_display` | 決まった一行の形式 | `Debug` 表示を使う | 授業内 |
+| `memory_sink_records_publish` | メモリに一件残る。`let Ok(()) =` が書ける | `Error` を `io::Error` にする | 授業内 |
+| `text_sink_writes_one_line` | `Vec<u8>` へ同じ形式で書く | 出力先ごとに形式がずれる | 授業内 |
+| `empty_summary_is_still_published` | 0件でも出力する | 空なら何も書かない | 授業内 |
+| `total_counts_accepted_only` | 合計に読み飛ばしを含めない | `rejected` も足す | 授業内 |
+| `sink_errors_reach_caller` | 書き込みの失敗が `Err` で返る | 失敗を捨てて `Ok` を返す | 事後課題 |
+| `dyn_sink_selected_at_runtime` | `&mut dyn` 経由で書ける | 関連型を固定しない | 事後課題 |
+| `dyn_sink_propagates_error` | `dyn` 経由でも失敗が返る | `publish_dyn` だけ失敗を捨てる | 事後課題 |
+| `default_summary_is_zero` | `Default` は全部0 | 手書きの初期値の取り違え | 事後課題 |
 
-`changed_format_sink` は、テストの中で新しい出力先 `Counts` を定義し、`publish` にそのまま渡しています。ライブラリを変更せずに出力先を足せること、つまり trait で境界を切った効果そのものを確かめるテストです。
+`sink_errors_reach_caller` は、テストの中で必ず失敗する出力先 `BrokenSink` を定義し、`publish` にそのまま渡しています。ライブラリを変更せずに出力先を足せること、つまり trait で境界を切った効果そのものを確かめるテストです。
+
+`memory_sink_records_publish` の `let Ok(()) = publish(&sample(), &mut sink);` は、`MemorySink` の `Error` が `Infallible` だからコンパイルできます。第8節で見たとおり、`Infallible` の `Err` は作れない値なので、`Ok(())` だけでパターンが網羅的になります。
 
 ## 15. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`cargo test` は0件成功・6件失敗・4件保留になります。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは0件成功・6件失敗・4件保留になります。trait と型の定義は配布済みで、`summary.rs` と `sink.rs` の関数とメソッドが `todo!` になっています。
 
 ```sh
 cd lectures/06-traits-and-generics/exercises/starter
-cargo test --locked memory_output
+cargo test --locked summary_counts_levels
 ```
 
 診断例は五つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
@@ -828,9 +891,9 @@ for file in examples/diagnostics/*.rs; do
 done
 ```
 
-事後課題は `publish_dyn` の実装と、件数だけを保存する出力先の追加です。集計関数を変更せずに追加できたことを差分で示します。詳細は [事後課題](../assignments/homework.md) にあります。
+事後課題は `publish_dyn` を使うテストを通すことと、件数だけを保存する出力先を利用者側（テストファイル）で追加することです。ライブラリを変更せずに追加できたことを差分で示します。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題では、出力側と対になる入力側の trait を設計します。「ログの行を一つずつ返す `RecordSource`」を、メモリ上の `Vec<String>` と、`BufRead` を包むものの二通りで実装できるように定義してください。関連型で失敗を表すか、`Iterator` を返すメソッドにするか、`dyn RecordSource` として使えるようにするか、の三点について選んだ理由を書きます。手順は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題は、要求文だけを渡す演習です。出力形式（`--format text|kv`）と出力先（`--out FILE`）を選べるようにする、という要求を、`Summary` を変えずに `SummarySink` の実装を足す形で設計します。受け入れ条件は、バイナリを外から起動して出力と終了コードを確かめるテスト（`exercises/design/acceptance.rs`）として配布します。関数のシグネチャ、型、自分のテストは自分で決めます。手順と評価の観点は [設計課題の説明](../exercises/README.md#設計課題) にあります。
 
 ## 16. まとめと次回
 

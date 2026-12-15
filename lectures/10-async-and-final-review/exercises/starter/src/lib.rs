@@ -1,24 +1,41 @@
-//! 第10回の題材：待ち時間のある処理を、Tokio のランタイムの上で組み立てる。
+//! logsum：`LEVEL|message` 形式のログを読み、検証・抽出・集計するCLI。
 //!
-//! どの関数も `async fn` で、呼んだ時点では何も動かない（Future を返すだけ）。
-//! 実際に動かすのは、呼び出し元がランタイムで `.await` したとき。
+//! 第8回でcrateを「ライブラリ」と「薄いバイナリ」に分けた。第9回で複数ファイルの並行読み込み（[`batch`]）を、
+//! 第10回で待ち時間に上限を付けた非同期の読み込み（[`fetch`]）を足した。
+//! `main.rs` は引数を解析して [`app::run`] を呼ぶだけで、処理の本体はすべてこのライブラリにある。
+//!
+//! module の依存は一方向にそろえている。
+//!
+//! ~~~text
+//! cli → app → (parse, summary, query, output) → model → line
+//!                       ↑
+//!                     error
+//! ~~~
+//!
+//! ```
+//! use logsum::parse::{Policy, parse_text};
+//! use logsum::summary::Summary;
+//!
+//! let parsed = parse_text("INFO|ok\nERROR|ng\n", Policy::Stop).unwrap();
+//! assert_eq!(Summary::from_parsed(&parsed).to_string(), "INFO=1 WARN=0 ERROR=1 rejected=0");
+//! ```
 
-#![allow(unused_imports)] // 未実装関数用の配布済みimport
-use std::time::Duration;
-use tokio::time::{error::Elapsed, sleep, timeout};
-#[allow(unused_variables)]
-pub async fn wait_value(value: u32, delay: Duration) -> u32 {
-    todo!("第10回: wait_valueを実装してください")
-}
-#[allow(unused_variables)]
-pub async fn collect_pair() -> Result<(u32, u32), tokio::task::JoinError> {
-    todo!("第10回: collect_pairを実装してください")
-}
-#[allow(unused_variables)]
-pub async fn bounded_value(delay: Duration, limit: Duration) -> Result<u32, Elapsed> {
-    todo!("第10回: bounded_valueを実装してください")
-}
-#[allow(unused_variables)]
-pub async fn blocking_sum(values: Vec<u32>) -> Result<u64, tokio::task::JoinError> {
-    todo!("第10回: blocking_sumを実装してください")
-}
+pub mod app;
+pub mod batch;
+pub mod cli;
+pub mod error;
+pub mod fetch;
+pub mod line;
+pub mod model;
+pub mod output;
+pub mod parse;
+pub mod query;
+pub mod sink;
+pub mod summary;
+
+// よく使う型を crate の根から再公開する。利用者は `logsum::Record` と書け、
+// 型がどの module にあるかを知らずに済む。module を分け直しても、この名前は変わらない。
+pub use error::{LoadError, ParseError};
+pub use model::{Level, Record};
+pub use parse::{Parsed, Policy};
+pub use summary::Summary;

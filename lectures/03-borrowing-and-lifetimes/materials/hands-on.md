@@ -26,17 +26,18 @@ examples/demo/src/main.rsを開き、どの関数へ何を渡すかを図にす�
 
 ```sh
 cargo run --locked --manifest-path examples/demo/Cargo.toml
-cargo test --locked --manifest-path examples/demo/Cargo.toml
 ```
 
 上の実行で期待する標準出力（Cargoのビルド表示は含めない）：
 
 ```text
-level=INFO message=起動しました
-INFO|起動しました [checked]
+INFO: 起動しました
+WARN: 再試行します
+ERROR: 設定ファイル config.toml が見つかりません
+最長: 設定ファイル config.toml が見つかりません
 ```
 
-動作例の通常テストは10件。これらは完成した例の検証で、スターターの初期失敗とは別に数える。
+動作例は完成例（`solutions/reference`）の `logsum` を依存に持つ。完成例のテストは `cargo test --locked --manifest-path solutions/reference/Cargo.toml` で実行し、今回の10件と前回までの回帰テストがすべて成功する。
 
 
 ## 2.5 本文の節に対応する実行例
@@ -79,14 +80,14 @@ cargo check --locked --manifest-path exercises/starter/Cargo.toml
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
-初期状態はcheck成功、testは0件成功・6件失敗・4件保留。未実装のtodo!による失敗は、配布時に意図した状態です。
+初期状態はcheck成功。`requirements` は0件成功・6件失敗・4件保留。前回までの回帰テストはすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
 
 
 ## 5. 一つずつ成功させる
 
 ```sh
-cargo test --locked --manifest-path exercises/starter/Cargo.toml ascii
-cargo test --locked --manifest-path exercises/starter/Cargo.toml japanese
+cargo test --locked --manifest-path exercises/starter/Cargo.toml split_ascii
+cargo test --locked --manifest-path exercises/starter/Cargo.toml split_japanese_and_trim
 cargo test --locked --manifest-path exercises/starter/Cargo.toml
 ```
 
@@ -103,6 +104,6 @@ cargo clippy --manifest-path exercises/starter/Cargo.toml --all-targets --locked
 
 ## 7. 事後課題へ
 
-longerを実装し、二つの文字列への参照から、UTF-8バイト数が長い方を返す。同長なら左、両方空なら空。寿命を延ばすのではなく、両入力と戻り値の利用可能な関係を説明する。
+longest_message と normalize_level を実装する。longest_message は、`views` を捨てたあとも結果を使えるように寿命注釈を書き、同じ長さなら先の方、空なら None を返す。normalize_level は前後の空白を除いて大文字にし、元の String をその場で書き換える。寿命を延ばすのではなく、スライスの借用と本文の寿命の関係を説明する。
 
 保留4件は-- --ignoredで実行できる。完成後はignoreを外し、通常のテストで配布10件と追加テストの成功、0失敗、0ignoredを確認する。詳細は[課題](../assignments/homework.md)。

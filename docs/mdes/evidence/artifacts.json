@@ -1,7 +1,7 @@
 {
   "passed": true,
   "scope": "artifact structure and own-code policy only; not proof of Issue/Branch/PR/act/release execution",
-  "checks": 158,
+  "checks": 155,
   "results": [
     {
       "name": "manifest reference sha256",
@@ -529,21 +529,6 @@
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/panic-on-invalid/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/filter-first/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/proposals/extra-clone/Cargo.toml",
-      "passed": true,
-      "detail": ""
-    },
-    {
       "name": "own-crate unsafe policy lectures/12-ai-verification-and-debugging/examples/demo/Cargo.toml",
       "passed": true,
       "detail": ""
@@ -739,14 +724,14 @@
       "detail": ""
     },
     {
-      "name": "own-crate unsafe policy project/log-summary/Cargo.toml",
+      "name": "own-crate unsafe policy project/logsum/Cargo.toml",
       "passed": true,
       "detail": ""
     },
     {
       "name": "local Markdown references",
       "passed": true,
-      "detail": "1180 references; "
+      "detail": "1202 references; "
     },
     {
       "name": "lesson 11 frozen contract hash",
@@ -754,7 +739,7 @@
       "detail": ""
     },
     {
-      "name": "lesson 11 examples/demo fixed contract",
+      "name": "lesson 11 exercises/starter fixed contract",
       "passed": true,
       "detail": ""
     },
@@ -769,7 +754,7 @@
       "detail": ""
     },
     {
-      "name": "lesson 12 examples/demo fixed contract",
+      "name": "lesson 12 exercises/starter fixed contract",
       "passed": true,
       "detail": ""
     },
@@ -784,7 +769,7 @@
       "detail": ""
     },
     {
-      "name": "lesson 13 examples/demo fixed contract",
+      "name": "lesson 13 exercises/starter fixed contract",
       "passed": true,
       "detail": ""
     },

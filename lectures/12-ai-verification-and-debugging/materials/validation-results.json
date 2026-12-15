@@ -1,10 +1,8 @@
 {
   "lesson": 12,
   "passed": true,
-  "checks": 29,
-  "warnings": [
-    "style: 1.26 markers per 1,000 characters (limit 1.0)"
-  ],
+  "checks": 37,
+  "warnings": [],
   "results": [
     {
       "name": "examples/demo:fmt",
@@ -33,7 +31,7 @@
     {
       "name": "exercises/starter:test",
       "passed": true,
-      "detail": "Expected initial failure: 0 passed; 6 failed; 4 ignored"
+      "detail": "Expected initial failure: 5 passed; 1 failed; 4 ignored"
     },
     {
       "name": "exercises/starter:clippy",
@@ -64,11 +62,31 @@
       "passed": true
     },
     {
+      "name": "demo bin:minimize",
+      "passed": true
+    },
+    {
       "name": "diagnostic:rejected.rs",
       "passed": true
     },
     {
       "name": "diagnostic names its code:rejected.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:moved_by_dbg.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:moved_by_dbg.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:missing_partial_ord.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:missing_partial_ord.rs",
       "passed": true
     },
     {
@@ -88,6 +106,18 @@
       "passed": true
     },
     {
+      "name": "compare example 1 (java)",
+      "passed": true
+    },
+    {
+      "name": "compare example 2 (python)",
+      "passed": true
+    },
+    {
+      "name": "compare example 3 (ruby)",
+      "passed": true
+    },
+    {
       "name": "no boilerplate paragraphs",
       "passed": true
     },
@@ -98,12 +128,12 @@
     {
       "name": "primary references (>=3)",
       "passed": true,
-      "detail": "4 links"
+      "detail": "8 links"
     },
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "74 local references"
+      "detail": "75 local references"
     },
     {
       "name": "PNG:independent-verification.png",
