@@ -16,13 +16,7 @@ Rustの並行処理は、第2回から使ってきた所有権と借用の規則
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 最終課題の進捗確認 |
-| 15〜40分 | スレッドの起動と終了、`move`、`thread::scope`、`Send` と `Sync` |
-| 40〜65分 | `Arc` と `Mutex`、チャネル、`Rc` との違い |
-| 65〜105分 | 演習：`logsum` の読み込みを `thread::scope` と rayon で並行にする |
-| 105〜120分 | 失敗の扱い、スレッド数の上限、残る競合 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -178,10 +172,11 @@ pub fn load_scoped(paths: &[PathBuf], policy: Policy) -> Result<Vec<Parsed>, Loa
 
 スレッドをまたいで値を扱えるかどうかは、二つの trait で決まります。どちらもメソッドを持たない目印の trait（マーカートレイト）で、コンパイラが型の構成から自動で実装します。
 
-| trait | 意味 | 実装しない代表例 |
-| --- | --- | --- |
-| `Send` | 値の所有権を別のスレッドへ移してよい | `Rc<T>` |
-| `Sync` | `&T` を複数のスレッドで同時に持ってよい | `Cell<T>`、`RefCell<T>`、`Rc<T>` |
+![Sendは値の所有権を別のスレッドへ移してよいこと、Syncは共有参照を複数のスレッドで同時に持ってよいこと。StringやArc<Mutex<T>>は両方を満たす。Rcはどちらも満たさない。RefCellやCellはSendだがSyncではない。](figures/send-sync.png)
+
+図2：`thread::spawn` に渡すクロージャは `Send` が必要。共有するなら `Arc`、変更も共有するなら `Arc<Mutex<T>>`。
+
+![Send と Syncの表（列：trait・意味・実装しない代表例）](figures/tables/table-02.png)
 
 二つの関係は、「`T: Sync` であることと、`&T: Send` であることは同じ」と定義されています。共有参照をほかのスレッドへ渡せる、というのが `Sync` の中身です。
 
@@ -221,12 +216,7 @@ fn main() {
 
 単一スレッドで使っていた `Rc<RefCell<T>>` と、役割が一対一で対応します。
 
-| 役割 | 単一スレッド | 複数スレッド |
-| --- | --- | --- |
-| 所有を共有する | `Rc<T>` | `Arc<T>` |
-| 共有したまま変更する | `RefCell<T>`（`borrow_mut`） | `Mutex<T>`（`lock`） |
-| 規則に違反したとき | `borrow_mut` がパニック | `lock` が待つ |
-| 整数一つだけなら | `Cell<usize>` | `AtomicUsize` |
+![共有状態：Arc と Mutexの表（列：役割・単一スレッド・複数スレッド）](figures/tables/table-03.png)
 
 <!-- standalone -->
 ```rust
@@ -285,6 +275,10 @@ class Main {
 ## 6. ロックの範囲、デッドロック、`RwLock` とアトミック
 
 ロックを持っている間、ほかのスレッドは待たされます。ロック中にファイルを読むと、その間ほかのスレッドは何もできません。共有カウンタで件数を集めるなら、ファイルの読み込みと解析はロックの外で行い、加算だけをロックの中で行います。
+
+![lockを呼ぶとMutexGuardが返り、ガードが生きている間ほかのスレッドは待つ。ガードがスコープを抜けて破棄されると、ロックが外れる。ファイルの読み込みはロックの外で行い、結果を足すときだけロックを取る。](figures/mutex-guard.png)
+
+図3：ロックを持つのは、共有の値に触れる間だけにする。時間のかかる処理はガードを作る前に済ませる。
 
 ガードの寿命は、変数に束縛するかどうかで変わります。
 
@@ -371,7 +365,7 @@ fn main() {
 
 ![どこで合計を更新するかを比較する。Arc<Mutex<usize>>：各ワーカーが短いロックで加算。mpscチャネル：各ワーカーは件数を送信する。受信側：一箇所で合計。全送信者の終了も管理](figures/shared-or-channel.png)
 
-図2：同じ集計を、共有したカウンタへの加算と、結果の送信の二通りで書く。
+図4：同じ集計を、共有したカウンタへの加算と、結果の送信の二通りで書く。
 
 <!-- standalone -->
 ```rust
@@ -422,12 +416,7 @@ fn main() {
 }
 ```
 
-| 観点 | 共有状態（`Arc<Mutex<T>>`） | メッセージ（`mpsc`） |
-| --- | --- | --- |
-| データの持ち主 | 全スレッドで一つを共有 | 送るたびに受信側へ移る |
-| 待ちが起きる場所 | `lock` | 受信（上限付きなら送信も） |
-| 結果の順序 | 加算の順は不定、合計は同じ | 届く順は不定、並べ直しが要る |
-| 向いている場面 | 一つの集計表を更新し続ける | 独立した結果を集める |
+![メッセージ：チャネルで結果を送るの表（列：観点・共有状態（Arc<Mutex<T>>）・メッセージ（mpsc））](figures/tables/table-04.png)
 
 ## 8. スレッド数を制限する
 
@@ -516,7 +505,7 @@ with ThreadPoolExecutor(max_workers=3) as pool:
 
 ![エラーを見付けても、終了管理を続ける。一部のワーカーが失敗：collect が入力順で最初の Err を選ぶ。残りのハンドル：scope の終わりで必ず join される。呼び出し元へ返す：Err。部分結果を成功とはしない](figures/drain-before-return.png)
 
-図3：失敗を見付けても、残りのハンドルをすべて `join` してから `Err` を返す。
+図5：失敗を見付けても、残りのハンドルをすべて `join` してから `Err` を返す。
 
 `thread::spawn` で立てたスレッドの場合、失敗を見つけた時点で `return` すると、残りのスレッドは誰にも待たれないまま動き続けます（`JoinHandle` を落としてもスレッドは止まりません）。次の例のように、最初の失敗を覚えたうえで、残りのスレッドもすべて `join` します。`load_scoped` は `collect` が最初の `Err` で止まりますが、`thread::scope` が閉じる前に残りのスレッドを必ず `join` するので、同じ保証が得られます。
 
@@ -643,11 +632,7 @@ fn main() {
 
 完成例は [solutions/reference/src/batch.rs](../solutions/reference/src/batch.rs) にあります。第8回の `logsum` に `batch` module と `--mode` 引数が加わりました。
 
-| 関数 | 方式 | 結果の順序 | 失敗の扱い |
-| --- | --- | --- | --- |
-| `app::load_all`（`--mode sequential`） | `iter().map(load)` | 入力順 | 最初の失敗で止まる |
-| `batch::load_scoped`（`--mode scoped`） | ファイルごとに `scope.spawn`、入力順に `join` | 入力順 | 入力順で最初の失敗。残りは scope が `join` する |
-| `batch::load_rayon`（`--mode rayon`） | `par_iter().map(load)` | 入力順 | 入力順で最初の失敗 |
+![配布コードを読むの表（列：関数・方式・結果の順序・失敗の扱い）](figures/tables/table-05.png)
 
 三つとも `Result<Vec<Parsed>, _>` を返し、`app::merge` と `app::report` は第8回のままです。読み込みの方式を差し替えても、出力の側は変わりません。テスト `cli_modes_print_same_report` は、三つのモードの標準出力が一致することをバイナリの外から確かめます。
 
@@ -683,30 +668,15 @@ files=1 INFO=2 WARN=1 ERROR=1 rejected=0
 
 動作例には、本文の節に対応する実行プログラムが五つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [scoped](../examples/demo/src/bin/scoped.rs) | 3 | `thread::scope` で借用を分けて渡す |
-| [rc_vs_arc](../examples/demo/src/bin/rc_vs_arc.rs) | 4〜5 | `Rc<RefCell>` と `Arc<Mutex>` で同じカウンタ |
-| [atomic_rwlock](../examples/demo/src/bin/atomic_rwlock.rs) | 6 | `AtomicUsize` と `RwLock` |
-| [worker_pool](../examples/demo/src/bin/worker_pool.rs) | 8 | 本数を固定したワーカーと、結果の並べ直し |
-| [rayon_paths](../examples/demo/src/bin/rayon_paths.rs) | 8 | 順次・`scope`・rayon の三通りで同じ集計になること |
+![配布コードを読むの表（列：プログラム・対応する節・内容）](figures/tables/table-06.png)
+
+表で参照しているもの：[scoped](../examples/demo/src/bin/scoped.rs)、[rc_vs_arc](../examples/demo/src/bin/rc_vs_arc.rs)、[atomic_rwlock](../examples/demo/src/bin/atomic_rwlock.rs)、[worker_pool](../examples/demo/src/bin/worker_pool.rs)、[rayon_paths](../examples/demo/src/bin/rayon_paths.rs)
 
 ## 13. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。入力は `tests/fixtures/` の `app.log`（6件）、`second.log`（2件）、`broken.log`（2件と不正な1行）です。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `scoped_keeps_input_order` | 件数が `[6, 2, 2]` の順 | 終わった順につなげる | 授業内 |
-| `rayon_keeps_input_order` | 件数が `[6, 2, 2]` の順 | `for_each` と `Mutex<Vec>` で集める | 授業内 |
-| `scoped_and_rayon_agree` | 二方式の合算結果が一致 | 片方だけ `Policy` を渡し忘れる | 授業内 |
-| `first_failure_in_input_order` | 2番目と4番目が失敗したら2番目 | 先に終わったスレッドの失敗を返す | 授業内 |
-| `merge_moves_all_records` | 合算して10件・不正1行 | 不正な行の記録を落とす | 授業内 |
-| `cli_modes_print_same_report` | 三モードの標準出力が一致 | `--mode` の分岐を忘れる | 授業内 |
-| `empty_path_list` | 入力なしで空の `Vec` | 空のときに待ち続ける・パニックする | 事後課題 |
-| `many_files_scoped` | 64ファイルで128件 | 固定長の配列や上限で断る | 事後課題 |
-| `rayon_reports_parse_error` | 不正な行で `LoadError::Parse`（2行目） | 失敗を `unwrap` でパニックにする | 事後課題 |
-| `paths_are_borrowed_not_moved` | 呼んだ後も `paths` を使える | シグネチャを `Vec<PathBuf>` に変える | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-07.png)
 
 テストは結果の値を確かめます。並行に動いたかどうか、ロックの範囲が狭いかどうかは、テストからは見えません。これらはコードを読んで説明する項目として、提出物に含めます。
 
@@ -721,12 +691,9 @@ cargo test --locked --test requirements scoped_keeps_input_order
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | `Rc` は `Send` でない |
-| [refcell_shared.rs](../examples/diagnostics/refcell_shared.rs) | `RefCell` は `Sync` でない |
-| [spawn_borrow.rs](../examples/diagnostics/spawn_borrow.rs) | `spawn` のクロージャはローカル変数を借用できない |
-| [moved_twice.rs](../examples/diagnostics/moved_twice.rs) | 一つの値を二つのスレッドへ `move` できない |
+![演習・事後課題・設計課題の表（列：ファイル・規則）](figures/tables/table-08.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[refcell_shared.rs](../examples/diagnostics/refcell_shared.rs)、[spawn_borrow.rs](../examples/diagnostics/spawn_borrow.rs)、[moved_twice.rs](../examples/diagnostics/moved_twice.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)

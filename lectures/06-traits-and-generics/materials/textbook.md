@@ -14,13 +14,7 @@ Rustでの答えは trait です。trait は「この型にはこの操作があ
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 第5回の確認：`Result` と `?` で失敗を返す |
-| 15〜40分 | trait の定義と実装、ジェネリクス、trait 境界 |
-| 40〜65分 | `impl Trait`、`dyn Trait`、関連型、dyn 互換性 |
-| 65〜105分 | 演習：集計結果の出力先を差し替える |
-| 105〜120分 | 標準 trait、孤児規則と newtype、抽象化の範囲 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -230,6 +224,10 @@ class Main {
 
 引数の型を `impl Trait` と書くと、匿名の型引数の省略形になります。
 
+![引数の位置のimpl Traitは、呼び出し側が型を選ぶ匿名の型引数で、ジェネリクスの省略形。戻り値の位置のimpl Traitは、関数の側が一つの具体的な型を選び、呼び出し側には境界だけを見せる。](figures/impl-trait-positions.png)
+
+図2：引数の `impl Trait` は呼び出し側が型を選び、戻り値の `impl Trait` は関数が型を選ぶ。
+
 <!-- standalone -->
 ```rust
 use std::fmt::Display;
@@ -285,12 +283,7 @@ fn main() {
 }
 ```
 
-| 書き方 | 型を決めるのは | 一つの関数で扱える型 |
-| --- | --- | --- |
-| `fn f<T: Tr>(x: T)` | 呼び出し側 | 呼び出しごとに一つ |
-| `fn f(x: impl Tr)` | 呼び出し側 | 呼び出しごとに一つ（型引数を明示できない） |
-| `fn f() -> impl Tr` | 関数の本体 | 常に一つ |
-| `fn f() -> Box<dyn Tr>` | 実行時の値 | 分岐ごとに違ってよい |
+![impl Trait：型の名前を書かずに境界だけを書くの表（列：書き方・型を決めるのは・一つの関数で扱える型）](figures/tables/table-02.png)
 
 ## 6. `dyn Trait`：実行時に呼び先を決める
 
@@ -298,7 +291,7 @@ fn main() {
 
 ![二つの呼び出し方の違い。publish<S>：具体的なSは呼び出しで決まる。publish_dyn：trait object経由で呼び出す。共通する契約：Summaryを受け、出力のResultを返す](figures/dispatch.png)
 
-図2：`publish<S>` は型ごとに展開され、`publish_dyn` は一つの関数が vtable を通して呼び先を選ぶ。
+図3：`publish<S>` は型ごとに展開され、`publish_dyn` は一つの関数が vtable を通して呼び先を選ぶ。
 
 trait object へのポインタは二語の大きさを持ちます。一語はデータへのポインタ、もう一語は vtable（その型が実装したメソッドの表）へのポインタです。メソッド呼び出しは vtable を一回引く間接呼び出しになります。
 
@@ -342,13 +335,7 @@ fn main() {
 
 Javaのインターフェース呼び出しは、常にこの動的ディスパッチに相当します。PythonとRubyのメソッド呼び出しは、さらに名前でメソッドを探します。Rustでは、既定は静的ディスパッチで、必要なときに `dyn` と書いて動的ディスパッチを選びます。
 
-| 観点 | ジェネリクス（`S: Tr`） | trait object（`dyn Tr`） |
-| --- | --- | --- |
-| 呼び先が決まる時点 | コンパイル時 | 実行時（vtable） |
-| 生成されるコード | 型ごとに一つ | 一つ |
-| 異なる型を一つのコレクションに | 入れられない | 入れられる |
-| 使えるメソッド | trait のすべて | dyn 互換なものだけ |
-| 典型的な使いどころ | ライブラリの汎用関数 | プラグイン、設定による切り替え |
+![dyn Trait：実行時に呼び先を決めるの表（列：観点・ジェネリクス（S: Tr）・trait object（dyn Tr））](figures/tables/table-03.png)
 
 どちらが速いかは、呼び出しの頻度とインライン化の効果によって変わります。この講座では速度を測っていないので、選ぶ基準は「実行時に型を選ぶ必要があるか」と「型を公開したいか」に置きます。
 
@@ -453,10 +440,7 @@ fn main() {
 
 型引数（`trait From<T>`）と関連型（`type Error`）の違いは、一つの型に何通り実装できるかです。
 
-| 書き方 | 一つの型に対する実装 | 例 |
-| --- | --- | --- |
-| 型引数 `trait Tr<T>` | `T` ごとに何通りでも | `String: From<&str>` と `String: From<char>` |
-| 関連型 `type X;` | 一通りだけ | `Vec<i32>` の `IntoIterator::Item` は `i32` に決まる |
+![関連型と型引数の表（列：書き方・一つの型に対する実装・例）](figures/tables/table-04.png)
 
 出力先の失敗の型は、出力先が決まれば一つに決まります。だから関連型にしています。
 
@@ -466,21 +450,7 @@ fn main() {
 
 Rustの標準ライブラリは、多くの機能を trait で提供しています。自分の型に実装すると、標準の書き方が使えるようになります。
 
-| trait | 実装すると使えるもの | derive | Python / Java で近いもの |
-| --- | --- | --- | --- |
-| `Debug` | `{:?}`、`assert_eq!` の失敗表示 | できる | `__repr__` / `toString()` |
-| `Display` | `{}`、`to_string()` | できない | `__str__` / `toString()` |
-| `Clone` | `.clone()` | できる | `copy.copy` / `clone()` |
-| `Copy` | 代入で移動ではなく複製 | できる（`Clone` と一緒に） | 値型 |
-| `PartialEq` / `Eq` | `==`、`assert_eq!` | できる | `__eq__` / `equals()` |
-| `Hash` | `HashMap` のキー | できる | `__hash__` / `hashCode()` |
-| `PartialOrd` / `Ord` | `<`、`sort()`、`BTreeMap` のキー | できる | `__lt__` / `Comparable` |
-| `Default` | `T::default()`、`..Default::default()` | できる | 引数なしコンストラクタ |
-| `From` / `Into` | `T::from(x)`、`x.into()`、`?` での変換 | できない | 変換用コンストラクタ |
-| `FromStr` | `s.parse::<T>()` | できない | `valueOf(String)` |
-| `AsRef<T>` | `x.as_ref()` で `&T` を借りる | できない | `os.PathLike` / インターフェース型の引数 |
-| `Iterator` | `for`、`map`、`filter` などの全メソッド | できない | `__iter__` / `Iterator` |
-| `Drop` | スコープ終了時の後始末 | できない | `with`・`__exit__` / try-with-resources |
+![標準 trait の地図の表（列：trait・実装すると使えるもの・derive・Python / Java で近いもの）](figures/tables/table-05.png)
 
 `#[derive(...)]` は、フィールドがすべてその trait を実装していれば、型の各フィールドを順に使う実装を自動で書きます。`Display` を derive できないのは、利用者向けの表示形式に「正解」がないからです。
 
@@ -604,6 +574,10 @@ fn main() {
 
 `impl Trait for Type` を書けるのは、trait と型の少なくとも一方が自分のクレートで定義されているときだけです。これを孤児規則（orphan rule）と呼びます。`impl Display for Vec<String>` は、`Display` も `Vec` も標準ライブラリのものなので E0117 になります（[orphan.rs](../examples/diagnostics/orphan.rs)）。
 
+![traitと型の組み合わせを四つに分ける。自分のtraitを自分の型に、自分のtraitを外部の型に、外部のtraitを自分の型に実装するのは許される。外部のtraitを外部の型に実装するのはE0117で拒否され、newtypeで包めば自分の型になる。](figures/orphan-rule.png)
+
+図4：外部の trait を外部の型に実装したいときは、newtype で包んで「自分の型」にする。
+
 規則の目的は、二つのクレートが同じ組み合わせを別々に実装して衝突するのを防ぐことです。Rubyでは標準の `Array` にメソッドを足すモンキーパッチが書けますが、二つのライブラリが同じ名前を足すと、後から読み込んだほうが勝ちます。
 
 <!-- compare -->
@@ -712,7 +686,7 @@ fn main() {
 
 ![出力の故障を成功に見せない。失敗するWrite：テスト用にio::Errorを返す。WriterSink：write_allのResultを渡す。publishの呼び出し元：Errを受けて判断する](figures/error-preserved.png)
 
-図3：`WriterSink` は `write_all` の失敗をそのまま返し、判断は `publish` の呼び出し元に任せる。
+図5：`WriterSink` は `write_all` の失敗をそのまま返し、判断は `publish` の呼び出し元に任せる。
 
 PythonではこのMemory/Writer の差し替えを `typing.Protocol` で型ヒントとして書けます。ただし検査するのは mypy などの外部ツールで、実行時には何も確かめません。
 
@@ -802,16 +776,7 @@ fn main() {
 
 第5回までの `logsum` は、読み込んだ結果の件数を `main` で直接表示していました。今回は集計を `summary` module に、出力を `sink` module に分けます。集計は入出力を一切含まず、出力先は `SummarySink` trait を実装した型が引き受けます。完成例は [solutions/reference/src/summary.rs](../solutions/reference/src/summary.rs) と [sink.rs](../solutions/reference/src/sink.rs) にあります。
 
-| 名前 | 種類 | 役割 | この回の論点 |
-| --- | --- | --- | --- |
-| `Summary` | 構造体 | レベル別の件数と読み飛ばした数 | `Copy`、`Default`、`Display` で形式を一か所に |
-| `Summary::from_parsed` | 関連関数 | 読み込み結果から集計 | 構造体更新記法 `..` |
-| `Summary::from_records` | 関連関数 | 記録の列から集計 | 入出力を含まない。`match` に全バリアント |
-| `SummarySink` | trait | 出力先の約束 | 関連型 `Error`、`&mut self` |
-| `MemorySink` | 構造体 | テスト用の出力先 | `Error = Infallible` |
-| `WriterSink<W>` | 構造体 | 任意の `Write` を包む | 合成、書き込みの失敗を返す |
-| `publish` | 関数 | 出力先へ渡す | ジェネリクス、`S::Error` |
-| `publish_dyn` | 関数 | 同上を trait object で | 関連型の固定 |
+![配布コードを読む：logsum に summary と sink を足すの表（列：名前・種類・役割・この回の論点）](figures/tables/table-06.png)
 
 `Summary` の表示形式は `Display` の実装一か所にあります。`WriterSink` は `writeln!(self.0, "{summary}")` と書くだけで、形式を知りません。形式を変えるときは `Display` だけを直せば、標準出力にもファイルにもテスト用の `Vec<u8>` にも同じ形式が届きます。
 
@@ -837,29 +802,15 @@ cargo run --locked --manifest-path lectures/06-traits-and-generics/examples/demo
 
 動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [impl_trait](../examples/demo/src/bin/impl_trait.rs) | 5 | 引数位置と戻り値位置の `impl Trait` |
-| [static_dyn](../examples/demo/src/bin/static_dyn.rs) | 6 | 同じ出力先を `publish` と `publish_dyn` で呼ぶ |
-| [std_traits](../examples/demo/src/bin/std_traits.rs) | 9 | `Ord`、`Display`、`From`、`FromStr` |
-| [newtype](../examples/demo/src/bin/newtype.rs) | 10 | 孤児規則を newtype で回避する |
+![配布コードを読む：logsum に summary と sink を足すの表（列：プログラム・対応する節・内容）](figures/tables/table-07.png)
+
+表で参照しているもの：[impl_trait](../examples/demo/src/bin/impl_trait.rs)、[static_dyn](../examples/demo/src/bin/static_dyn.rs)、[std_traits](../examples/demo/src/bin/std_traits.rs)、[newtype](../examples/demo/src/bin/newtype.rs)
 
 ## 14. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3〜5回のテストは `tests/lesson03.rs` から `tests/lesson05.rs` に残っています。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `summary_counts_levels` | レベル別と読み飛ばしを数える | `match` の腕の取り違え。`rejected` を数えない | 授業内 |
-| `summary_display` | 決まった一行の形式 | `Debug` 表示を使う | 授業内 |
-| `memory_sink_records_publish` | メモリに一件残る。`let Ok(()) =` が書ける | `Error` を `io::Error` にする | 授業内 |
-| `text_sink_writes_one_line` | `Vec<u8>` へ同じ形式で書く | 出力先ごとに形式がずれる | 授業内 |
-| `empty_summary_is_still_published` | 0件でも出力する | 空なら何も書かない | 授業内 |
-| `total_counts_accepted_only` | 合計に読み飛ばしを含めない | `rejected` も足す | 授業内 |
-| `sink_errors_reach_caller` | 書き込みの失敗が `Err` で返る | 失敗を捨てて `Ok` を返す | 事後課題 |
-| `dyn_sink_selected_at_runtime` | `&mut dyn` 経由で書ける | 関連型を固定しない | 事後課題 |
-| `dyn_sink_propagates_error` | `dyn` 経由でも失敗が返る | `publish_dyn` だけ失敗を捨てる | 事後課題 |
-| `default_summary_is_zero` | `Default` は全部0 | 手書きの初期値の取り違え | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-08.png)
 
 `sink_errors_reach_caller` は、テストの中で必ず失敗する出力先 `BrokenSink` を定義し、`publish` にそのまま渡しています。ライブラリを変更せずに出力先を足せること、つまり trait で境界を切った効果そのものを確かめるテストです。
 
@@ -876,13 +827,9 @@ cargo test --locked summary_counts_levels
 
 診断例は五つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | trait object の関連型を固定していない |
-| [generic_method_dyn.rs](../examples/diagnostics/generic_method_dyn.rs) | dyn 互換でない trait |
-| [orphan.rs](../examples/diagnostics/orphan.rs) | 孤児規則 |
-| [missing_bound.rs](../examples/diagnostics/missing_bound.rs) | 本体で使う操作が境界にない |
-| [unsatisfied_bound.rs](../examples/diagnostics/unsatisfied_bound.rs) | 渡した型が境界を満たさない |
+![演習・事後課題・設計課題の表（列：ファイル・規則）](figures/tables/table-09.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[generic_method_dyn.rs](../examples/diagnostics/generic_method_dyn.rs)、[orphan.rs](../examples/diagnostics/orphan.rs)、[missing_bound.rs](../examples/diagnostics/missing_bound.rs)、[unsatisfied_bound.rs](../examples/diagnostics/unsatisfied_bound.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)

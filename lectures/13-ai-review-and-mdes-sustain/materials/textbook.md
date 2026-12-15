@@ -18,14 +18,7 @@ Author: Tomoyuki Kano
 
 第11回の ADR-0001 は、非目標に「JSON の形式を変えない」と書きました。この要求に応えるには、凍結した契約を改訂する必要があります。契約の改訂は、実装を通すために期待値を緩めることとは違います。要求の側に理由があり、その理由と以前の契約を記録に残す手順を、実際に一度通します。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜10分 | T-RDE の六つの観点と四つの判定。第12回の提案三件を判定し直す |
-| 10〜25分 | 新しい要求と契約の改訂：ADR-0002、frozen.json の改訂記録 |
-| 25〜50分 | 演習：JSON に `fail_on` を加え、改訂した契約を通す |
-| 50〜65分 | 作業PRとリリースPR、検証の後の変更、Sustain の記録 |
-| 65〜110分 | 最終成果物の発表と相互レビュー |
-| 110〜120分 | 次の Manifest と講座の振り返り |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -44,14 +37,13 @@ AIの提案は、要求を言い換え、補い、ときに書き換えます。
 
 MDES では、この「元の要求との対応」を確かめるレビューを T-RDE と呼びます。名前は社内標準のものですが、内容は「元の要求を、どう保存・変換・補完したかを確かめる」レビューです。通常のコードレビューと T-RDE は、次のように分担します。
 
-| レビュー | 見るもの | 主な問い |
-| --- | --- | --- |
-| コードレビュー | 差分そのもの | 読みやすいか、誤りはないか、規約に合うか、テストはあるか |
-| T-RDE | 差分と、元の Manifest・ADR・契約の対応 | 何を保ち、何を変えたか。変えたことに理由と記録はあるか |
+![レビューで何を判断するかの表（列：レビュー・見るもの・主な問い）](figures/tables/table-02.png)
 
 二つは対立するものではありません。同じ人が同じプルリクエストで両方を行ってかまいません。ただ、問いが違うので、記録を分けておくと後から読み返したときに判断の根拠が追えます。
 
 ![MDES：Sustainから次のManifestへ戻る。Manifest：問題・価値仮説・非目標・条件。Design：代替案・ADR・テスト設計。Evolve：Prototype・Test First・CI。Sustain：監査・統合・運用知識・次の問い](figures/mdes-cycle.png)
+
+図1：MDES：Sustainから次のManifestへ戻る。
 
 MDES の四相（Manifest・Design・Evolve・Sustain）は、第11回で紹介しました。第11回で Manifest と Design、第12回で Evolve の検証を扱いました。今回の T-RDE は Evolve の最後のレビューにあたり、統合とリリースの後の記録が Sustain です。Sustain で残した問いが、次の Manifest の出発点になります。
 
@@ -59,14 +51,11 @@ MDES の四相（Manifest・Design・Evolve・Sustain）は、第11回で紹介�
 
 T-RDE は、次の六つの観点で変更を評価します。
 
-| 観点 | 問い | `--fail-on` での例 |
-| --- | --- | --- |
-| 保存 | 元の要求・契約のうち、変えずに保ったものは何か | 終了コード0・1・2、テキスト出力、`--fail-on` なしの JSON |
-| 変換 | 構造や表現を変えたものは何か。互換性への影響は | `main` の戻り値を `Result<ExitCode>` に変えた。利用者から見た振る舞いは同じ |
-| 補完 | 元の要求になかったが加えたものは何か | 終了コード3、`gate.rs`、回帰テスト2件 |
-| 未解決 | 確かめていないこと、決めていないことは何か | Windows での終了コード、CI サービスごとの表示 |
-| 逸脱リスク | コンパイルやテストの都合で、要求を変えていないか | 読み飛ばした行を数える案（ADR-0001 で却下）が紛れ込んでいないか |
-| 次回更新 | 次の回や Follow-up で確かめる具体的な問い | 件数のしきい値（`--fail-on error:3` のような形）は必要か |
+![T-RDEは、変更を六つの観点、保存、変換、補完、未解決、逸脱リスク、次回更新で読み、その結果からAccept、Accept with Follow-up、Request Changes、Rejectの四つの判定のどれかを選ぶ。](figures/trde-viewpoints.png)
+
+図2：六つの観点で読んだ結果が、四つの判定のどれになるかを決める。
+
+![T-RDE の六つの観点の表（列：観点・問い・--fail-on での例）](figures/tables/table-03.png)
 
 六つのうち、レビューで最も見落とされやすいのが「逸脱リスク」です。AIに実装を頼むと、テストを通すために要求の解釈を少しずつ変えた提案が返ってくることがあります。第12回の starter の `counts_the_given_level` は、実装の `==` に合わせて期待値を書いていました。こうした「テストに合わせた要求の変更」は、テストが全部通った後でしか見つからないので、意識して探します。
 
@@ -78,22 +67,13 @@ T-RDE は、次の六つの観点で変更を評価します。
 
 T-RDE の結論は、次の四つの判定のどれかです。
 
-| 判定 | 意味 | 統合 |
-| --- | --- | --- |
-| Accept | 要求を満たし、残る問題もない | する |
-| Accept with Follow-up | 要求は満たす。残る問題を別の Issue に切り出し、その受け入れ条件を書く | する |
-| Request Changes | 修正すれば受け入れられる。直す内容が具体的に言える | しない（再提出を待つ） |
-| Reject | この方向では受け入れない。要求か設計に戻る | しない |
+![四つの判定と、第12回の提案の表（列：判定・意味・統合）](figures/tables/table-04.png)
 
 Accept with Follow-up は便利な判定ですが、使い方に注意が要ります。Follow-up に回してよいのは、今回の要求を満たしたうえで残る、独立した問題だけです。要求を満たしていない部分を Follow-up に回すと、未完成の変更が統合されます。Follow-up の Issue には、何を満たせば閉じられるかという受け入れ条件を書き、担当と時期を決めます。受け入れ条件のない Follow-up は、未解決の問題を見えにくくする場所になります。
 
 第12回の三つの提案を、T-RDE の判定で書き直します。
 
-| 提案 | 判定 | 主な観点 | 理由 |
-| --- | --- | --- | --- |
-| exit-early | Reject | 保存・逸脱リスク | 出力の前に終了し、レポートを保つという要求を壊す。ADR-0001 の判定の位置を覆す |
-| count-rejected | Reject | 逸脱リスク | 読み飛ばした行を数えないという決定を書き換える。要求として検討するなら新しい Manifest |
-| extra-clone | Request Changes | 補完 | 契約はすべて満たす。理由のない複製（`to_vec`）を消せば Accept |
+![四つの判定と、第12回の提案の表（列：提案・判定・主な観点・理由）](figures/tables/table-05.png)
 
 exit-early を Request Changes ではなく Reject にしたのは、直す内容が「`process::exit` の行を消す」だけでは済まず、判定を出力の後に置くという設計全体に戻る必要があるからです。実際、行を消すと残るのは完成例と同じ形で、提案として残るものがありません。count-rejected も同じで、考え方を活かすなら別の Manifest として出し直すことになります。
 
@@ -103,12 +83,7 @@ exit-early を Request Changes ではなく Reject にしたのは、直す内�
 
 レビューで見るのは差分だけではありません。プルリクエストの説明、コミットのメッセージ、ドキュメントの文にも主張が含まれています。AIが書いた説明は特に、確かめた範囲より強い言葉を使いがちです。
 
-| 説明の文 | 確かめた範囲 | 書き直し |
-| --- | --- | --- |
-| 「すべての読み込み経路で正しく動作します」 | `every_load_path_agrees` を実行していない | 「順次の読み込みで契約の6件を確かめた。`--mode` と `--timeout-ms` は未実行」 |
-| 「互換性に影響はありません」 | テキスト出力だけ確かめた | 「テキスト出力は変わらない。JSON は `--fail-on` 指定時に項目が増える」 |
-| 「CI が通っています」 | 作業ブランチへの push のみ（CI は動いていない） | 「手元で `cargo test -- --include-ignored` が成功。CI は PR で実行予定」 |
-| 「パフォーマンスへの影響はありません」 | 測定していない | 「測定していない。判定は記録を一度走査するだけ」 |
+![元の仕様より強い主張を見つけるの表（列：説明の文・確かめた範囲・書き直し）](figures/tables/table-06.png)
 
 右の列の書き直しは、どれも元の文より弱く見えます。しかし、読み手が判断に使えるのは右の列です。「影響はありません」と書かれると、読み手は確かめる理由を失います。「測定していない」と書かれていれば、必要なら測定を頼めます。
 
@@ -120,15 +95,15 @@ exit-early を Request Changes ではなく Reject にしたのは、直す内�
 
 今回届いた要求をもう一度見ます。
 
+![第11回の契約は凍結されている。新しい要求が出たら、ADR-0002で改訂の理由と影響を書き、新しい契約を凍結する。frozen.jsonには改訂の番号と、前の契約のsha256を残す。JSONの出力は、fail-onを指定しないときは前と同じで、指定したときだけ項目が増える。](figures/contract-revision.png)
+
+図3：改訂は上書きではなく、前の契約への参照を残した新しい版。既存の利用者の出力は変えない。
+
 > CI のダッシュボードは終了コードしか見ないので、ERROR が何件あったかが分からない。JSON 出力に件数を入れてほしい。
 
 ADR-0001 は非目標に「JSON の形式を変えない」と書き、契約には `json_output_is_unchanged` がありました。この要求に応えると、このテストは落ちます。ここでの選択肢は三つあります。
 
-| 選択肢 | 結果 |
-| --- | --- |
-| 要求を断る | 契約は変わらない。利用者の問題は残る |
-| テストを消すか緩めて実装する | 契約の意味が記録なしに変わる。次に読む人は、なぜ変わったか分からない |
-| 要求に基づいて契約を改訂し、記録を残す | 契約は変わるが、理由と以前の版が追える |
+![新しい要求と、契約の改訂の表（列：選択肢・結果）](figures/tables/table-07.png)
 
 二つ目は、第12回までで避けてきた「実装の都合で期待値を変える」ことと、見た目が区別できません。違いを作るのは記録です。三つ目を選ぶときは、改訂の理由を要求の側（利用者の問題）に求め、その判断を ADR に書き、凍結の記録を更新します。
 
@@ -162,13 +137,7 @@ JSON の項目に依存する利用者のうち、未知の項目を拒む読み
 
 次に、凍結の記録を更新します。[contracts/frozen.json](../contracts/frozen.json) は、改訂後に次の項目を持ちます。
 
-| 項目 | 内容 |
-| --- | --- |
-| `sha256` | 改訂後の契約の sha256 |
-| `revision` | 改訂の番号（2） |
-| `previous_sha256` | 第11回で凍結した契約の sha256 |
-| `revision_reason` | ADR-0002 の要約。実装を通すための緩和ではないこと |
-| `changed_tests` | 置き換えたテストと、段階を移したテスト |
+![新しい要求と、契約の改訂の表（列：項目・内容）](figures/tables/table-08.png)
 
 `previous_sha256` があるので、第11回の契約と今回の契約がどのファイルを指すかを後から確かめられます。この講座の検証スクリプト（`verify-ai-course.py`）は、第13回の `previous_sha256` が第11回の契約の sha256 と一致すること、改訂の理由が書かれていることを確かめます。
 
@@ -278,10 +247,7 @@ fn main() {
 
 直す場所は二つです。
 
-| ファイル | 変更 |
-| --- | --- |
-| `src/output.rs` | `Report` に `fail_on: Option<(Level, usize)>` を足し、`write_json` で `Some` のときだけ末尾に書く |
-| `src/app.rs` | `report` で `Report` を作るときに、`args.fail_on` から `(level, count_at_least(..))` を作って渡す |
+![演習：JSON に fail_on を加えるの表（列：ファイル・変更）](figures/tables/table-09.png)
 
 `Report` に項目を足すと、`Report` を作っているすべての場所（単体テストを含む）でコンパイルエラーになります。Rust の構造体リテラルは、すべての項目を書くことを求めるからです。このエラーは、変更の影響を受ける場所の一覧として使えます。Python の `dataclass` に既定値なしの項目を足したときや、Java のコンストラクタに引数を足したときと同じ働きです。
 
@@ -294,6 +260,8 @@ AIに実装を頼む場合は、第11回の依頼文の型を使い、ADR-0002 �
 レビューで Accept と判定した後に、差分が変わることがあります。レビュアーの小さな指摘を直した、develop の新しい変更を取り込んだ、整形をかけ直した、などです。
 
 ![現在の変更に、現在の証拠があるか。検証した版A：テスト・CI・監査の対象。その後の変更B：追加差分は未確認。必要な更新：Bを対象に検証・レビューを更新](figures/current-evidence.png)
+
+図4：現在の変更に、現在の証拠があるか。
 
 検証の記録は、特定の版（コミット）に対するものです。版 A で十件のテストが成功しても、その後の版 B で成功する保証はありません。統合の判断に使う証拠は、統合する版に対するものである必要があります。
 
@@ -379,13 +347,11 @@ MDES は、変更を二段階で統合します。
 
 ![作業の統合とリリースを分ける。専用の作業Branch：Issue単位の変更と検証。develop：作業PRをレビューして統合。main：Release PRの審査後にリリース](figures/work-release.png)
 
-| | 作業PR | リリースPR |
-| --- | --- | --- |
-| 向き | 作業ブランチ → develop | develop → main |
-| 単位 | 一つの Issue（一つの要求） | リリースに含める複数の作業PR |
-| 主な問い | この変更は要求を満たし、develop に入れてよいか | develop の今の状態を、利用者に届けてよいか |
-| 必要な記録 | 差分、テスト結果、T-RDE、既知の制約、Follow-up | 含める作業PRの一覧、統合後の検証、リリースノート、移行手順、既知の制約 |
-| テンプレート | [work-pr.md](../../../docs/mdes/templates/work-pr.md) | [release-pr.md](../../../docs/mdes/templates/release-pr.md) |
+図5：作業の統合とリリースを分ける。
+
+![作業PRとリリースPRを分けるの表（列：作業PR・リリースPR）](figures/tables/table-10.png)
+
+表で参照しているもの：[work-pr.md](../../../docs/mdes/templates/work-pr.md)、[release-pr.md](../../../docs/mdes/templates/release-pr.md)
 
 二段階に分ける理由は、二つの判断が違う根拠を必要とするからです。作業PRは「この変更単体が正しいか」を判断します。リリースPRは「複数の変更が合わさった状態が、利用者にとって正しいか」を判断します。作業PRを一つずつ Accept しても、組み合わせたときに問題が出ることがあります。`--fail-on` と、別の作業PRで入った新しい出力形式が組み合わさったとき、新しい形式で判定の件数が出ない、といった問題です。
 
@@ -401,13 +367,7 @@ MDES は、変更を二段階で統合します。
 
 `--fail-on` のリリースで残す記録は、次のとおりです。
 
-| 記録 | `--fail-on` での内容 |
-| --- | --- |
-| リリースノート | `--fail-on LEVEL` を追加。LEVEL 以上の記録があれば、レポートを出力した後に終了コード3。JSON には指定時だけ `fail_on` が加わる |
-| 運用手順 | CI では `logsum ... --fail-on error` を使う。終了コード1（読めなかった）と3（ERROR があった）を区別して通知する |
-| 既知の制約 | `--skip` で読み飛ばした行は数えない。Windows での終了コードの扱いは未検証。未知の項目を拒む JSON の読み手は、指定時に影響を受ける |
-| Follow-up | 件数のしきい値（受け入れ条件：`--fail-on error:3` で ERROR が3件以上のときだけ3を返す。担当と時期を決める） |
-| 次の Manifest | 「読み飛ばした行の多さでジョブを止めたい」という要求は来ているか。来ていれば、count-rejected の考え方を別の Manifest として検討する |
+![Sustain：運用に必要な知識を残すの表（列：記録・--fail-on での内容）](figures/tables/table-11.png)
 
 運用手順には、終了コードの一覧を必ず入れます。
 
@@ -446,13 +406,9 @@ Sustain の最後の項目「次の Manifest」は、MDES の四相が一周し�
 
 今回の配布物は次のとおりです。
 
-| 場所 | 中身 |
-| --- | --- |
-| [exercises/starter](../exercises/starter) | 第12回の完成例に、改訂した契約を入れたもの |
-| [contracts/acceptance.rs.in](../contracts/acceptance.rs.in) | 改訂した契約。starter と完成例の `tests/requirements.rs` と同一 |
-| [contracts/frozen.json](../contracts/frozen.json) | 改訂後の sha256、以前の sha256、改訂の理由 |
-| [examples/demo/src/bin/json_compat.rs](../examples/demo/src/bin/json_compat.rs) | 改訂前後の JSON を並べて互換性を確かめる例 |
-| [solutions/reference/src/output.rs](../solutions/reference/src/output.rs) | `Report` の `fail_on` と `write_json` の完成例 |
+![配布コードを読むの表（列：場所・中身）](figures/tables/table-12.png)
+
+表で参照しているもの：[exercises/starter](../exercises/starter)、[contracts/acceptance.rs.in](../contracts/acceptance.rs.in)、[contracts/frozen.json](../contracts/frozen.json)、[examples/demo/src/bin/json_compat.rs](../examples/demo/src/bin/json_compat.rs)、[solutions/reference/src/output.rs](../solutions/reference/src/output.rs)
 
 完成例の `app::report` は次のとおりです。
 
@@ -488,18 +444,7 @@ writeln!(out, "}}")
 
 改訂した契約の十件は次のとおりです。
 
-| テスト | 段階 | 改訂での扱い |
-| --- | --- | --- |
-| `without_fail_on_errors_still_exit_0` | 授業内 | 変更なし |
-| `fail_on_error_exits_3_after_full_report` | 授業内 | 変更なし |
-| `higher_levels_also_count` | 授業内 | 変更なし |
-| `parse_failure_wins_over_fail_on` | 授業内 | 変更なし |
-| `unknown_level_is_usage_error` | 授業内 | 変更なし |
-| `json_reports_fail_on_only_when_given` | 授業内 | 新しく追加（`json_output_is_unchanged` を置き換え） |
-| `threshold_not_reached_exits_0` | 事後課題 | 授業内から移動 |
-| `skipped_lines_never_count` | 事後課題 | 変更なし |
-| `any_file_can_trigger` | 事後課題 | 変更なし |
-| `every_load_path_agrees` | 事後課題 | 変更なし |
+![テストは何を確かめているかの表（列：テスト・段階・改訂での扱い）](figures/tables/table-13.png)
 
 完成例には、契約のほかに、第12回の回帰テスト（`tests/regressions.rs`）、`gate.rs` と `output.rs` の単体テスト、第3〜10回の要求のテストがあります。`output.rs` の単体テスト `json_with_fail_on` は、`write_json` が `fail_on` を正しい位置に書くことを、CLI を通さずに確かめます。
 
@@ -579,19 +524,7 @@ error[E0308]: mismatched types
 
 この講座では、第1〜10回で Rust の言語と標準ライブラリを、第11〜13回で AI と協働する開発の進め方を学びました。どちらも同じ `logsum` を題材にしてきました。
 
-| 回 | `logsum` に加えたもの | 主な Rust の考え方 |
-| --- | --- | --- |
-| 3 | 行の分割と借用 | 参照とライフタイム |
-| 4 | 記録の型と状態 | 構造体・enum・パターン |
-| 5 | 読み込みと失敗 | `Result`・`?`・独自のエラー型 |
-| 6 | 出力先の差し替え | trait とジェネリクス |
-| 7 | 集計と抽出 | イテレータとクロージャ |
-| 8 | module と CLI | 公開範囲・clap |
-| 9 | 複数ファイルの並行読み込み | スレッド・scope・rayon |
-| 10 | 時間制限つきの読み込み | async・tokio |
-| 11 | `--fail-on` の要求と契約 | `ExitCode`・統合テスト |
-| 12 | 提案の検証とデバッグ | テストの実行・反例の縮小・`dbg!` |
-| 13 | 契約の改訂と JSON の拡張 | `Option` による後方互換 |
+![講座のまとめの表（列：回・logsum に加えたもの・主な Rust の考え方）](figures/tables/table-14.png)
 
 Rust の型と所有権は、多くの誤りをコンパイルの時点で見つけます。しかし、第11〜13回で扱った誤り（`==` と `>=` の取り違え、決定の書き換え、出力の前の終了、理由のない複製）は、どれもコンパイラには見つけられません。それを見つけるのは、要求から独立して書いた契約と、差分を読んで理由を問うレビューです。AIがコードを書く速さが上がるほど、この二つの価値は上がります。
 

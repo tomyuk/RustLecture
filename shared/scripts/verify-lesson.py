@@ -91,7 +91,13 @@ def main():
     if n>=3:
         bad=[b for b in BOILERPLATE if b in book]
         record('no boilerplate paragraphs',not bad,'; '.join(bad))
-        record('tables are inline Markdown, not images',not re.search(r'figures/tables/table-\d+\.png',book))
+        outside=re.sub(r'^(```|~~~).*?^\1',"",book,flags=re.S|re.M)
+        sources=sorted((root/'materials/figures/tables').glob('table-*.md'))
+        shown=re.findall(r'!\[([^\]]+)\]\(figures/tables/(table-\d+)\.png\)',book)
+        ok=(not re.search(r'^\|',outside,re.M) and len(shown)==len(sources)
+            and all((root/'materials/figures/tables'/(stem+'.png')).exists() and (root/'materials/figures/tables'/(stem+'.svg')).exists() for _,stem in shown)
+            and {stem for _,stem in shown}=={s.stem for s in sources} and 'テキスト版' not in book)
+        record('tables are images with Markdown sources, no text-version links',ok,f'{len(shown)} table images, {len(sources)} sources')
         refs=book.split('## 一次資料')[-1] if '## 一次資料' in book else ''
         count=len(re.findall(r'\]\(https://',refs))
         record('primary references (>=3)',count>=3,f'{count} links')

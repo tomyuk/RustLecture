@@ -16,13 +16,7 @@ Author: Tomoyuki Kano
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 第7回の確認：集計処理のレビュー |
-| 15〜40分 | package・crate・module、公開範囲、`use` と再公開、依存関係 |
-| 40〜65分 | 単体テスト・統合テスト・ドキュメントテスト、整形、Clippy |
-| 65〜105分 | 演習：`app` module で CLI の流れを組み立て、統合テストを通す |
-| 105〜120分 | 品質確認の手順と、最終課題に向けた構成の確認 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -37,11 +31,7 @@ Author: Tomoyuki Kano
 
 三つの言葉は、大きいほうから次のように入れ子になっています。
 
-| 単位 | 何か | 今回の例 |
-| --- | --- | --- |
-| package | `Cargo.toml` 一つで管理される単位。crate を一つ以上含む | `logsum`（`solutions/reference`） |
-| crate | コンパイルの単位。ライブラリ crate は一つまで、バイナリ crate は複数 | `src/lib.rs`（ライブラリ）、`src/main.rs`（バイナリ） |
-| module | crate の中の名前の区切り。木の形に入れ子になる | `line`、`model`、`error`、`parse`、`summary`、`sink`、`query`、`cli`、`output`、`app` |
+![package・crate・moduleの表（列：単位・何か・今回の例）](figures/tables/table-02.png)
 
 Pythonでは、ファイルが自動的にモジュールになり、ディレクトリと `__init__.py` がパッケージになります。Javaでは、ディレクトリの構造とパッケージ名を一致させ、配布単位は JAR です。Rustでは、ファイルを置いただけではモジュールになりません。親のモジュールに `mod parse;` と書いて、初めて `parse.rs` がモジュールの木に加わります。
 
@@ -84,11 +74,7 @@ fn main() {
 
 ファイルに分けるときの対応は次のとおりです。
 
-| 宣言を書く場所 | 宣言 | 中身を探すファイル |
-| --- | --- | --- |
-| `src/lib.rs` | `mod parse;` | `src/parse.rs` |
-| `src/lib.rs` | `mod query;` | `src/query.rs`（または `src/query/mod.rs`） |
-| `src/query.rs` | `mod rank;` | `src/query/rank.rs` |
+![モジュールの木とファイルの表（列：宣言を書く場所・宣言・中身を探すファイル）](figures/tables/table-03.png)
 
 配布コードは、十の module をすべて `src/` 直下のファイルに置いています。一つのファイルが数百行を超えたり、module の中にさらに区切りが欲しくなったりしたら、三行目の形でディレクトリに分けます。
 
@@ -102,12 +88,7 @@ fn main() {
 
 Rustでは、関数・型・モジュール・フィールドのすべてが、既定で非公開です。非公開の項目は、それを定義したモジュールと、その子孫のモジュールからだけ見えます。
 
-| 書き方 | 見える範囲 |
-| --- | --- |
-| （何も書かない） | 同じモジュールとその子孫 |
-| `pub(super)` | 親のモジュールまで |
-| `pub(crate)` | 同じクレートの中すべて |
-| `pub` | どこからでも（親のモジュールが公開されていれば、クレートの外からも） |
+![公開範囲：既定は非公開の表（列：書き方・見える範囲）](figures/tables/table-04.png)
 
 <!-- standalone -->
 ```rust
@@ -352,6 +333,10 @@ fn main() {
 
 外部のクレートは、`Cargo.toml` の `[dependencies]` に名前と版の要求を書いて使います。
 
+![Cargo.tomlに書くのは版の要求で、範囲を表す。cargoは範囲の中から版を選び、選んだ正確な版をCargo.lockに記録する。--lockedを付けると、Cargo.lockを書き換える必要があるときにエラーにし、記録した版だけでビルドする。](figures/version-resolution.png)
+
+図3：`Cargo.toml` は範囲、`Cargo.lock` は選んだ一点。`--locked` は、その一点から外れるビルドを止める。
+
 ```toml
 [package]
 name = "logsum"
@@ -368,12 +353,7 @@ thiserror = "=2.0.21"
 
 版の要求は、セマンティックバージョニング（semver）の互換性の約束に基づいて解釈されます。何も付けない書き方は `^` と同じで、「互換性を壊さない範囲の更新は受け入れる」という意味です。
 
-| 要求 | 許す範囲 | 考え方 |
-| --- | --- | --- |
-| `1.2.3`（`^1.2.3`） | `>=1.2.3, <2.0.0` | major が同じなら互換 |
-| `0.4.0`（`^0.4.0`） | `>=0.4.0, <0.5.0` | 0.x では minor の変更を互換性の破壊とみなす |
-| `~1.2.3` | `>=1.2.3, <1.3.0` | patch の更新だけ |
-| `=1.2.3` | `1.2.3` のみ | 固定する |
+![依存関係：版の範囲、Cargo.lock、featureの表（列：要求・許す範囲・考え方）](figures/tables/table-05.png)
 
 `^` の規則は、「左から見て最初の0でない桁が変わったら互換性がない」と言い換えられます。
 
@@ -441,13 +421,9 @@ Rustのテストは、置き場所によって三種類あります。
 
 ![テストは異なる入口を確認する。公開関数のテスト：文字列入力と集計の契約。CLI統合テスト：終了コード・stdout・stderr。ドキュメントテスト：公開した使い方が動くか](figures/test-layers.png)
 
-図3：三種類のテストは、それぞれ違う入口からクレートを確かめる。
+図4：三種類のテストは、それぞれ違う入口からクレートを確かめる。
 
-| 種類 | 置き場所 | 見える範囲 | 確かめるもの |
-| --- | --- | --- | --- |
-| 単体テスト | 同じファイルの `#[cfg(test)] mod tests` | 非公開の項目も | 内部の関数の細かい振る舞い |
-| 統合テスト | `tests/*.rs`（一ファイルが一クレート） | 公開APIと実行ファイル | 利用者から見た契約 |
-| ドキュメントテスト | `///` の中のコードブロック | 公開API | 文書に書いた使い方が動くこと |
+![テストは三つの入口からの表（列：種類・置き場所・見える範囲・確かめるもの）](figures/tables/table-06.png)
 
 単体テストは、テスト対象と同じファイルに子モジュールとして置きます。子モジュールなので、親の非公開の関数も呼べます。`#[cfg(test)]` が付いているので、`cargo build` では何もコンパイルされません。
 
@@ -492,6 +468,7 @@ Pythonの pytest や doctest、Javaの JUnit に相当する道具が、Rustで�
 
 <!-- standalone -->
 ```rust
+
 #[derive(Debug, PartialEq)]
 struct Options {
     json: bool,
@@ -609,6 +586,10 @@ print(args.paths, args.top, args.format)
 
 よくある誤解は、`#[derive(Parser)]` の構造体はライブラリの外に置くべきだと思い込むことです。`logsum` は `cli.rs` をライブラリに置き、`app::run(&Args, ..)` が `Args` を受け取ります。こうすると統合テストだけでなく、`Args::try_parse_from` で作った値を `app::report` に渡す単体テストも書けます。バイナリに残すのは `Args::parse()` という、実際のコマンドラインを読む一行だけです。
 
+![コマンドラインの文字列は、clapのderiveで宣言したArgs構造体に解析される。解析に失敗すると使い方を表示して終了コード2で終わる。解析できた値はapp::runに渡り、集計の結果に応じて終了コードを返す。](figures/cli-layers.png)
+
+図5：解析は `clap` に任せ、`app::run` は解析済みの値だけを受け取る。だからテストは引数の文字列を介さずに書ける。
+
 ## 9. ドキュメント
 
 `///` で始まるコメントは、直後の項目のドキュメントになります。`//!` は、それを含むモジュールやクレート自身のドキュメントです。どちらもMarkdownで書き、`cargo doc --open` でHTMLとして読めます。
@@ -712,18 +693,7 @@ cargo doc --locked --no-deps
 
 完成例は [solutions/reference/src/](../solutions/reference/src/lib.rs) にあります。今回新しく加わったのは `cli.rs`・`output.rs`・`app.rs` の三つで、他は第7回までの module です。
 
-| ファイル | 役割 | 依存するもの | 加わった回 |
-| --- | --- | --- | --- |
-| `line.rs` | 一行を借用のまま分ける | なし | 第3回 |
-| `model.rs` | `Level`・`Record`・`RunState` | `line` | 第4回 |
-| `error.rs` | `ParseError`・`LoadError`（thiserror） | なし | 第5回 |
-| `parse.rs` | テキストとファイルを `Parsed` に | `model`、`error` | 第5回 |
-| `summary.rs` / `sink.rs` | 件数の集計と出力先の trait | `model`、`parse` | 第6回 |
-| `query.rs` | 絞り込み・数え上げ・頻出メッセージ | `model` | 第7回 |
-| `cli.rs` | `Args`（clap）、`LevelArg`、`Format` | `model`、`parse` | 第8回 |
-| `output.rs` | `Report` をテキストかJSONで書く | `summary` | 第8回 |
-| `app.rs` | 読み込みから出力までをつなぐ | 上のすべて | 第8回 |
-| `main.rs` | 引数を解析して `app::run` を呼ぶ | `cli`、`app` | 第8回 |
+![配布コードを読むの表（列：ファイル・役割・依存するもの・加わった回）](figures/tables/table-07.png)
 
 依存の向きが一方向になっていることに注目します。`line` と `model` は何も知らず、`parse`・`summary`・`query` はその上に、`app` と `main` は端に置かれています。解析の規則を変えるなら `parse.rs` だけ、表示形式を変えるなら `output.rs` だけを見ればよい、という構成です。`lib.rs` の先頭のドキュメントには、この向きを図で書いてあります。
 
@@ -811,29 +781,15 @@ files=1 INFO=2 WARN=1 ERROR=1 rejected=0
 
 動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [semver](../examples/demo/src/bin/semver.rs) | 6 | `^`・`~`・`=` が許す版の範囲 |
-| [features](../examples/demo/src/bin/features.rs) | 6 | `#[cfg(feature)]`、`cfg!`、`CARGO_PKG_*` |
-| [args](../examples/demo/src/bin/args.rs) | 8 | 手書きの引数解析と終了コード |
-| [clap_args](../examples/demo/src/bin/clap_args.rs) | 8 | `Args::try_parse_from` と `clap::Error` の種類 |
+![配布コードを読むの表（列：プログラム・対応する節・内容）](figures/tables/table-08.png)
+
+表で参照しているもの：[semver](../examples/demo/src/bin/semver.rs)、[features](../examples/demo/src/bin/features.rs)、[args](../examples/demo/src/bin/args.rs)、[clap_args](../examples/demo/src/bin/clap_args.rs)
 
 ## 13. テストは何を確かめているか
 
 統合テスト [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、どれもバイナリを `std::process::Command` で起動し、`tests/fixtures/` の入力に対する標準出力・標準エラー・終了コードを確かめます。関数の名前やシグネチャに依存しないので、内部の構成を変えても同じテストで確かめられます。加えて、`output.rs` に単体テストが2件、`lib.rs` にドキュメントテストが1件あり、第3〜7回の回帰テスト（`tests/lesson03.rs`〜`lesson07.rs`）も同じ package で動きます。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `text_report` | 件数の行と、頻出メッセージ3件 | 頻出の並び順を件数だけで決める | 授業内 |
-| `top_and_min_level` | `--min-level error` でも件数は全件 | 絞り込んだ記録で集計する | 授業内 |
-| `json_report` | `--format json` で1行のJSON | 形式の分岐を忘れる | 授業内 |
-| `broken_line_stops_with_exit_1` | 終了コード1、標準出力は空、標準エラーに行番号 | 部分的な結果を出力する | 授業内 |
-| `skip_continues` | `--skip` で `rejected=1`、`--top 0` で頻出なし | `Policy` を渡し忘れる | 授業内 |
-| `usage_error_exit_2` | 引数なしで終了コード2 | `paths` を必須にしない | 授業内 |
-| `multiple_files_are_merged` | 二つのファイルを合算し `files=2` | 最初のファイルしか読まない | 事後課題 |
-| `missing_file_names_path` | ないファイルで終了コード1、標準エラーにパス | 文脈を付けずに `?` で返す | 事後課題 |
-| `unknown_format_is_usage_error` | `--format xml` で終了コード2 | 形式を文字列で受けて後で調べる | 事後課題 |
-| `version_flag` | `--version` が `logsum 0.8` で始まる | `#[command(version)]` を外す | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-09.png)
 
 `starter` の初期状態では `usage_error_exit_2` だけが成功します。引数の解析は `cli.rs` と `main.rs` に配布済みで、`app::run` を呼ぶ前に clap が終了させるからです。この1件の成功を、未実装の部分の完成と取り違えないように注意します。
 
@@ -850,12 +806,9 @@ cargo test --locked --test requirements text_report
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | 非公開の関数はモジュールの外から呼べない |
-| [private_field.rs](../examples/diagnostics/private_field.rs) | 構造体が公開でもフィールドは非公開 |
-| [unresolved_import.rs](../examples/diagnostics/unresolved_import.rs) | `use` のパスが存在しない |
-| [missing_path.rs](../examples/diagnostics/missing_path.rs) | 兄弟モジュールの関数は名前だけでは呼べない |
+![演習・事後課題・設計課題の表（列：ファイル・規則）](figures/tables/table-10.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[private_field.rs](../examples/diagnostics/private_field.rs)、[unresolved_import.rs](../examples/diagnostics/unresolved_import.rs)、[missing_path.rs](../examples/diagnostics/missing_path.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)

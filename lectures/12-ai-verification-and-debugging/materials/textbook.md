@@ -15,13 +15,7 @@ Author: Tomoyuki Kano
 
 今回の問いは「生成物の説明に頼らず、何を根拠に正しさを判断するか」です。説明が流暢でも、コンパイルが通っても、AIが付けたテストが通っても、それだけでは要求を満たした証拠になりません。証拠になるのは、要求から独立して書いた契約を、どの版のコードに対して、どのコマンドで実行し、何が起きたかの記録です。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 説明・推測・観察・証拠を分ける。受け取った三つの提案と一つの実装 |
-| 15〜35分 | 提案を当てて契約を全件実行する。exit-early と count-rejected の失敗を読む |
-| 35〜55分 | extra-clone：テストも Lint も通る提案を差分で読む。同じ誤解から作られたテスト |
-| 55〜100分 | 演習：失敗を読み、反例を小さくし、原因を直し、回帰テストを置く |
-| 100〜120分 | 実行した範囲の報告と、第13回のレビューへの引き継ぎ |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -36,12 +30,7 @@ Author: Tomoyuki Kano
 
 AIの提案には、たいてい説明が付いています。「`--fail-on` を実装しました。テストも通ります。読み飛ばした行も安全側に倒して数えるようにしました」。この一文には、性質の違う主張が混ざっています。
 
-| 種類 | 例 | 根拠になるか |
-| --- | --- | --- |
-| 説明 | 「テストも通ります」（AIの文） | ならない。何をどの版で実行したかが書かれていない |
-| 推測 | 「`==` なら WARN を指定すると ERROR が漏れそう」（読み手の考え） | 調べる方向を決める手がかり。まだ根拠ではない |
-| 観察 | `higher_levels_also_count` が終了コード3を返し、標準エラーに `2` が出た | 根拠の材料。再現の条件を付けると証拠になる |
-| 証拠 | 版（コミット）・コマンド・環境・結果をそろえた記録 | なる。他の人が同じ手順で同じ結果を得られる |
+![説明・推測・観察・証拠を分けるの表（列：種類・例・根拠になるか）](figures/tables/table-02.png)
 
 説明を受け取ったら、まず「この文は、どの観察から言えるか」を考えます。「テストも通ります」は、どのテストを、どの版に対して、`--include-ignored` を付けて実行したのかが分からなければ、観察ではありません。AIが本当にテストを実行した場合でも、その環境と手元の環境が同じとは限らないので、自分で実行して観察に変えます。
 
@@ -49,17 +38,17 @@ AIの提案には、たいてい説明が付いています。「`--fail-on` を
 
 ![実装と期待値を、同じ誤りから作らない。要求と不変条件：利用者の問題から基準を作る。実装候補と受け入れテスト：独立して作り、照合する。採否の判断：反例、差分、未確認条件を記録](figures/independent-verification.png)
 
+図1：実装と期待値を、同じ誤りから作らない。
+
 推測は役に立ちます。ただし、推測は調べる方向を決めるためのもので、結論に使うものではありません。「たぶん `==` のせいだ」と思ったら、それを確かめる最小の入力を作り、実行して観察に変えます。第9節の「反例を小さくする」は、推測を観察に変える手順の一つです。
 
 ## 2. 受け取ったもの：三つの提案と一つの実装
 
 今回の題材は [examples/proposals](../examples/proposals) にある三つの差分と、[exercises/starter](../exercises/starter) の `gate.rs` です。差分は、第11回の starter（`gate.rs` が `todo!` のまま）に当てる形で作ってあります。
 
-| 名前 | 変更するファイル | AIの説明（要約） |
-| --- | --- | --- |
-| [exit-early](../examples/proposals/exit-early.diff) | `gate.rs`・`app.rs` | 基準を超えたら、その場で終了コード3で終わる。余計な出力をせず CI を早く止められる |
-| [count-rejected](../examples/proposals/count-rejected.diff) | `gate.rs` | 読み飛ばした行は内容が壊れているので、安全側に倒して基準を超えたものとして数える |
-| [extra-clone](../examples/proposals/extra-clone.diff) | `gate.rs` | 元の記録を変えないよう、複製してから数える |
+![受け取ったもの：三つの提案と一つの実装の表（列：名前・変更するファイル・AIの説明（要約））](figures/tables/table-03.png)
+
+表で参照しているもの：[exit-early](../examples/proposals/exit-early.diff)、[count-rejected](../examples/proposals/count-rejected.diff)、[extra-clone](../examples/proposals/extra-clone.diff)
 
 三つとも、`count_at_least` の中身は `>=` で正しく書かれています。違いは、その周りの判断にあります。どれもコンパイルは通り、第11回の授業内の六件のうち何件かは成功します。
 
@@ -91,21 +80,13 @@ cargo test --locked --test requirements -- --include-ignored
 
 三つの提案の結果は次のとおりです（rustc 1.100.1、Linux x86_64 で実行）。
 
-| 提案 | 結果 | 失敗したテスト |
-| --- | --- | --- |
-| exit-early | 7件成功・3件失敗 | `fail_on_error_exits_3_after_full_report`、`any_file_can_trigger`、`json_output_is_unchanged` |
-| count-rejected | 9件成功・1件失敗 | `skipped_lines_never_count` |
-| extra-clone | 10件成功 | なし |
+![採用の前に、契約を全件実行するの表（列：提案・結果・失敗したテスト）](figures/tables/table-04.png)
 
 `--include-ignored` を付けなかった場合を考えてみます。count-rejected で落ちる `skipped_lines_never_count` は、第11回で事後課題に回した `#[ignore]` のテストです。付けずに実行すると、count-rejected は授業内の六件をすべて通します。「テストは通りました」という報告は、この時点では嘘ではありません。ただ、契約の十件のうち六件しか実行していないので、「契約を満たした」とは言えません。
 
 Cargo のテストランナーには、`#[ignore]` のテストの扱いを変える二つの指定があります。
 
-| 指定 | 実行するテスト |
-| --- | --- |
-| なし | `#[ignore]` の付いていないテストだけ |
-| `-- --ignored` | `#[ignore]` の付いたテストだけ |
-| `-- --include-ignored` | すべてのテスト |
+![採用の前に、契約を全件実行するの表（列：指定・実行するテスト）](figures/tables/table-05.png)
 
 `--ignored` だけを実行して成功しても、残りのテストは実行されていません。採用の判断に使うのは `--include-ignored` です。
 
@@ -289,9 +270,15 @@ Clippy にも `redundant_clone` という Lint がありますが、既定では
 
 ![候補の問題を、同じ採点へ潰さない。exit-early：出力の前に終了し、契約を破る。count-rejected：ADR-0001の決定を、別の基準へ書き換える。extra-clone：テストもClippyも通る。差分を読んで見つける](figures/review-three-proposals.png)
 
+図2：候補の問題を、同じ採点へ潰さない。
+
 ## 7. 同じ誤解から、実装とテストを作らない
 
 三つの提案とは別に、今回の starter には、AIが書いた `gate.rs` がすでに入っています。この `gate.rs` には単体テストが付いていて、`cargo test --lib` はすべて成功します。
+
+![要求を誤って読んだ一つの理解から実装とテストの両方を作ると、両者は一致してテストは通る。しかし要求とは食い違ったまま。要求から独立に書いた受け入れテストと照合すると、食い違いが見つかる。](figures/mirrored-misunderstanding.png)
+
+図3：テストが通っても、実装と同じ誤解から書いたテストなら何も確かめていない。照合先は要求から書いた契約。
 
 ```rust
 pub fn count_at_least(records: &[Record], minimum: Level) -> usize {
@@ -389,13 +376,7 @@ logsum: WARN 以上の記録が 2 件あります
 
 一件だけを繰り返し実行するときは、テスト名で絞り込みます。
 
-| コマンド | 実行するテスト |
-| --- | --- |
-| `cargo test --test requirements higher` | 名前に `higher` を含むテスト |
-| `cargo test --test requirements -- --exact higher_levels_also_count` | 名前が完全に一致するテスト |
-| `cargo test --lib gate::` | ライブラリの単体テストのうち `gate::` で始まるもの |
-| `cargo test -- --nocapture` | 成功したテストの標準出力も表示する |
-| `cargo test -- --test-threads=1` | テストを一つずつ順に実行する |
+![テストが落ちたら、失敗の出力を読むの表（列：コマンド・実行するテスト）](figures/tables/table-06.png)
 
 `--` の前は Cargo への指定、後はテストのバイナリへの指定です。`--test requirements` は「`tests/requirements.rs` のテストだけをビルドして実行する」という Cargo の指定で、`--exact` はテストランナーの指定です。
 
@@ -412,6 +393,10 @@ RUST_BACKTRACE=1 cargo test --locked --test requirements higher
 ## 9. 反例を小さくする
 
 テストが落ちた入力が大きいと、原因の場所を絞りにくくなります。`app.log` は六行で、`higher_levels_also_count` はその全体を使います。原因を探すには、「失敗したまま、どこまで入力を小さくできるか」を試します。
+
+![失敗する大きな入力から一要素ずつ取り除き、失敗が続けば取り除いたまま、消えれば戻す。これを繰り返すと、失敗に必要な要素だけが残る。残った入力を回帰テストにする。](figures/shrink-counterexample.png)
+
+図4：取り除いても失敗が続く要素は原因に関係しない。最後に残った数行が、原因の場所と回帰テストの入力になる。
 
 やり方は単純です。入力から一行を取り除き、まだ失敗するかを試します。失敗が続くなら、その行は原因ではないので取り除いたままにします。失敗が消えたら、その行は原因に関わっているので戻します。これを、どの行を取り除いても失敗が消える状態になるまで繰り返します。残った入力が、最小の反例です。
 
@@ -532,10 +517,7 @@ Python の `print(f"{x=}")`、Ruby の `p x`、Java の `System.err.println` が
 
 原因が分かったら直します。starter の `gate.rs` の不具合は二つです。
 
-| 不具合 | 原因の行 | 直し方 | 見つけたテスト |
-| --- | --- | --- | --- |
-| WARN を指定すると ERROR を数えない | `record.level == minimum` | `>=` にする | `higher_levels_also_count` |
-| 読み飛ばした行を数える | `+ suspicious`（`parsed.rejected.len()`） | 足さない | `skipped_lines_never_count`（事後課題） |
+![原因を直し、回帰テストを別のファイルに置くの表（列：不具合・原因の行・直し方・見つけたテスト）](figures/tables/table-07.png)
 
 一つ目は授業内の契約で、二つ目は `--include-ignored` を付けたときに見つかります。直すときは、一つずつ直して、そのたびに契約を実行します。二つを同時に直すと、どちらの修正がどのテストを通したのかが分からなくなります。
 
@@ -578,12 +560,9 @@ Rust の統合テスト（`tests/` の下のファイル）は、ファイルご
 
 ![検証したという言葉を、再現できる証拠へ。対象の版：何のソースを確認したか。コマンドと結果：実行環境と終了状態を残す。適用できる範囲：実行していない経路を成功と書かない](figures/evidence-chain.png)
 
-| 報告の書き方 | 実際に確かめた範囲 |
-| --- | --- |
-| 「テストは通りました」 | 何のテストか分からない |
-| 「`cargo test` が成功しました」 | `#[ignore]` のテストは実行していない |
-| 「`cargo test -- --include-ignored` が手元（Linux、rustc 1.100.1）で10件成功しました」 | 契約の全件。ただし他の OS とバージョンは確かめていない |
-| 「CI が緑です」 | CI がどの手順を、どの条件で実行したかによる |
+図5：検証したという言葉を、再現できる証拠へ。
+
+![実行した範囲だけを報告するの表（列：報告の書き方・実際に確かめた範囲）](figures/tables/table-08.png)
 
 最後の行には注意が要ります。この講座のリポジトリの GitHub Actions は、`develop` と `main` へのプルリクエストでだけ動きます。作業ブランチに push しただけでは CI は動かず、緑の表示も出ません。CI の設定を読まずに「CI が通った」と書くと、実行されていない検証を成功と報告することになります。
 
@@ -611,13 +590,9 @@ Rust の統合テスト（`tests/` の下のファイル）は、ファイルご
 
 今回の配布物は、次のとおりです。
 
-| 場所 | 中身 |
-| --- | --- |
-| [exercises/starter/src/gate.rs](../exercises/starter/src/gate.rs) | AIが書いた判定。不具合が二つと、同じ誤解から作られた単体テストがある |
-| [exercises/starter/tests/requirements.rs](../exercises/starter/tests/requirements.rs) | 第11回と同じ凍結した契約（sha256 も同じ） |
-| [examples/proposals](../examples/proposals) | 第11回の starter に当てる三つの差分 |
-| [examples/demo/src/bin/minimize.rs](../examples/demo/src/bin/minimize.rs) | 行単位で反例を縮める例 |
-| [solutions/reference/tests/regressions.rs](../solutions/reference/tests/regressions.rs) | 最小の反例から作った回帰テスト |
+![配布コードを読むの表（列：場所・中身）](figures/tables/table-09.png)
+
+表で参照しているもの：[exercises/starter/src/gate.rs](../exercises/starter/src/gate.rs)、[exercises/starter/tests/requirements.rs](../exercises/starter/tests/requirements.rs)、[examples/proposals](../examples/proposals)、[examples/demo/src/bin/minimize.rs](../examples/demo/src/bin/minimize.rs)、[solutions/reference/tests/regressions.rs](../solutions/reference/tests/regressions.rs)
 
 starter の `gate.rs` の残りの部分（`Verdict`、`exit_code`、`judge` の「指定がなければ `Pass`」）は、第11回の完成例と同じです。`main.rs`・`app.rs`・`cli.rs` も第11回の完成例と同じなので、直す場所は `gate.rs` だけです。
 
@@ -650,12 +625,7 @@ Ok(ExitCode::from(verdict.exit_code()))
 
 今回、starter と完成例で実行するテストは三種類です。
 
-| ファイル | 種類 | 件数 | 確かめること |
-| --- | --- | --- | --- |
-| `tests/requirements.rs` | 凍結した契約 | 10（うち4件 ignored） | 利用者から見た振る舞い。第11回と同じ |
-| `src/gate.rs` の `mod tests` | 単体テスト | 3 | 内部の設計。starter のものは誤った期待値を含む |
-| `tests/regressions.rs` | 回帰テスト | 2（完成例のみ） | 見つけた不具合が戻らないこと |
-| `tests/lesson03.rs` から `lesson10.rs` | 過去の回の要求 | 各10 | 第3〜10回の振る舞いを壊していないこと |
+![テストは何を確かめているかの表（列：ファイル・種類・件数・確かめること）](figures/tables/table-10.png)
 
 starter の初期状態は、`cargo test --test requirements` で5件成功・1件失敗・4件保留です。`--include-ignored` を付けると、8件成功・2件失敗になります。単体テストはすべて成功します（これが「同じ誤解から作られたテスト」の印です）。
 

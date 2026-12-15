@@ -1,7 +1,7 @@
 {
   "lesson": 11,
   "passed": true,
-  "checks": 36,
+  "checks": 49,
   "warnings": [],
   "results": [
     {
@@ -118,8 +118,9 @@
       "passed": true
     },
     {
-      "name": "tables are inline Markdown, not images",
-      "passed": true
+      "name": "tables are images with Markdown sources, no text-version links",
+      "passed": true,
+      "detail": "10 table images, 10 sources"
     },
     {
       "name": "primary references (>=3)",
@@ -127,12 +128,25 @@
       "detail": "7 links"
     },
     {
+      "name": "diagnostics (>=3)",
+      "passed": true,
+      "detail": "3 files"
+    },
+    {
       "name": "Markdown links",
       "passed": true,
-      "detail": "72 local references"
+      "detail": "84 local references"
     },
     {
       "name": "PNG:delegation-boundary.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:exit-code-decision.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:contract-chain.png",
       "passed": true
     },
     {
@@ -141,6 +155,46 @@
     },
     {
       "name": "PNG:prototype-production.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-09.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-08.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-07.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-05.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-02.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-01.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-03.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-10.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-06.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-04.png",
       "passed": true
     },
     {
