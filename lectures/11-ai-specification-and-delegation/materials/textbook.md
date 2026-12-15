@@ -1,10 +1,6 @@
 # 第11回 講義テキスト：AI協働の要求定義と実装委任
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-14 / 120分 / Rust edition 2024 / rustc 1.100.1
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024 / rustc 1.100.1
 
 ## この回で学ぶこと
 
@@ -529,7 +525,7 @@ exit=3
 
 ## 14. 演習と事後課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。演習は四つの段階で進めます。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。演習は四つの段階で進めます。
 
 1. 総合レビューの改善候補を Manifest に書き直す。題材は `--fail-on` だが、自分の改善候補で書いてもよい。
 2. ADR を書き、代替案を二つ以上比べる。
@@ -614,3 +610,35 @@ error[E0425]: cannot find function `count_at_least` in this scope
 ## 添付標準との対応
 
 この本文で使った MDES と T-RDE は、社内標準 [MDES マニフェストの参照コピー](../../../docs/standards/zyx-mdes-manifest.md) の3章（四相）、13章（Prototype First）、14章（Test First）、16章（T-RDE）、20章（ADR）に対応します。演習に必要な定義は本文の第2・3・6・8・10節に書いたので、標準を読まなくても進められます。この回の四相の扱いは [mdes.md](../mdes.md) にまとめてあります。教材が標準の手順をどこまで実際に運用したか（ブランチ、PR、CI）は、[全体監査](../../../docs/mdes-alignment-audit.md) で資料の有無と区別して記録しています。
+
+## 演習問題
+
+総合レビューの改善候補から「CIで ERROR を見落とさない」を選び、`logsum` に `--fail-on LEVEL` を加える。実装の前に Manifest・既存の契約・ADR・受け入れテストを書き、テストを凍結してから、AIへの依頼文と `src/gate.rs` の実装に進む。
+
+### 実装の契約
+
+`src` の他の module は第10回の完成例と同じ。`gate.rs` の `Verdict` と `exit_code`、`judge` の「指定がなければ `Pass`」の部分、`cli.rs` の `--fail-on` の宣言、`app.rs` と `main.rs` の配線は配布済み。凍結した契約は `tests/requirements.rs`（`contracts/acceptance.rs.in` と同一）。
+
+#### count_at_least
+
+`records` のうち、レベルが `minimum` 以上のものを数える。比較は `>=`（`Level` は `INFO < WARN < ERROR` の順に `Ord` を持つ）。受け付けた記録だけを数え、`--skip` で読み飛ばした行は対象にしない。
+
+#### judge
+
+`fail_on` が `Some(level)` のとき、`parsed.records` に `count_at_least` を当て、1件以上なら `Verdict::Fail { level, count }`、0件なら `Verdict::Pass` を返す。`parsed.rejected` は数えない。
+
+### 進め方
+
+1. 第10回の総合レビューで挙げた改善候補を一つ選び、本文第3節の形で Manifest を書く。題材は `--fail-on` でよい。
+2. ADR を書き、終了コード・判定の時期・不正な行の扱いについて代替案を二つ以上比べる。
+3. `tests/requirements.rs` を読み、各テストがどの受け入れ条件に対応するかを確かめる。このファイルは凍結されていて、書き換えない。
+4. `cargo check --locked` と `cargo test --locked --test requirements` を実行する。初期状態は check 成功、test は3件成功・3件失敗・4件保留。成功している3件は既存の契約を守るテストで、実装が進んだ印ではない。
+5. AIへの依頼文を書く（目的・守るもの・判断済みのこと・合格の基準・触ってよい範囲・返してほしいもの）。AIを使わない場合も依頼文は書き、自分で実装する。
+6. `src/gate.rs` の二つの関数を実装する。AIの提案を使った場合は、本文第11節の五つの手順を通してから採用する。
+7. examples/diagnostics/ の三つの診断例の可否を先に予測し、実行して照合する。
+
+`gate.rs` の `#![allow(unused)]` は未実装のための抑制で、実装後は外す。凍結した契約の削除・無効化・書き換えでは完了としない。
+
+### 提出
+
+Manifest、ADR、依頼文、実装、テスト結果、診断の予測と修正、採用手順の記録。事後課題は[詳細](../assignments/homework.md)を参照する。

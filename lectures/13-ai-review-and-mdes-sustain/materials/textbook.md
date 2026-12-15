@@ -1,10 +1,6 @@
 # 第13回 講義テキスト：AI協働のレビュー、統合、Sustain
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改訂: 2026-12-14 / 120分 / Rust edition 2024 / rustc 1.100.1
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024 / rustc 1.100.1
 
 ## この回で学ぶこと
 
@@ -450,7 +446,7 @@ writeln!(out, "}}")
 
 ## 14. 演習と事後課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。
 
 1. 第12回の三つの提案を T-RDE の六つの観点で評価し、四つの判定のどれかを付ける。
 2. ADR-0002 と frozen.json を読み、改訂前後の契約の差分（`diff`）を確かめる。
@@ -544,3 +540,35 @@ Rust の型と所有権は、多くの誤りをコンパイルの時点で見つ
 ## 添付標準との対応
 
 この本文で使った T-RDE の六つの観点と四つの判定、作業PRとリリースPRの区別、Sustain の記録は、社内標準 [MDES マニフェストの参照コピー](../../../docs/standards/zyx-mdes-manifest.md) の16章（T-RDE）、17章（Pull Request）、19章（develop・main 統合条件）、20章（ADR）、24章（Release）、25章（Definition of Done）に対応します。演習に必要な定義は本文の第2・3・5・9・10節に書いたので、標準を読まなくても進められます。この回の四相の扱いは [mdes.md](../mdes.md) にまとめてあります。教材が標準の手順をどこまで実際に運用したか（ブランチ、PR、CI）は、[全体監査](../../../docs/mdes-alignment-audit.md) で資料の有無と区別して記録しています。
+
+## 演習問題
+
+第12回の検証結果を T-RDE の六つの観点と四つの判定にまとめ、新しい要求（JSON に件数を入れたい）に基づいて凍結した契約を ADR-0002 で改訂する。`logsum` の JSON に `fail_on` を加え、作業PRとリリースPRの判断、Sustain の記録を書き、最終成果物を発表する。
+
+### 実装の契約
+
+starter は第12回の完成例に、改訂した契約（`contracts/acceptance.rs.in` と同一の `tests/requirements.rs`）を入れたもの。`gate.rs`・`main.rs`・`cli.rs` と回帰テストは第12回と同じ。変更するのは `src/output.rs` と `src/app.rs`。
+
+#### Report と write_json（src/output.rs）
+
+`Report` に `pub fail_on: Option<(Level, usize)>` を足す。`write_json` は `top` の配列を閉じた後、`Some((level, count))` のときだけ `,"fail_on":{"level":"ERROR","count":N}` を書き、最後に `}` と改行を書く。`None` のときの出力は第11回と1バイトも変えない。テキスト出力は変えない。
+
+#### report（src/app.rs）
+
+`report` で `Report` を作るとき、`args.fail_on.map(..)` で `(level, count_at_least(&parsed.records, level))` を渡す。件数は終了コードの判定と同じ関数で数え、JSON と終了コードが食い違わないようにする。
+
+### 進め方
+
+1. 第12回の三つの提案を、T-RDE の六つの観点で評価し、四つの判定（Accept・Accept with Follow-up・Request Changes・Reject）のどれかを理由とともに付ける。
+2. 本文第5節の ADR-0002 と contracts/frozen.json を読み、第11回の契約との差分を `diff` で確かめる。
+3. `cargo test --locked --test requirements` を実行する。初期状態は check 成功、test は5件成功・1件失敗・4件保留（`json_reports_fail_on_only_when_given` が失敗）。
+4. `Report` に項目を足し、コンパイルエラーが示す場所（単体テストを含む）をすべて直す。
+5. `write_json` と `report` を変更し、改訂した契約を通す。
+6. examples/diagnostics/ の三つの診断例の可否を先に予測し、実行して照合する。
+7. 自分の変更の作業PRの説明を、docs/mdes/templates/work-pr.md に沿って書く。
+
+凍結した契約の削除・無効化・書き換えでは完了としない。
+
+### 提出
+
+三つの提案の T-RDE と判定、変更のコード、作業PRの説明、診断の予測と修正、実行結果。事後課題は[詳細](../assignments/homework.md)を参照する。

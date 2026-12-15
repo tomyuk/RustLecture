@@ -1,10 +1,6 @@
 # 第4回 講義テキスト：型によるデータと状態の表現
 
-Author: Tomoyuki Kano
-
-作成日: 2026-12-13 / 改稿: 2026-12-14 / 120分 / Rust edition 2024
-
-[教材案内](../README.md) / [シラバス](../syllabus.md) / [ハンズオン](hands-on.md) / [演習](../exercises/README.md)
+授業時間: 120分 / Rust edition 2024
 
 ## この回で学ぶこと
 
@@ -34,13 +30,11 @@ Javaの `enum` はデータを持てますが、すべての値が同じフィ�
 ```python
 from dataclasses import dataclass
 
-
 @dataclass
 class Job:
     status: str = "pending"  # "pending" / "running" / "done" / "failed"
     count: int | None = None  # done のときだけ意味がある
     reason: str | None = None  # failed のときだけ意味がある
-
 
 ok = Job(status="done", count=3)
 odd = Job(status="running", count=3)  # 実行中なのに件数がある
@@ -790,7 +784,7 @@ cargo run --locked --manifest-path lectures/04-types-and-state-modeling/examples
 
 ## 13. 演習・事後課題・設計課題
 
-授業内の演習は [exercises/README.md](../exercises/README.md) にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは1件成功・5件失敗・4件保留になります。成功する1件は前節の `level_order_follows_severity` です。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
+授業内の演習は この回の最後の[演習問題](#演習問題)にあります。`starter` の初期状態では、`cargo check` は成功し、`requirements` のテストは1件成功・5件失敗・4件保留になります。成功する1件は前節の `level_order_follows_severity` です。失敗は未実装の `todo!` によるもので、配布時に意図した状態です。
 
 ```sh
 cd lectures/04-types-and-state-modeling/exercises/starter
@@ -812,7 +806,7 @@ done
 
 事後課題は、終わった状態を扱うテストを通すことと、`RunState` に状態を一つ追加してコンパイラが示した修正箇所を記録することです。詳細は [事後課題](../assignments/homework.md) にあります。
 
-設計課題は、要求文だけを渡す演習です。`DEBUG` レベルを加え、不正な行が3行を超えたら読み込みを打ち切る、という要求を、`Level` と `RunState` の変更として設計します。受け入れ条件は、バイナリを外から起動して出力と終了コードを確かめるテスト（`exercises/design/acceptance.rs`）として配布します。関数のシグネチャ、型、自分のテストは自分で決めます。手順と評価の観点は [設計課題の説明](../exercises/README.md#設計課題) にあります。
+設計課題は、要求文だけを渡す演習です。`DEBUG` レベルを加え、不正な行が3行を超えたら読み込みを打ち切る、という要求を、`Level` と `RunState` の変更として設計します。受け入れ条件は、バイナリを外から起動して出力と終了コードを確かめるテスト（`exercises/design/acceptance.rs`）として配布します。関数のシグネチャ、型、自分のテストは自分で決めます。手順と評価の観点は [設計課題の説明](#設計課題) にあります。
 
 ## 14. まとめと次回
 
@@ -834,3 +828,86 @@ done
 - [The Rust Reference: Patterns](https://doc.rust-lang.org/reference/patterns.html)：束縛モードと網羅性の正式な定義。
 - [std::option](https://doc.rust-lang.org/std/option/index.html)：`Option` のメソッド一覧。
 - [Rust API Guidelines: Type safety](https://rust-lang.github.io/api-guidelines/type-safety.html)：newtype と、意味のある型を使う指針。
+
+## 演習問題
+
+`logsum` に `model` module を足す。第3回の借用 `LineView` を所有する `Record` に変換し、処理の進み具合を `RunState` で表す。
+
+### 実装の契約
+
+`src/line.rs` は第3回の完成例と同じ。自分の第3回の解答を使ってもよい。今回の対象は `src/model.rs` で、`Level::label` と型の定義は配布済み、七つの関数が `todo!` になっている。
+
+#### from_label
+
+`Level::from_label` は大文字小文字を区別せずに表記を比べ、知らない表記には `None` を返す。比較のために新しい `String` を作らない（`eq_ignore_ascii_case`）。
+
+#### from_view
+
+`Record::from_view` は `LineView` のレベルを `Level` に変換し、メッセージだけを `to_string` で複製する。レベルが不明なら `None`。
+
+#### accept
+
+`RunState::accept` と `reject` は `self` を値で受け取り、件数を一つ増やした新しい状態を返す。`Pending` からは `Running` になる。`Finished` と `Failed` は変えない。
+
+#### finish
+
+`RunState::finish` は `Running` の件数をそのまま `Finished` に移す。`Pending` のまま終えたら0件の完了とする。`fail` は未完了の状態だけを `Failed` にする。
+
+#### read_records
+
+`content_lines`・`split_line`・`Record::from_view` を順につなぎ、受け付けた行を `Vec<Record>` に集めながら `RunState` を更新する。最後に `finish` する。
+
+### 進め方
+
+1. starter/src の今回のmoduleと、前回までに作ったmoduleを読む。
+2. cargo check --lockedとcargo test --lockedを実行する。初期状態はcheck成功。`tests/requirements.rs` は1件成功・5件失敗・4件保留（成功する1件は `level_order_follows_severity`）。前回までの回帰テスト（`tests/lessonNN.rs`）はすべて成功する。未実装のtodo!による失敗は、配布時に意図した状態です。
+3. 本文のテストの対応表を読み、最初の授業内ケースから実装する。
+4. 本文と同じ名前で、値や失敗の受け渡しを図にする。
+5. examples/diagnostics/ の4つの診断例について、エラー番号と行を先に予測し、実行後に照合する。
+6. 独自の境界ケースを一つ考え、検出する誤りを書く。
+
+スターターの未使用変数・配布済み未使用部品への限定的なallow属性は未実装のためのもの。実装後は不要な抑制を外し、警告を確認する。テストの削除・無効化では完了としない。
+
+### 設計課題
+
+`logsum` に二つの要求が加わった。一つは `DEBUG` レベルを受け付けること、もう一つは不正な行が多すぎる入力を途中で打ち切ることである。この変更を、`Level` と `RunState` の型の変更として設計する。
+
+#### 要求
+
+- 引数なしで起動したら、標準入力からログを読む（今の固定の `SAMPLE` の代わり）。
+- `DEBUG` を新しいレベルとして受け付ける。重要度は `DEBUG < INFO < WARN < ERROR` の順。表記の大文字小文字は区別しない。
+- 受け付けた行は、今と同じく `LEVEL: message` の形で一行ずつ標準出力に書く。
+- 不正な行（区切りがない、レベルが不明）は3行までは読み飛ばして続ける。4行目の不正な行に出会ったら、その時点で読み込みを打ち切る。コメント行と空行は不正な行に数えない。
+- 最後の行に状態を書く。正常に終わったら `状態: 完了（受理N件・拒否M件）`、打ち切ったら `状態: 中断（K行目で拒否が3件を超えました）`。`K` は入力の物理行の番号（1始まり、コメントと空行も数える）。
+- 終了コードは、完了なら0、中断なら1。
+
+打ち切りを `RunState` のどの variant で表すか（`Failed` を使うか、新しい variant を足すか）、上限の「3」をどこに持たせるか（定数、`RunState` のフィールド、遷移の関数の引数）、行番号をどこで数えるかは自分で決める。
+
+#### 受け入れ条件
+
+[design/acceptance.rs](../exercises/design/acceptance.rs) を starter の `tests/design.rs` にコピーし、5件すべてが成功すること。このテストはバイナリを起動して標準入力にログを渡し、標準出力と終了コードだけを確かめる。
+
+```sh
+cd lectures/04-types-and-state-modeling/exercises/starter
+cp ../design/acceptance.rs tests/design.rs
+cargo test --locked --test design
+```
+
+![受け入れ条件の表（列：テスト・確かめる振る舞い）](figures/tables/table-09.png)
+
+`DEBUG` を受け付けると、配布済みの `requirements.rs` のうち `DEBUG` を不明なレベルとして扱っていたテストが失敗する。要求が変わったのでテストも直す。どのテストをどう直したか、なぜ直してよいと判断したかを設計メモに書く。
+
+加えて、自分で決めた型と関数に対する単体テストを三つ以上書く。そのうち一つは、中断した後の状態に `accept` や `reject` を呼んでも状態が変わらないことを確かめるものにする。
+
+#### 提出物
+
+- 実装と、受け入れテスト5件・直した既存テスト・自作テストの実行結果。
+- 設計メモ（A4一枚程度）：打ち切りの表し方を二案以上比べ、選んだ理由。`DEBUG` を足したときにコンパイラが示した修正箇所（E0004 の一覧）と、その直し方。
+
+#### 評価の観点
+
+![評価の観点の表（列：観点・配点・基準）](figures/tables/table-10.png)
+
+### 提出
+
+実装、テスト、診断の予測と修正版、値や失敗を追う図、設計理由、実行結果。事後課題の対象は[詳細](../assignments/homework.md)を参照する。
