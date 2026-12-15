@@ -95,10 +95,10 @@ def main():
         refs=book.split('## 一次資料')[-1] if '## 一次資料' in book else ''
         count=len(re.findall(r'\]\(https://',refs))
         record('primary references (>=3)',count>=3,f'{count} links')
+        record('diagnostics (>=3)',len(expected)>=3,f'{len(expected)} files')
         if 3<=n<=10:
             record('example code blocks in textbook (>=15)',len(re.findall(r'^```rust',book,re.M))>=15)
             record('demo binaries (>=3)',len(bins)>=3,f'{len(bins)} binaries')
-            record('diagnostics (>=3)',len(expected)>=3,f'{len(expected)} files')
             record('language comparison blocks',len(re.findall(r'<!-- compare -->',book))>=3)
         chars=len(book);density=sum(book.count(s) for s in STYLE)*1000/chars
         if density>STYLE_LIMIT:warnings.append(f'style: {density:.2f} markers per 1,000 characters (limit {STYLE_LIMIT})')

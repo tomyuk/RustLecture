@@ -30,6 +30,10 @@ reference で `cargo test --locked -- --include-ignored` を実行し、凍結�
 
 診断 E0004 の修正では、`Verdict::Fail { .. } => 3` の腕を足す。`_ => 3` でもコンパイルは通るが、`Verdict` に variant を足したときに検出されなくなる。
 
+診断 E0308（exit_code_type.rs）の修正では、`return 3;` を `return ExitCode::from(3);` にする。数値3の意味は型が表さないので、ADR-0001 と受け入れテストで固定する。
+
+診断 E0425（renamed_api.rs）の修正では、実装の関数名を契約の `count_at_least` に戻す。テストの呼び出しを新しい名前へ書き換えるのは、凍結契約の変更にあたる。
+
 ## 制約
 
 実AIの精度、生産性、モデル間比較は測定していない。終了コード3を CI がどう表示するかは、GitHub Actions 以外では確かめていない。Windows の終了コードの扱いは未検証。

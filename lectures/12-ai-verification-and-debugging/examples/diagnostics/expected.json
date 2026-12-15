@@ -1,3 +1,5 @@
 {
-  "rejected.rs": "E0599"
+  "rejected.rs": "E0599",
+  "moved_by_dbg.rs": "E0382",
+  "missing_partial_ord.rs": "E0369"
 }

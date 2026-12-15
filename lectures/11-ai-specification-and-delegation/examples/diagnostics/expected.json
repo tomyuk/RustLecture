@@ -1,3 +1,5 @@
 {
-  "rejected.rs": "E0004"
+  "rejected.rs": "E0004",
+  "exit_code_type.rs": "E0308",
+  "renamed_api.rs": "E0425"
 }

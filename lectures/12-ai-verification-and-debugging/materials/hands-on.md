@@ -50,14 +50,20 @@ done
 
 ## 4. コンパイル診断を予測してから見る
 
-examples/diagnostics/rejected.rs を開き、可否と理由を書いてから実行する。意図的に失敗するコマンドである。
+examples/diagnostics/ の三つの診断例を開き、可否と理由を書いてから実行する。意図的に失敗するコマンドである。
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for name in rejected.rs moved_by_dbg.rs missing_partial_ord.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "examples/diagnostics/$name"
+done
 ```
 
-期待する診断は E0599。修正用のコピーで `?` か `match` を使って直す。
+期待する診断と直し方は次のとおり。修正は配布ファイルではなくコピーで行う。
+
+- rejected.rs：E0599。`?` か `match` で `Ok` の中身を取り出す。
+- moved_by_dbg.rs：E0382。`dbg!(&records)` と参照を渡す。
+- missing_partial_ord.rs：E0369。`#[derive(PartialEq, PartialOrd)]` にする。
 
 ## 5. スターターの失敗を読む
 

@@ -110,6 +110,10 @@ exit-early：Reject。count-rejected：Reject。extra-clone：Request Changes（
 
 E0004：`Check::Passed` しか扱わない `match`。未実行を合格と報告しないことを、型の網羅性で強制する。
 
+E0063：構造体に足したフィールドを、既存の生成箇所が書いていない。波及先の一覧になる。
+
+E0308：`Option` の項目をタプルとして分解した。`if let Some(..)` で「ないとき」を扱う。
+
 
 ---
 

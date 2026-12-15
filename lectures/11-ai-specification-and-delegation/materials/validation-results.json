@@ -1,7 +1,7 @@
 {
   "lesson": 11,
   "passed": true,
-  "checks": 32,
+  "checks": 36,
   "warnings": [],
   "results": [
     {
@@ -74,6 +74,22 @@
       "passed": true
     },
     {
+      "name": "diagnostic:exit_code_type.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:exit_code_type.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:renamed_api.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:renamed_api.rs",
+      "passed": true
+    },
+    {
       "name": "standalone example 1",
       "passed": true
     },
@@ -113,7 +129,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "70 local references"
+      "detail": "72 local references"
     },
     {
       "name": "PNG:delegation-boundary.png",

@@ -1,7 +1,7 @@
 {
   "lesson": 13,
   "passed": true,
-  "checks": 31,
+  "checks": 35,
   "warnings": [],
   "results": [
     {
@@ -74,6 +74,22 @@
       "passed": true
     },
     {
+      "name": "diagnostic:missing_field.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:missing_field.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:optional_field.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:optional_field.rs",
+      "passed": true
+    },
+    {
       "name": "standalone example 1",
       "passed": true
     },
@@ -109,7 +125,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "83 local references"
+      "detail": "85 local references"
     },
     {
       "name": "PNG:mdes-cycle.png",

@@ -600,7 +600,48 @@ cargo test --locked --test requirements higher_levels_also_count
 
 AIを使った場合は、提案を採用する前に第11節の五つの手順を通し、どの手順で何を見つけたかを提出メモに書きます。AIを使わなかった場合も、同じ手順を自分の差分に当てます。
 
-診断例は一つです。[rejected.rs](../examples/diagnostics/rejected.rs) は、判定を終了コードに変える `match` が `Verdict::Fail` を扱っていないため E0004 になります。AIに委任したコードでも、enum のすべての値を扱う義務はコンパイラが検査します。`_ =>` でまとめれば通りますが、`Verdict` に variant を足したときの検出が失われます。
+診断例は三つです。どれも、委任したコードを受け取ったときにコンパイラが先に止めてくれる誤りです。
+
+一つ目の [rejected.rs](../examples/diagnostics/rejected.rs) は、判定を終了コードに変える `match` が `Verdict::Fail` を扱っていないため E0004 になります。AIに委任したコードでも、enum のすべての値を扱う義務はコンパイラが検査します。`_ =>` でまとめれば通りますが、`Verdict` に variant を足したときの検出が失われます。
+
+二つ目の [exit_code_type.rs](../examples/diagnostics/exit_code_type.rs) は、契約の「終了コード3」を整数のまま返そうとする例です。
+
+```rust,compile_fail,E0308
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let failed = true;
+    if failed {
+        return 3;
+    }
+    ExitCode::SUCCESS
+}
+```
+
+```text
+error[E0308]: mismatched types
+ --> examples/diagnostics/exit_code_type.rs:9:16
+  |
+6 | fn main() -> ExitCode {
+  |              -------- expected `ExitCode` because of return type
+...
+9 |         return 3;
+  |                ^ expected `ExitCode`, found integer
+```
+
+`main` の戻り値の型は `ExitCode` なので、`3` は返せません。`ExitCode::from(3)` と書けば通ります。診断の `help:` は `3.into()` を示します。これが通るのは、`ExitCode` が `From<u8>` を実装しているからです。ただし型が保証するのは「終了コードである」ことまでです。「3 は閾値を超えたという意味」という約束は、ADR-0001 と受け入れテストで固定します。
+
+三つ目の [renamed_api.rs](../examples/diagnostics/renamed_api.rs) は、委任先が関数名を `count_at_least` から `count_above_or_equal` に「改善」した例です。
+
+```text
+error[E0425]: cannot find function `count_at_least` in this scope
+  --> examples/diagnostics/renamed_api.rs:17:16
+   |
+17 |     assert_eq!(count_at_least(&levels, Level::Error), 1);
+   |                ^^^^^^^^^^^^^^ not found in this scope
+```
+
+凍結した受け入れテストは、公開APIの名前で関数を呼びます。そのため名前を変えると、テストはコンパイルの段階で止まります。直すのはテストではなく実装の方で、契約の名前に戻します。名前を本当に変えたいなら、第13回で扱うように ADR で契約を改訂します。よくある誤解は、テストが通らないならテストの呼び出しを新しい名前に合わせればよいと思い込むことです。凍結契約のテストを書き換えると、何を約束していたのかが失われます。
 
 事後課題は、保留の四件を通すことと、自分の Manifest・ADR・依頼文を提出することです。詳細は [事後課題](../assignments/homework.md) にあります。
 

@@ -42,14 +42,20 @@ files=1 INFO=2 WARN=1 ERROR=1 rejected=0
 
 ## 3. コンパイル診断を予測してから見る
 
-examples/diagnostics/rejected.rs を開き、可否、問題になりそうな行、その理由を書く。その後、次を実行する。意図的に失敗するコマンドである。
+examples/diagnostics/ の三つの診断例を開き、可否、問題になりそうな行、その理由を書く。その後、次を実行する。意図的に失敗するコマンドである。
 
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for name in rejected.rs exit_code_type.rs renamed_api.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "examples/diagnostics/$name"
+done
 ```
 
-期待する診断は E0004。修正用のコピーを作り、`Verdict::Fail` の腕を足して直す。`_ =>` で直す場合との違いを説明する。
+期待する診断と直し方は次のとおり。修正は配布ファイルではなくコピーで行う。
+
+- rejected.rs：E0004。`Verdict::Fail` の腕を足す。`_ =>` で直す場合との違いを説明する。
+- exit_code_type.rs：E0308。`ExitCode::from(3)` を返す。
+- renamed_api.rs：E0425。テストではなく実装の名前を契約の `count_at_least` に戻す。
 
 ## 4. スターターの初期状態を確認する
 

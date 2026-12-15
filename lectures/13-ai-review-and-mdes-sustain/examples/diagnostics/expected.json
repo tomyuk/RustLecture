@@ -1,3 +1,5 @@
 {
-  "rejected.rs": "E0004"
+  "rejected.rs": "E0004",
+  "missing_field.rs": "E0063",
+  "optional_field.rs": "E0308"
 }

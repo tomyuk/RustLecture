@@ -37,6 +37,10 @@ fail_on: args.fail_on.map(|arg| {
 
 E0004：`Check::Failed` と `Check::NotRun` を扱っていない。両方の腕を足して `false` を返す。`_ => false` でもコンパイルは通るが、検査の種類を足したときに検出されない。
 
+E0063（missing_field.rs）：`Report` に足した `fail_on` を既存の生成箇所が書いていない。`fail_on: None` を足す。この診断の一覧が、改訂の波及先になる。
+
+E0308（optional_field.rs）：`Option` をタプルとして分解している。`if let Some((level, count)) = report.fail_on` と書き、`None` のときは項目を出さない。
+
 ## 制約
 
 実際の GitHub 上での PR・ブランチ保護・リリースは演習の必須にしていない。未知の項目を拒む JSON の読み手（Jackson の既定設定など）は、`--fail-on` 指定時に影響を受ける。Windows での終了コードの扱いは未検証。

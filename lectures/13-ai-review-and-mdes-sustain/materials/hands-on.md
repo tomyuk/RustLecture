@@ -49,12 +49,20 @@ cat contracts/frozen.json
 
 ## 4. コンパイル診断を予測してから見る
 
+examples/diagnostics/ の三つの診断例を開き、可否と理由を書いてから実行する。意図的に失敗するコマンドである。
+
 ```sh
 lesson_build_dir=$(mktemp -d)
-rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/rejected.rs
+for name in rejected.rs missing_field.rs optional_field.rs; do
+  rustc --edition=2024 --out-dir "$lesson_build_dir" "examples/diagnostics/$name"
+done
 ```
 
-期待する診断は E0004。意図的に失敗するコマンドである。`Failed` と `NotRun` の腕を足して直す。
+期待する診断と直し方は次のとおり。修正は配布ファイルではなくコピーで行う。
+
+- rejected.rs：E0004。`Failed` と `NotRun` の腕を足す。
+- missing_field.rs：E0063。既存の生成箇所に `fail_on: None` を書く。
+- optional_field.rs：E0308。`if let Some((level, count))` で分解する。
 
 ## 5. スターターの初期状態を確認する
 

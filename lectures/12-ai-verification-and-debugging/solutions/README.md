@@ -38,6 +38,10 @@ match count_at_least(&parsed.records, level) {
 
 E0599：`Result<Vec<u32>, ()>` に `len` はない。`parse()?.len()`（呼び出し側も `Result` を返す）か、`match` で `Err` を扱ってから `len` を呼ぶ。
 
+E0382（moved_by_dbg.rs）：`dbg!(records)` で所有権が移る。`dbg!(&records)` と参照を渡す。観察が終わったら行ごと消す。
+
+E0369（missing_partial_ord.rs）：`Level` が `PartialOrd` を実装していない。`#[derive(PartialEq, PartialOrd)]` にすると宣言順で比べられる。
+
 ## 制約
 
 実AIの出力のばらつきは扱っていない。三つの提案は教材のために用意した差分で、実際のAIの提案の分布を代表するものではない。Windows での終了コードの扱いと、GitHub Actions 以外の CI での表示は未検証。

@@ -676,7 +676,74 @@ cd lectures/12-ai-verification-and-debugging/exercises/starter
 cargo test --locked --test requirements higher_levels_also_count
 ```
 
-診断例は一つです。[rejected.rs](../examples/diagnostics/rejected.rs) は、`Result<Vec<u32>, ()>` を返す関数の戻り値に、そのまま `.len()` を呼んでいるため E0599（メソッドが見つからない）になります。`Result` には `len` がなく、`Vec` の `len` を呼ぶには、先に `?` か `match` で `Ok` の中身を取り出す必要があります。「失敗しうる」という情報を型が呼び出し側に強制している例で、AIが生成したコードでも、この種の取り違えはコンパイラが見つけます。コンパイラが見つけない種類の誤り（`==` と `>=`、数えるべきでないものを数える）を見つけるのが、今回のテストと反例の役割です。
+診断例は三つです。
+
+一つ目の [rejected.rs](../examples/diagnostics/rejected.rs) は、`Result<Vec<u32>, ()>` を返す関数の戻り値に、そのまま `.len()` を呼んでいるため E0599（メソッドが見つからない）になります。`Result` には `len` がありません。`Vec` の `len` を呼ぶには、先に `?` か `match` で `Ok` の中身を取り出します。「失敗しうる」という情報を型が呼び出し側に強制している例で、AIが生成したコードでも、この種の取り違えはコンパイラが見つけます。
+
+二つ目の [moved_by_dbg.rs](../examples/diagnostics/moved_by_dbg.rs) は、第10節の `dbg!` で観察しようとして、コードを壊す例です。
+
+```rust,compile_fail,E0382
+fn main() {
+    let records = vec!["INFO|a".to_string(), "ERROR|b".to_string()];
+    dbg!(records);
+    println!("{}", records.len());
+}
+```
+
+```text
+error[E0382]: borrow of moved value: `records`
+ --> examples/diagnostics/moved_by_dbg.rs:8:20
+  |
+6 |     let records = vec!["INFO|a".to_string(), "ERROR|b".to_string()];
+  |         ------- move occurs because `records` has type `Vec<String>`, which does not implement the `Copy` trait
+7 |     dbg!(records);
+  |     ------------- value moved here
+8 |     println!("{}", records.len());
+  |                    ^^^^^^^ value borrowed here after move
+  |
+help: consider borrowing instead of transferring ownership
+  |
+7 |     dbg!(&records);
+  |          +
+```
+
+`dbg!` は受け取った値をそのまま返すマクロです。値を渡すと、所有権が `dbg!` に移ります。観察には `dbg!(&records)` と参照を渡します。
+
+三つ目の [missing_partial_ord.rs](../examples/diagnostics/missing_partial_ord.rs) は、第12回の不具合（`==` で比べていた）を `>=` に直したところで止まる例です。
+
+```rust,compile_fail,E0369
+#[derive(Clone, Copy, PartialEq)]
+enum Level {
+    Info,
+    Warn,
+    Error,
+}
+
+fn count_at_least(levels: &[Level], minimum: Level) -> usize {
+    levels.iter().filter(|level| **level >= minimum).count()
+}
+
+fn main() {
+    let levels = [Level::Info, Level::Warn, Level::Error];
+    println!("{}", count_at_least(&levels, Level::Warn));
+}
+```
+
+```text
+error[E0369]: binary operation `>=` cannot be applied to type `Level`
+  --> examples/diagnostics/missing_partial_ord.rs:13:42
+   |
+13 |     levels.iter().filter(|level| **level >= minimum).count()
+   |                                  ------- ^^ ------- Level
+   |                                  |
+   |                                  Level
+   |
+note: an implementation of `PartialOrd` might be missing for `Level`
+```
+
+`Level` が derive しているのは `PartialEq` だけなので、大小を比べる手段がありません。`#[derive(PartialEq, PartialOrd)]` にすると、variant の宣言順（`Info < Warn < Error`）で比べられるようになります。順序が宣言順で決まるので、variant の並びを入れ替えると判定も変わります。
+
+コンパイラが見つけない種類の誤りもあります。`==` と `>=` の取り違えや、数えるべきでないものを数える誤りです。これを見つけるのが、今回のテストと反例の役割です。
 
 事後課題は、`--include-ignored` で全件を通すことと、三つの提案の検証報告を書くことです。詳細は [事後課題](../assignments/homework.md) にあります。
 

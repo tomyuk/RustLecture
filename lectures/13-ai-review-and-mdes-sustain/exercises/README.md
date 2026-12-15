@@ -21,7 +21,7 @@ starter は第12回の完成例に、改訂した契約（`contracts/acceptance.
 3. `cargo test --locked --test requirements` を実行する。初期状態は check 成功、test は5件成功・1件失敗・4件保留（`json_reports_fail_on_only_when_given` が失敗）。
 4. `Report` に項目を足し、コンパイルエラーが示す場所（単体テストを含む）をすべて直す。
 5. `write_json` と `report` を変更し、改訂した契約を通す。
-6. examples/diagnostics/rejected.rs の可否を先に予測し、実行して照合する。
+6. examples/diagnostics/ の三つの診断例の可否を先に予測し、実行して照合する。
 7. 自分の変更の作業PRの説明を、docs/mdes/templates/work-pr.md に沿って書く。
 
 凍結した契約の削除・無効化・書き換えでは完了としない。

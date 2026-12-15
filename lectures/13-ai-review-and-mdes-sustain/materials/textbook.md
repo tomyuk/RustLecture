@@ -518,7 +518,60 @@ cargo test --locked --test requirements json_reports_fail_on_only_when_given
 diff ../../../11-ai-specification-and-delegation/contracts/acceptance.rs.in ../../contracts/acceptance.rs.in
 ```
 
-診断例は一つです。[rejected.rs](../examples/diagnostics/rejected.rs) は、検査の結果（通った・失敗した・未実行）を表す `enum` のうち「通った」しか扱わない `match` で、E0004 になります。未実行を合格と報告しないことを、型の網羅性で強制する例です。
+診断例は三つです。どれも、レビューで「契約の改訂がどこへ波及するか」を確かめる手掛かりになります。
+
+一つ目の [rejected.rs](../examples/diagnostics/rejected.rs) は、検査の結果（通った・失敗した・未実行）を表す `enum` のうち「通った」しか扱わない `match` で、E0004 になります。未実行を合格と報告しないことを、型の網羅性で強制する例です。
+
+二つ目の [missing_field.rs](../examples/diagnostics/missing_field.rs) は、ADR-0002 のように構造体へフィールドを足したとき、既存の生成箇所が止まる例です。
+
+```rust,compile_fail,E0063
+struct Report {
+    files: usize,
+    errors: usize,
+    fail_on: Option<(&'static str, usize)>,
+}
+
+fn main() {
+    let report = Report { files: 1, errors: 0 };
+    println!("{} {} {:?}", report.files, report.errors, report.fail_on);
+}
+```
+
+```text
+error[E0063]: missing field `fail_on` in initializer of `Report`
+  --> examples/diagnostics/missing_field.rs:12:18
+   |
+12 |     let report = Report { files: 1, errors: 0 };
+   |                  ^^^^^^ missing `fail_on`
+```
+
+フィールドを足すと、それを書いていない生成箇所がすべてこの診断で止まります。レビューでは、この診断の一覧が「改訂の波及先」になります。既存の箇所には `fail_on: None` を足します。外部に公開する型なら、生成用の関数を用意しておくと、フィールドを足しても呼び出し側を変えずに済みます。
+
+三つ目の [optional_field.rs](../examples/diagnostics/optional_field.rs) は、指定したときだけある項目を、いつもあるかのように扱う例です。
+
+```rust,compile_fail,E0308
+struct Report {
+    fail_on: Option<(&'static str, usize)>,
+}
+
+fn main() {
+    let report = Report { fail_on: Some(("ERROR", 2)) };
+    let (level, count) = report.fail_on;
+    println!("{level} {count}");
+}
+```
+
+```text
+error[E0308]: mismatched types
+  --> examples/diagnostics/optional_field.rs:11:9
+   |
+11 |     let (level, count) = report.fail_on;
+   |         ^^^^^^^^^^^^^^   -------------- this expression has type `Option<(&str, usize)>`
+   |         |
+   |         expected `Option<(&str, usize)>`, found `(_, _)`
+```
+
+`fail_on` は `--fail-on` を指定したときだけある項目なので、型は `Option` です。直し方は `if let Some((level, count)) = report.fail_on { ... }` で、`None` のときは JSON にこの項目を出しません。診断の `help:` は `let Some((level, count)) = ...` を示しますが、これは `let ... else` を書かないと通りません。「ないとき」の扱いを書かずに済ませることを、型が許さないのです。
 
 事後課題は、保留の四件を通すことと、最終成果物の Sustain の記録（リリースノート・運用手順・既知の制約・Follow-up・次の Manifest）を提出することです。詳細は [事後課題](../assignments/homework.md) にあります。
 

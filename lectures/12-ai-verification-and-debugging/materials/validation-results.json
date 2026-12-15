@@ -1,7 +1,7 @@
 {
   "lesson": 12,
   "passed": true,
-  "checks": 33,
+  "checks": 37,
   "warnings": [],
   "results": [
     {
@@ -74,6 +74,22 @@
       "passed": true
     },
     {
+      "name": "diagnostic:moved_by_dbg.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:moved_by_dbg.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic:missing_partial_ord.rs",
+      "passed": true
+    },
+    {
+      "name": "diagnostic names its code:missing_partial_ord.rs",
+      "passed": true
+    },
+    {
       "name": "standalone example 1",
       "passed": true
     },
@@ -117,7 +133,7 @@
     {
       "name": "Markdown links",
       "passed": true,
-      "detail": "73 local references"
+      "detail": "75 local references"
     },
     {
       "name": "PNG:independent-verification.png",
