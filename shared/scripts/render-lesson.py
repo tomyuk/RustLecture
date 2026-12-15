@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a lesson's editable diagram specs as PNG/SVG.
 
-Tables stay inline Markdown in textbook.md (searchable, diffable, screen-reader friendly).
+Tables are rendered by render-tables.py (figures/tables/*.md are their sources).
 
 Usage: python3 shared/scripts/render-lesson.py 3
 Requires Pillow, fc-match, rsvg-convert, Japanese fonts.

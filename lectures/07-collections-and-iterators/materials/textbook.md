@@ -16,13 +16,7 @@ Rustのイテレータで新しく意識するのは、要素を「借りて読�
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 第6回の確認：trait 境界と `impl Trait` |
-| 15〜40分 | `Vec` と要素の所有、`iter`・`iter_mut`・`into_iter` |
-| 40〜65分 | 遅延評価、アダプタ、クロージャと `Fn`・`FnMut`・`FnOnce` |
-| 65〜105分 | 演習：抽出・変換・グループ別集計 |
-| 105〜120分 | `HashMap` と `BTreeMap`、ループとイテレータの選択、不要な複製 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -88,11 +82,7 @@ fn main() {
 
 図1：同じ `Vec<Record>` から、三つのメソッドで別の型の要素が流れる。
 
-| メソッド | 流れる要素 | 元のコレクション | `for` での書き方 |
-| --- | --- | --- | --- |
-| `iter()` | `&T` | そのまま残る | `for x in &v` |
-| `iter_mut()` | `&mut T` | 中身が変わりうる | `for x in &mut v` |
-| `into_iter()` | `T` | 消費されて使えなくなる | `for x in v` |
+![iter・iter_mut・into_iterの表（列：メソッド・流れる要素・元のコレクション・for での書き方）](figures/tables/table-02.png)
 
 <!-- standalone -->
 ```rust
@@ -179,15 +169,7 @@ Rustでアダプタを呼んだまま使わないと、「`Map` は消費され�
 
 イテレータのメソッドは数十ありますが、ログの処理で使うものは限られています。
 
-| 種類 | メソッド | 働き |
-| --- | --- | --- |
-| 選ぶ | `filter`、`take`、`skip`、`take_while` | 条件や位置で要素を選ぶ |
-| 変える | `map`、`filter_map`、`flat_map` | 要素を別の値に変える。`filter_map` は `None` を捨てる |
-| 位置 | `enumerate`、`zip`、`rev`、`windows`（スライス） | 番号を付ける、二つの列を組にする |
-| 調べる | `any`、`all`、`find`、`position` | 条件を満たすものがあるか。見つかれば止まる |
-| 集計 | `count`、`sum`、`max_by_key`、`min_by_key` | 一つの値にまとめる |
-| 畳み込む | `fold` | 途中の値を持ち回して一つにまとめる |
-| 集める | `collect`、`partition` | コレクションに集める |
+![よく使うアダプタと消費メソッドの表（列：種類・メソッド・働き）](figures/tables/table-03.png)
 
 <!-- standalone -->
 ```rust
@@ -220,11 +202,7 @@ fn main() {
 
 クロージャは、定義した場所の変数（環境）を本体の中で使える無名関数です。どう捕まえるかは、本体での使い方からコンパイラが決めます。
 
-| 本体での使い方 | 捕まえ方 | 捕まえている間、元の変数は |
-| --- | --- | --- |
-| 読むだけ | 共有参照 `&x` | 読める |
-| 書き換える | 可変参照 `&mut x` | 触れない |
-| 所有権を手放す（返す、`drop` する） | 値として移動 | 使えない |
+![クロージャは環境を捕まえるの表（列：本体での使い方・捕まえ方・捕まえている間、元の変数は）](figures/tables/table-04.png)
 
 <!-- standalone -->
 ```rust
@@ -254,11 +232,7 @@ fn main() {
 
 クロージャを引数に取る関数は、どの種類のクロージャを受け付けるかを trait 境界で書きます。
 
-| trait | 呼び出し側から見た約束 | 受け付けるクロージャ |
-| --- | --- | --- |
-| `Fn` | 何度でも、同時に呼んでもよい | 読むだけのもの |
-| `FnMut` | 何度でも呼べるが、呼ぶたびに中の状態が変わる | 読む、書き換えるもの |
-| `FnOnce` | 一回だけ呼ぶ | すべてのクロージャ |
+![Fn・FnMut・FnOnceの表（列：trait・呼び出し側から見た約束・受け付けるクロージャ）](figures/tables/table-05.png)
 
 下の行ほど受け付ける範囲が広く、関数の側の制約は強くなります。`FnOnce` を受け取った関数は、それを一回しか呼べません。
 
@@ -426,11 +400,7 @@ Javaでは `Iterator<T>` インターフェースの `hasNext` と `next` の二
 
 キーから値を引くコレクションは、二種類あります。
 
-| 型 | 探す速さ | 反復の順序 | キーに必要な trait |
-| --- | --- | --- | --- |
-| `HashMap<K, V>` | 平均で一定時間 | 決まっていない（実行ごとに変わりうる） | `Hash + Eq` |
-| `BTreeMap<K, V>` | 要素数の対数 | キーの昇順 | `Ord` |
-| `HashSet<T>` / `BTreeSet<T>` | 同上 | 同上 | 同上 |
+![HashMap・BTreeMap・HashSetの表（列：型・探す速さ・反復の順序・キーに必要な trait）](figures/tables/table-06.png)
 
 `HashMap` の反復順は、同じ入力でも実行するたびに変わりえます。ハッシュ関数の種（シード）がプロセスごとにランダムに選ばれるからです。これは、悪意のある入力でハッシュの衝突を起こさせる攻撃への対策です。
 
@@ -598,12 +568,7 @@ fn main() {
 
 第6回の `logsum` は、レベル別の件数を数えるところまででした。今回は `query` module を足し、記録の絞り込み・任意のキーでの数え上げ・頻出メッセージの抽出・伏せ字への置き換えを、イテレータとクロージャで書きます。完成例は [solutions/reference/src/query.rs](../solutions/reference/src/query.rs) にあります。四つの関数は、要素の受け取り方とクロージャの境界がそれぞれ違います。
 
-| 関数 | 受け取るもの | 流れる要素 | 返すもの | クロージャ |
-| --- | --- | --- | --- | --- |
-| `at_least` | `&[Record]`、`Level` | `&Record` | `impl Iterator<Item = &Record>`（遅延） | `move` で `Level` を持つ |
-| `count_by` | `&'a [Record]`、キー関数 | `&'a Record` | `HashMap<K, usize>` | `F: Fn(&'a Record) -> K` |
-| `top_messages` | `&[Record]`、件数 | `&Record` | `Vec<(&str, usize)>` | 並べ替えの比較関数 |
-| `redact` | `&mut [Record]`、語 | `&mut Record` | 書き換えた件数 | `FnMut`（外の件数を増やす） |
+![配布コードを読む：logsum に query を足すの表（列：関数・受け取るもの・流れる要素・返すもの・クロージャ）](figures/tables/table-07.png)
 
 `at_least` は `Vec` を作らず、イテレータそのものを返します。
 
@@ -660,29 +625,15 @@ cargo run --locked --manifest-path lectures/07-collections-and-iterators/example
 
 動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [lazy](../examples/demo/src/bin/lazy.rs) | 3〜4 | 遅延評価の順序、`enumerate`、`windows` |
-| [closures](../examples/demo/src/bin/closures.rs) | 5〜6 | `Fn`・`FnMut`・`FnOnce` を受け取る関数 |
-| [custom_iter](../examples/demo/src/bin/custom_iter.rs) | 8 | `Iterator` の実装と `impl Iterator` |
-| [maps](../examples/demo/src/bin/maps.rs) | 9 | `HashMap` の `entry`、`BTreeMap`、`HashSet` |
+![配布コードを読む：logsum に query を足すの表（列：プログラム・対応する節・内容）](figures/tables/table-08.png)
+
+表で参照しているもの：[lazy](../examples/demo/src/bin/lazy.rs)、[closures](../examples/demo/src/bin/closures.rs)、[custom_iter](../examples/demo/src/bin/custom_iter.rs)、[maps](../examples/demo/src/bin/maps.rs)
 
 ## 13. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3〜6回のテストは `tests/lesson03.rs` から `tests/lesson06.rs` に残っています。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `at_least_keeps_order` | 境界の重要度を含み、元の順を保つ | `>` と `>=` の取り違え。並べ替える | 授業内 |
-| `at_least_info_returns_all` | INFO以上は全件 | 先頭を飛ばす | 授業内 |
-| `count_by_level` | レベル別に数える | `entry` の初期値の誤り。上書き | 授業内 |
-| `count_by_any_key` | 任意のキーで数える | キーの型を `Level` に固定する | 授業内 |
-| `top_messages_sorted_by_count_then_text` | 件数の降順、同数はメッセージ順 | `HashMap` の順のまま返す | 授業内 |
-| `redact_in_place` | その場で書き換え、件数を返す | 新しい列を作って捨てる | 授業内 |
-| `top_messages_with_large_n` | 種類より多い `n` でも種類数まで | `n` 件を前提にパニックする | 事後課題 |
-| `top_messages_of_empty` | 空なら空 | 先頭要素を前提にする | 事後課題 |
-| `redact_empty_word_changes_nothing` | 空の語では何もしない | 全文字の間に `***` を入れる | 事後課題 |
-| `at_least_is_lazy` | `next` で一件ずつ取り出せる | `Vec` を作ってから返す | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-09.png)
 
 `redact_empty_word_changes_nothing` は、`str::replace` の仕様から来るテストです。`"abc".replace("", "*")` は `"*a*b*c*"` を返します。空文字列はどの位置にも一致するからです。入力が空のときの扱いは、標準ライブラリの関数に任せず、自分の関数の契約として決めます。
 
@@ -697,12 +648,9 @@ cargo test --locked at_least_keeps_order
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | `into_iter` で消費した `Vec` は使えない |
-| [fn_mut_as_fn.rs](../examples/diagnostics/fn_mut_as_fn.rs) | `Fn` のクロージャは捕まえた変数を書き換えられない |
-| [fn_once_as_fn_mut.rs](../examples/diagnostics/fn_once_as_fn_mut.rs) | 値を手放すクロージャは一回しか呼べない |
-| [collect_unknown.rs](../examples/diagnostics/collect_unknown.rs) | `collect` の集め先が決まらない |
+![演習・事後課題・設計課題の表（列：ファイル・規則）](figures/tables/table-10.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[fn_mut_as_fn.rs](../examples/diagnostics/fn_mut_as_fn.rs)、[fn_once_as_fn_mut.rs](../examples/diagnostics/fn_once_as_fn_mut.rs)、[collect_unknown.rs](../examples/diagnostics/collect_unknown.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)

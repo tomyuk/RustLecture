@@ -14,13 +14,7 @@ Author: Tomoyuki Kano
 
 この本文は、授業中の参照と授業後の自習を兼ねています。授業ではコード例と演習を中心に進め、迷ったときに該当する節へ戻ってください。図の矢印や枠は概念の関係を表したもので、メモリ上の配置を描いたものではありません。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 第2回の確認：所有権を渡すと何が起きたか |
-| 15〜45分 | 共有参照と可変参照、借用の競合、最後の使用 |
-| 45〜70分 | `String` と `&str`、`Vec<T>` と `&[T]`、UTF-8の境界 |
-| 70〜105分 | 演習：借用を使った文字列解析 |
-| 105〜120分 | ライフタイムの省略と注釈、参照を持つ構造体 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -80,12 +74,7 @@ Python・Ruby・Javaでは、オブジェクトを引数に渡すと参照が共
 
 > ある値について、同時に使える参照は「`&mut` が一つ」か「`&` が何個でも」のどちらかである。そして、どの参照も参照先より長くは生きられない。
 
-| 同時に使おうとする組み合わせ | 許されるか | 理由 |
-| --- | --- | --- |
-| `&` と `&` | 許される | どちらも読むだけなので、互いの前提を壊さない |
-| `&mut` と `&` | 許されない | 読んでいる途中で中身が変わり得る |
-| `&mut` と `&mut` | 許されない | 二か所からの書き込みが互いの前提を壊す |
-| 参照と、参照先の破棄やムーブ | 許されない | 参照先がなくなる |
+![借用の規則は一文で言えるの表（列：同時に使おうとする組み合わせ・許されるか・理由）](figures/tables/table-02.png)
 
 共有参照はいくつ作ってもかまいません。
 
@@ -312,10 +301,7 @@ fn main() {
 }
 ```
 
-| 所有する型 | 借りて読む型 | 借りて変更する型 |
-| --- | --- | --- |
-| `String` | `&str` | `&mut String`（長さが変わる）、`&mut str`（長さを変えない） |
-| `Vec<T>` | `&[T]` | `&mut Vec<T>`（要素数が変わる）、`&mut [T]`（要素数を変えない） |
+![String と &str、Vec<T> と &Tの表（列：所有する型・借りて読む型・借りて変更する型）](figures/tables/table-03.png)
 
 変更する場合は、どんな変更をするかで型を選びます。末尾に追加すると長さが変わるので、`&mut str` では足りず `&mut String` が必要です。並べ替えのように要素数を変えない変更なら `&mut [T]` で十分です。
 
@@ -382,11 +368,7 @@ fn split_pair(line: &str) -> Option<(&str, &str)> {
 
 戻り値の `&str` には寿命注釈がありません。省略しても、コンパイラは次の三つの規則で関係を推論します。
 
-| 規則 | 内容 | `split_pair` への当てはめ |
-| --- | --- | --- |
-| 1 | 参照の引数それぞれに、別々の寿命が付く | `line` に `'a` が付く |
-| 2 | 参照の引数が一つだけなら、戻り値の参照はその寿命になる | 戻り値の二つの `&str` も `'a` |
-| 3 | メソッドで `&self` か `&mut self` があれば、戻り値は `self` の寿命になる | 該当しない |
+![入力の一部を返す関数と、省略規則の表（列：規則・内容・split_pair への当てはめ）](figures/tables/table-04.png)
 
 省略せずに書くと `fn split_pair<'a>(line: &'a str) -> Option<(&'a str, &'a str)>` です。「戻り値は `line` が有効な間だけ使える」という意味になり、呼び出し側はこの約束に従います。
 
@@ -528,11 +510,7 @@ fn main() {
 
 参照を持つ構造体と、所有する構造体には次の違いがあります。
 
-| 観点 | `LineView<'a>`（参照を持つ） | `Record { message: String, .. }`（所有する） |
-| --- | --- | --- |
-| 作るときの複製 | なし | 各フィールドを複製する |
-| 使える期間 | 元のテキストが有効な間だけ | 制限なし |
-| 向いている場面 | 読み込んだその場で集計・表示する | 別の関数や後の処理へ渡して保持する |
+![参照を持つ構造体の表（列：観点・LineView<'a>（参照を持つ）・Record { message: String, .. }（所有する））](figures/tables/table-05.png)
 
 第4回で作る `Record` は所有する形です。ファイルから読み込んだ内容を、読み込み処理の外へ返して使い続けるからです。どちらが正しいかではなく、データをどこまで持ち運ぶかで選びます。
 
@@ -600,27 +578,13 @@ fn main() {
 
 第3回から第10回まで、演習では一つのコマンドラインツール `logsum` を少しずつ育てます。入力は `LEVEL|message` 形式のUTF-8のログで、最後には複数のファイルを並行して読み、レベル別の件数と頻出メッセージを出すCLIになります。第11〜13回では、このCLIへの機能追加をAIと協働して行い、第13回で発表します。
 
-| 回 | 足すmodule | 足す機能 |
-| --- | --- | --- |
-| 3 | `line` | 一行を借用のまま切り分ける |
-| 4 | `model` | `Level`・`Record`・処理状態 `RunState` を型で表す |
-| 5 | `error`・`parse` | 読めない理由を型で返し、止めるか続けるかを選ぶ |
-| 6 | `summary`・`sink` | 集計し、出力先を trait で差し替える |
-| 7 | `query` | 絞り込み・数え上げ・頻出メッセージをイテレータで書く |
-| 8 | `cli`・`app`・`output` | 引数解析、JSON出力、統合テスト |
-| 9 | `batch` | 複数ファイルをスレッドで並行に読む |
-| 10 | `fetch` | 待ち時間に上限を付けた非同期の読み込み |
+![この講座で育てるCLI：logsumの表（列：回・足すmodule・足す機能）](figures/tables/table-06.png)
 
 各回の `starter` は、前回の完成例に、その回で書く関数を `todo!` として加えたものです。前回の自分の解答から始めても構いません。その場合は、その回の `src` のmoduleと `tests/requirements.rs` を自分のpackageへコピーします。配布する `starter` は、前回の課題が終わっていなくても今回の内容に取り組めるようにするためのものです。
 
 今回の完成例は [solutions/reference/src/line.rs](../solutions/reference/src/line.rs) にあります。四つの関数の役割は次のとおりです。
 
-| 関数 | 受け取るもの | 返すもの | この関数で確かめること |
-| --- | --- | --- | --- |
-| `split_line` | `&str` | `Option<LineView<'_>>` | 入力の一部を返す。複製しない。省略規則 |
-| `content_lines` | `&str` | `Vec<&str>` | `Vec` は新しく作るが、要素は入力を借りる |
-| `longest_message` | `&[LineView<'a>]` | `Option<&'a str>` | スライスの借用と、要素が指す本文の寿命を書き分ける |
-| `normalize_level` | `&mut String` | なし | 所有権を取らずに変更する。長さが変わるので `&mut String` |
+![この講座で育てるCLI：logsumの表（列：関数・受け取るもの・返すもの・この関数で確かめること）](figures/tables/table-07.png)
 
 `split_line` でよくある誤りは、`LineView` のフィールドを `String` にして `to_owned()` で複製してしまうことです。テストの多くは通りますが、呼び出しごとに二回の複製が起き、型からも「入力の一部を返す」という意味が消えます。テスト `split_borrows_from_input` は、返された `&str` が入力の範囲内を指しているかをポインタで確かめ、この誤りを見つけます。
 
@@ -637,29 +601,15 @@ cargo run --locked --manifest-path lectures/03-borrowing-and-lifetimes/examples/
 
 動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [borrow_rules](../examples/demo/src/bin/borrow_rules.rs) | 2〜4 | 共有参照、最後の使用、可変参照を順に作る |
-| [reborrow](../examples/demo/src/bin/reborrow.rs) | 4 | `&mut` を渡した後も使える理由 |
-| [slices](../examples/demo/src/bin/slices.rs) | 6〜7 | `&str` と `&[T]`、バイト数と文字数 |
-| [record_view](../examples/demo/src/bin/record_view.rs) | 10 | `logsum` の `LineView` を使い、参照を持つ構造体と所有する値を比べる |
+![この講座で育てるCLI：logsumの表（列：プログラム・対応する節・内容）](figures/tables/table-08.png)
+
+表で参照しているもの：[borrow_rules](../examples/demo/src/bin/borrow_rules.rs)、[reborrow](../examples/demo/src/bin/reborrow.rs)、[slices](../examples/demo/src/bin/slices.rs)、[record_view](../examples/demo/src/bin/record_view.rs)
 
 ## 13. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `split_ascii` | 最初の区切りで分ける | 区切りを探さない | 授業内 |
-| `split_japanese_and_trim` | 日本語を保持し、前後の空白を除く | バイト位置を固定で切る。`trim` を忘れる | 授業内 |
-| `split_rejects_missing_or_empty` | 区切りなし・空の側は `None` | `unwrap` でパニックする。片側だけ検査する | 授業内 |
-| `split_keeps_later_separators` | 後続の `|` はメッセージに残す | `split` で全部分ける | 授業内 |
-| `split_borrows_from_input` | 戻り値が入力の範囲を指す | `to_owned` で複製する | 授業内 |
-| `content_lines_skip_blank_and_comments` | 空行と `#` 行を除く | 空白だけの行を残す | 授業内 |
-| `longest_prefers_first_on_tie` | 同じ長さなら先の方 | `>` と `>=` の取り違え | 事後課題 |
-| `longest_outlives_views` | スライスを捨てても結果が使える | 寿命注釈を省略する | 事後課題 |
-| `longest_of_empty` | 空なら `None` | 先頭要素を `unwrap` する | 事後課題 |
-| `normalize_in_place` | 元の `String` が変わる | 新しい値を作って捨てる | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-09.png)
 
 `longest_outlives_views` は、誤った実装だと実行時に失敗するのではなく、コンパイルが通りません。寿命の誤りは、テストを実行する前に型で見つかります。型で守れることは型で、値で確かめることはテストで、と役割を分けています。
 

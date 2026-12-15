@@ -18,8 +18,6 @@ Author: Tomoyuki Kano
 
 ![本文の使い方の表](figures/tables/table-01.png)
 
-[表のテキスト版](figures/tables/table-01.md)
-
 ## 1. 第1回の整数では、何が見えにくかったのか
 
 ### 1.1 代入後に元の名前を使えるか
@@ -88,8 +86,6 @@ record=INFO boot
 ### 2.2 所有する値と、文字列を見るための参照
 
 ![2.2 所有する値と、文字列を見るための参照の表](figures/tables/table-02.png)
-
-[表のテキスト版](figures/tables/table-02.md)
 
 `String`と`&str`は、どちらも文字列を扱う別々の型です。`&str`は文字列リテラルの型であり、後の回では`String`の一部や全部を参照する形にも使います。
 
@@ -222,8 +218,6 @@ fn main() {
 ### 5.3 どの名前が使えるかを記録する
 
 ![5.3 どの名前が使えるかを記録するの表](figures/tables/table-03.png)
-
-[表のテキスト版](figures/tables/table-03.md)
 
 「いつかムーブした」だけでは不十分です。ムーブした行を特定し、その後でどの名前を使おうとしているかを照合すると、診断を読む筋道ができます。
 
@@ -447,8 +441,6 @@ working=INFO [checked]
 
 ![8.3 ムーブ・Copy・Cloneを比較するの表](figures/tables/table-04.png)
 
-[表のテキスト版](figures/tables/table-04.md)
-
 見た目が同じ`let b = a`でも、右辺の型によって意味が違います。コードを読むときは、値の型と、その型が`Copy`かを確かめます。`clone()`と明示されていれば、何を複製しているか、その必要性を読みます。
 
 ### 8.4 cloneを追加する前に、後で何が必要かを問う
@@ -550,8 +542,6 @@ rustc --edition=2024 --out-dir "$lesson_build_dir" examples/diagnostics/inner_sc
 
 ![10.2 課題B：加工前の長さも返すの表](figures/tables/table-05.png)
 
-[表のテキスト版](figures/tables/table-05.md)
-
 ### 10.3 コードの前に、所有者の変化を書く
 
 例えば、呼び出し元の`raw`から`mark_and_measure`の`record`へ移り、そこから`mark_record`の引数へ移り、加工後の値が戻り値を通じて呼び出し元の`marked`へ渡る、という説明を書きます。
@@ -581,8 +571,6 @@ assert_eq!(
 
 ![11.1 戻り値の正しさを確かめるの表](figures/tables/table-06.png)
 
-[表のテキスト版](figures/tables/table-06.md)
-
 ### 11.2 通常のテストだけで所有権の理解は測れない
 
 戻り値が同じでも、不要な`clone()`を重ねた実装はテストを通るかもしれません。関数内で文字列を複製したかどうかを、値の一致だけでは判断できません。
@@ -608,8 +596,6 @@ assert_eq!(
 ### 12.1 Python・Javaの経験から何を持ち込めるか
 
 ![12.1 Python・Javaの経験から何を持ち込めるかの表](figures/tables/table-07.png)
-
-[表のテキスト版](figures/tables/table-07.md)
 
 Pythonの変数代入とJavaの参照型の代入では、通常、オブジェクト本体を自動で深く複製しません。一方、Javaの基本型の代入は値のコピーです。これらを一括して「どの言語でも代入は参照だけ」と説明するのも不正確です。
 

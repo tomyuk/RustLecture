@@ -16,13 +16,7 @@ Python・Ruby・Javaの例外に慣れていると、最初は書く量が増え
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 第4回の確認：型で状態を表す |
-| 15〜40分 | 失敗の三分類、`Result` と `?`、例外との比較 |
-| 40〜65分 | 独自エラー型、`From` による変換、`main` からの失敗 |
-| 65〜105分 | 演習：ファイル読み込みとレコード検証 |
-| 105〜120分 | 止めるか続けるかの方針、`Box<dyn Error>`、thiserror と anyhow で書き直す |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -36,11 +30,7 @@ Python・Ruby・Javaの例外に慣れていると、最初は書く量が増え
 
 ログを読む処理で起こりうる失敗を並べると、性質の違う三つに分かれます。
 
-| 種類 | 例 | 原因の所在 | Rustでの扱い |
-| --- | --- | --- | --- |
-| 入力の不正 | `BAD|x`、区切りのない行 | 外部のデータ | `Result` で返す |
-| 入出力の失敗 | ファイルがない、権限がない | 実行環境 | `Result` で返す |
-| プログラムの不具合 | 範囲外の添字、満たされるはずの前提が崩れた | 自分のコード | `panic!` で止める |
+![失敗には三種類あるの表（列：種類・例・原因の所在・Rustでの扱い）](figures/tables/table-02.png)
 
 前の二つは、プログラムが正しくても起こります。利用者が間違ったファイルを渡すことは想定の範囲内で、プログラムはそれを報告して適切に終わるべきです。だから `Result` で返し、呼び出し側に判断を任せます。
 
@@ -222,14 +212,7 @@ fn main() {
 
 `Result` の中身を変換するメソッドもそろっています。
 
-| メソッド | 変えるもの | 使いどころ |
-| --- | --- | --- |
-| `map(f)` | `Ok` の値 | 成功した値を加工する |
-| `map_err(f)` | `Err` の値 | 失敗の型を変える、文脈を足す |
-| `and_then(f)` | `Ok` の値から次の `Result` へ | 失敗しうる処理をつなぐ |
-| `ok()` | `Result` → `Option` | 失敗の理由が要らない |
-| `unwrap_or(v)` | 失敗時の代わりの値 | 既定値で続けてよい |
-| `unwrap_or_else(f)` | 失敗時の代わりの値（遅延） | 代わりの値を作るのに手間がかかる |
+![Option と Result を行き来するの表（列：メソッド・変えるもの・使いどころ）](figures/tables/table-03.png)
 
 <!-- standalone -->
 ```rust
@@ -612,10 +595,7 @@ thiserror = "=2.0.21"
 
 `=` を付けた版の指定は「この版だけを使う」という意味です。講座では全員が同じ版で同じ結果を得られるように固定しています。実務のライブラリでは `"2.0"` のように範囲で書き、実際に使う版は `Cargo.lock` で固定するのが普通です。`cargo build --locked` は、`Cargo.lock` と食い違う解決が必要になったときに失敗します。
 
-| クレート | 使う側 | 役割 | `logsum` での場所 |
-| --- | --- | --- | --- |
-| `thiserror` | ライブラリ | エラー型の `enum`・構造体に `Display`・`Error`・`From` を derive で付ける | `src/error.rs` |
-| `anyhow` | アプリケーション | どんなエラーも `anyhow::Error` にまとめ、`.context(...)` で「何をしようとしていたか」を足す | `src/main.rs` |
+![Box<dyn Error> と外部クレートの表（列：クレート・使う側・役割・logsum での場所）](figures/tables/table-04.png)
 
 `thiserror` で書いた `logsum` のエラー型です。
 
@@ -659,13 +639,7 @@ pub enum LoadError {
 
 属性と、生成されるコードの対応は次のとおりです。
 
-| 属性 | 生成されるもの | 第6・7節で手で書いたもの |
-| --- | --- | --- |
-| `#[error("...")]` | `impl Display`。`{line}` や `{0}` でフィールドを埋め込む | `fmt` の中の `write!` |
-| `#[derive(Error)]` | `impl std::error::Error` | `impl Error for ... {}` |
-| `#[source]` | `source()` がそのフィールドを返す | `fn source(&self)` の `match` |
-| `#[from]` | `impl From<ParseError> for LoadError`（`#[source]` も兼ねる） | `impl From` |
-| `#[error(transparent)]` | 表示と `source()` を中のエラーへ委ねる | なし |
+![Box<dyn Error> と外部クレートの表（列：属性・生成されるもの・第6・7節で手で書いたもの）](figures/tables/table-05.png)
 
 derive が生成するのは、手で書いた場合と同じ普通のRustのコードです。手で一度書いておくと、derive が何をしているのかが読めます。よくある誤解は、`thiserror` を使うと例外のような特別な仕組みが入ると思い込むことです。`LoadError` は相変わらず `Result` の `Err` に入る普通の値で、`match` で種類を分けられます。
 
@@ -751,16 +725,7 @@ end
 
 第4回の `logsum` は、読めない行を `None` で表し、数えて読み飛ばしていました。今回は `error` module と `parse` module を足し、読めない理由を型で返します。止めるか続けるかは、呼び出し側が `Policy` で選びます。完成例は [solutions/reference/src/parse.rs](../solutions/reference/src/parse.rs) と [error.rs](../solutions/reference/src/error.rs) にあります。
 
-| 名前 | 種類 | 役割 | この回の論点 |
-| --- | --- | --- | --- |
-| `ParseErrorKind` | `enum` | 読めない理由の種類 | `thiserror` の `#[error]`、データを持つ種類 |
-| `ParseError` | 構造体 | 行番号と理由 | 比較できるエラー型。テストで `assert_eq!` できる |
-| `LoadError` | `enum` | 読み込みの失敗と解析の失敗 | `#[source]` と `#[from]`、ファイル名を持たせる |
-| `Policy` | `enum` | 止めるか続けるか | `#[default]` で既定値を決める |
-| `Parsed` | 構造体 | 受け付けた行と、読み飛ばした行の理由 | 続ける方針でも失敗を捨てない |
-| `parse_line` | 関数 | 一行を解析 | `ok_or_else` と `?`、理由を区別する |
-| `parse_text` | 関数 | 全行を解析 | 方針による分岐を `match` の組で書く |
-| `load` | 関数 | ファイルを読んで解析 | `map_err` で文脈を足す。`#[from]` による `?` |
+![配布コードを読む：logsum に error と parse を足すの表（列：名前・種類・役割・この回の論点）](figures/tables/table-06.png)
 
 `parse_text` の中心は、一行の結果と方針の組に対する `match` です。
 
@@ -802,29 +767,15 @@ echo $?
 
 動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [option_result](../examples/demo/src/bin/option_result.rs) | 4 | `ok_or_else`、`ok`、`map_err`、`and_then` |
-| [exit_code](../examples/demo/src/bin/exit_code.rs) | 8 | 種類ごとの終了コードと原因の連鎖 |
-| [policies](../examples/demo/src/bin/policies.rs) | 9 | `Policy::Stop` と `Policy::Skip` |
-| [boxed_error](../examples/demo/src/bin/boxed_error.rs) | 10 | `Box<dyn Error>` と `downcast_ref` |
+![配布コードを読む：logsum に error と parse を足すの表（列：プログラム・対応する節・内容）](figures/tables/table-07.png)
+
+表で参照しているもの：[option_result](../examples/demo/src/bin/option_result.rs)、[exit_code](../examples/demo/src/bin/exit_code.rs)、[policies](../examples/demo/src/bin/policies.rs)、[boxed_error](../examples/demo/src/bin/boxed_error.rs)
 
 ## 13. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3・4回のテストは `tests/lesson03.rs` と `tests/lesson04.rs` に残っています。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `parse_line_accepts_valid` | 正しい行を解析する。小文字のレベルも読む | 区切りの前後を取り違える | 授業内 |
-| `parse_line_reports_reason_and_line` | 理由の種類と、渡した行番号を返す | 行番号を固定値で返す。理由を一種類にまとめる | 授業内 |
-| `stop_policy_returns_first_error` | 空行も数えた行番号で止まる | 0始まり、空行を数えない | 授業内 |
-| `skip_policy_collects_errors` | 続ける方針で理由を集める | 黙って捨てる | 授業内 |
-| `display_messages_are_readable` | 利用者向けの表示 | `Debug` 表示を返す | 授業内 |
-| `missing_file_keeps_path_and_source` | ファイル名と元の `io::Error` を残す | `unwrap` でパニックする。`source` をつながない | 授業内 |
-| `comments_are_not_errors` | `#` 行は失敗にしない | 注釈行を解析しようとする | 事後課題 |
-| `default_policy_is_stop` | 既定の方針は止める | 既定を続ける方針にする | 事後課題 |
-| `parse_error_converts_into_load_error` | `?` で `LoadError::Parse` になる | `From` を用意しない | 事後課題 |
-| `skip_policy_never_fails` | 続ける方針は `Err` を返さない | 全行不正で `Err` にする | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-08.png)
 
 `default_policy_is_stop` は、既定値という「要件として決めたこと」をテストで固定しています。続ける方針は便利ですが、利用者が気づかないうちに壊れた行を読み飛ばします。既定を止める方にしておけば、続けたい利用者は `--skip` を付けるという明示的な選択をすることになります。
 
@@ -839,12 +790,9 @@ cargo test --locked parse_line_reports_reason_and_line
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | `Result` を返さない関数で `?` は使えない |
-| [missing_from.rs](../examples/diagnostics/missing_from.rs) | `?` の変換に `From` が要る |
-| [non_exhaustive.rs](../examples/diagnostics/non_exhaustive.rs) | エラーの種類を扱い漏らした `match` |
-| [mismatched_err.rs](../examples/diagnostics/mismatched_err.rs) | シグネチャと違う型の `Err` |
+![演習・事後課題・設計課題の表（列：ファイル・規則）](figures/tables/table-09.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[missing_from.rs](../examples/diagnostics/missing_from.rs)、[non_exhaustive.rs](../examples/diagnostics/non_exhaustive.rs)、[mismatched_err.rs](../examples/diagnostics/mismatched_err.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)

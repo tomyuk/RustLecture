@@ -16,13 +16,7 @@ Javaの `enum` はデータを持てますが、すべての値が同じフィ�
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例は単独でコンパイルして実行できます。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜15分 | 第3回の確認：借用を使った文字列解析 |
-| 15〜40分 | `struct`、`impl`、関連関数とメソッド、`derive` |
-| 40〜65分 | データを持つ `enum`、`Option`、`match` と網羅性 |
-| 65〜105分 | 演習：処理状態のモデル化 |
-| 105〜120分 | スマートコンストラクタと型状態パターン、設計の比較 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -175,15 +169,7 @@ fn main() {
 
 構造体を定義しただけでは、`==` で比べることも、`{:?}` で表示することもできません。`#[derive(...)]` を付けると、よく使う trait の実装をコンパイラが書きます。
 
-| derive | 使えるようになるもの | 条件 |
-| --- | --- | --- |
-| `Debug` | `{:?}` と `{:#?}` での表示、`assert_eq!` の失敗表示 | フィールドがすべて `Debug` |
-| `Clone` | `.clone()` で明示的に複製 | フィールドがすべて `Clone` |
-| `Copy` | 代入や引数渡しで、移動ではなく複製 | フィールドがすべて `Copy`（`String` や `Vec` があると不可） |
-| `PartialEq` / `Eq` | `==` と `!=` | フィールドがすべて比較可能 |
-| `Hash` | `HashMap` のキー、`HashSet` の要素 | `Eq` と一緒に使う |
-| `PartialOrd` / `Ord` | `<`、`sort()`、`BTreeMap` のキー | 宣言順・フィールド順で比べる |
-| `Default` | `Type::default()` | フィールドがすべて `Default` |
+![derive：よく使う trait を自動で実装するの表（列：derive・使えるようになるもの・条件）](figures/tables/table-02.png)
 
 <!-- standalone -->
 ```rust
@@ -509,13 +495,7 @@ fn main() {
 
 `match` 以外にも、パターンで値を取り出す書き方があります。
 
-| 書き方 | 使いどころ |
-| --- | --- |
-| `match` | すべての場合を扱う |
-| `if let P = v { .. } else { .. }` | 一つの形だけを取り出す |
-| `let P = v else { return .. };` | 形が合わなければ早く抜け、合えば以降で変数を使う |
-| `matches!(v, P)` | 形が合うかだけを `bool` で知る |
-| `if let P = v && 条件 { .. }` | 取り出しと条件をつなぐ（let チェーン、edition 2024） |
+![パターンの書き方の表（列：書き方・使いどころ）](figures/tables/table-03.png)
 
 <!-- standalone -->
 ```rust
@@ -684,12 +664,7 @@ fn main() {
 
 ここまでの三つの書き方を並べます。
 
-| 書き方 | 防げる誤り | 防げない誤り | 向いている場面 |
-| --- | --- | --- | --- |
-| フラグと任意のフィールド | なし | 矛盾した組み合わせ、綴りの誤り | 使わない |
-| データを持つ `enum` | 矛盾した組み合わせ、扱い漏れ | 許されない遷移 | 状態が実行時に決まる |
-| 型状態 | 許されない遷移 | （状態が実行時に決まる場合は使えない） | 手順の順序が決まっている API |
-| スマートコンストラクタ | 範囲外の値 | （組み合わせの制約は別に要る） | 値に範囲や形式の制約がある |
+![設計の選び方の表（列：書き方・防げる誤り・防げない誤り・向いている場面）](figures/tables/table-04.png)
 
 `bool` のフラグが増えると、表せる組み合わせは倍々に増えます。そのうち意味のあるものがいくつかを数えると、`enum` にすべき理由が見えます。
 
@@ -734,14 +709,7 @@ fn main() {
 
 完成例は [solutions/reference/src/model.rs](../solutions/reference/src/model.rs) にあります。
 
-| 名前 | 種類 | 役割 | この回の論点 |
-| --- | --- | --- | --- |
-| `Level` | `enum`（データなし） | 重要度 | `derive` 一式、`Copy`、並び順で比較できる `Ord` |
-| `Level::from_label` | 関連関数 | 表記からレベルを得る | 不明な表記を `None` で表す |
-| `Level::label` | メソッド | 出力用の表記 | `&'static str` を返せる理由 |
-| `Record` | `struct` | ログの一行 | `String` で所有する。`from_view` で複製を一か所に集める |
-| `RunState` | `enum`（データあり） | 処理の進み具合 | 状態ごとのデータ。終わった処理は再開しない |
-| `read_records` | 関数 | 本文全体を読む | `Option` の連鎖（`and_then`）と状態の更新 |
+![配布コードを読む：logsum に model を足すの表（列：名前・種類・役割・この回の論点）](figures/tables/table-05.png)
 
 `RunState` の遷移は四つのメソッド（`accept`・`reject`・`finish`・`fail`）で、どれも `self` を値で受け取り、新しい状態を返します。
 
@@ -800,29 +768,15 @@ cargo run --locked --manifest-path lectures/04-types-and-state-modeling/examples
 
 動作例には、本文の節に対応する実行プログラムが四つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [derives](../examples/demo/src/bin/derives.rs) | 3 | `Clone`・`Copy`・`PartialEq`・`Hash`・`Ord` の効果 |
-| [patterns](../examples/demo/src/bin/patterns.rs) | 7 | `RunState` を例にした `if let`、`let-else`、`matches!`、let チェーン |
-| [smart_constructor](../examples/demo/src/bin/smart_constructor.rs) | 8 | 非公開フィールドと検査付きの `new` |
-| [typestate](../examples/demo/src/bin/typestate.rs) | 9 | 型引数で状態の遷移を制限する |
+![配布コードを読む：logsum に model を足すの表（列：プログラム・対応する節・内容）](figures/tables/table-06.png)
+
+表で参照しているもの：[derives](../examples/demo/src/bin/derives.rs)、[patterns](../examples/demo/src/bin/patterns.rs)、[smart_constructor](../examples/demo/src/bin/smart_constructor.rs)、[typestate](../examples/demo/src/bin/typestate.rs)
 
 ## 12. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件は、それぞれ異なる誤実装を見つけるために選んであります。第3回の10件は `tests/lesson03.rs` に回帰テストとして残してあり、今回の変更で第3回の振る舞いが壊れていないことも同時に確かめます。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `level_from_label_ignores_case` | 大文字小文字を区別しない。不明は `None` | 完全一致で比べる。不明を `Info` にする | 授業内 |
-| `level_order_follows_severity` | `Info < Warn < Error` | バリアントの並びを変える | 授業内 |
-| `record_owns_message` | 元の行を捨てても使える | `Record` に参照を持たせる | 授業内 |
-| `record_rejects_unknown_level` | 不明なレベルは `None` | 既定値で埋める | 授業内 |
-| `state_counts_accept_and_reject` | 受理と拒否を別々に数える | 一つの件数にまとめる | 授業内 |
-| `read_records_skips_unknown_levels` | 読めない行を数えて続ける | 最初の不明な行で止まる | 授業内 |
-| `empty_input_finishes_with_zero` | 何も読まずに終えると0件の完了 | `Pending` のまま返す | 事後課題 |
-| `failed_state_does_not_resume` | 失敗後の `accept` は無視 | 失敗から再開する | 事後課題 |
-| `finished_state_ignores_later_events` | 完了後の `reject` は無視 | 完了から `Running` に戻る | 事後課題 |
-| `labels_round_trip` | `label` と `from_label` が往復する | 片方だけ表記を変える | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-07.png)
 
 `level_order_follows_severity` は、配布時点で成功します。`#[derive(PartialOrd, Ord)]` はバリアントを書いた順に大小を決めるので、`Level` の定義を変えない限り成り立つからです。このテストは「実装すること」ではなく「並び順を変えたら壊れること」を記録するために置いてあります。
 
@@ -837,12 +791,9 @@ cargo test --locked level_from_label_ignores_case
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | `match` の扱い漏れ |
-| [move_from_borrow.rs](../examples/diagnostics/move_from_borrow.rs) | 借りた `enum` から所有権を取り出せない |
-| [private_field.rs](../examples/diagnostics/private_field.rs) | 非公開フィールドを持つ型はモジュールの外で直接作れない |
-| [typestate.rs](../examples/diagnostics/typestate.rs) | 許されない状態でのメソッド呼び出し |
+![演習・事後課題・設計課題の表（列：ファイル・規則）](figures/tables/table-08.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[move_from_borrow.rs](../examples/diagnostics/move_from_borrow.rs)、[private_field.rs](../examples/diagnostics/private_field.rs)、[typestate.rs](../examples/diagnostics/typestate.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)

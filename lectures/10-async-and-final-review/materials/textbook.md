@@ -16,13 +16,7 @@ Author: Tomoyuki Kano
 
 この本文は、授業中の参照と授業後の自習を兼ねています。各節のコード例のうち `standalone` と印を付けたものは、標準ライブラリだけで単独に実行できます。Tokio を使う例は、動作例のプログラムから抜き出したものです。
 
-| 時間 | 内容 |
-| --- | --- |
-| 0〜20分 | 非同期処理の考え方、Future とランタイム |
-| 20〜45分 | 演習：待ち時間を持つ処理の同時実行とタイムアウト |
-| 45〜65分 | キャンセル、`Send + 'static`、ブロッキング処理 |
-| 65〜110分 | 総合レビュー：`logsum` の設計判断をペアで説明し、改善候補を挙げる |
-| 110〜120分 | 理解の確認と今後の学習課題の整理 |
+![この回で学ぶことの表（列：時間・内容）](figures/tables/table-01.png)
 
 この回を終えると、次のことができるようになります。
 
@@ -37,10 +31,7 @@ Author: Tomoyuki Kano
 
 並行処理が欲しくなる理由は、大きく二つあります。
 
-| 性質 | 例 | 時間の使われ方 | 向いている方式 |
-| --- | --- | --- | --- |
-| 待ちが長い（I/O待ち） | ネットワークの応答、タイマー、多数のソケット | CPUはほとんど使わず、外の応答を待つ | 非同期（`async`/`await`） |
-| 計算が長い（CPU処理） | 大きなファイルの解析、圧縮、集計 | CPUを使い続ける | スレッド（第9回）、rayon |
+![待つ処理と、計算する処理の表（列：性質・例・時間の使われ方・向いている方式）](figures/tables/table-02.png)
 
 非同期処理が得意なのは前者です。千の接続が応答を待っているとき、千本のスレッドを作る代わりに、一本のスレッドが「応答が来た接続」だけを順に処理します。逆に、計算が長い処理を `async fn` にしても速くはなりません。計算している間は譲る点（`.await`）がないので、同じスレッドのほかのタスクが止まります。
 
@@ -568,12 +559,7 @@ fn main() {
 }
 ```
 
-| 処理 | `async fn` の中で | 代わりに |
-| --- | --- | --- |
-| 一定時間待つ | `std::thread::sleep` は不可 | `tokio::time::sleep(..).await` |
-| 重い計算 | そのまま書くとほかのタスクを止める | `tokio::task::spawn_blocking` |
-| 同期のファイル読み込み | 短いなら許容、長いなら止める | `tokio::fs`、または `spawn_blocking` |
-| `std::sync::Mutex` | `.await` をまたいで持たなければ可 | またぐなら `tokio::sync::Mutex` |
+![ブロッキング処理を混ぜないの表（列：処理・async fn の中で・代わりに）](figures/tables/table-03.png)
 
 たとえば大きな配列の合計を `async fn` の中で計算するなら、`spawn_blocking` で専用のスレッドに渡します。
 
@@ -767,12 +753,7 @@ Rubyの `Timeout.timeout` は、別のスレッドから対象のスレッドに
 
 完成例は [solutions/reference/src/fetch.rs](../solutions/reference/src/fetch.rs) にあります。第9回の `logsum` に `fetch` module と `--timeout-ms` 引数が加わりました。
 
-| 項目 | 何を待つか | 戻り値 | この回の論点 |
-| --- | --- | --- | --- |
-| `Fetch` / `FileFetch` / `FakeFetch` | 読み込み元 | `impl Future<Output = io::Result<String>> + Send` | trait と `Send`、テスト用の差し替え |
-| `fetch_one`（非公開） | 一つの読み込み | `Result<Parsed, FetchError>` | `timeout` は Future の `drop` |
-| `fetch_all` | すべての読み込み | `Vec<Result<Parsed, FetchError>>` | `JoinSet`、`Arc`、`Send + 'static`、入力順 |
-| `fetch_until` | 全体の締め切り | `Partial { done, pending }` | `select!`、残りのタスクの中止 |
+![配布コードを読むの表（列：項目・何を待つか・戻り値・この回の論点）](figures/tables/table-04.png)
 
 `FetchError` は第5回の `LoadError` と同じく thiserror で定義し、`Io`・`TimedOut`・`Parse` の三つを区別します。どれも読み込み元の名前を持つので、どのファイルで何が起きたかが表示に出ます。
 
@@ -843,30 +824,15 @@ pending ["slow"]
 
 動作例には、本文の節に対応する実行プログラムが五つあります。
 
-| プログラム | 対応する節 | 内容 |
-| --- | --- | --- |
-| [overlap](../examples/demo/src/bin/overlap.rs) | 2、5 | 順に待つ場合と重ねる場合の時間、Future の遅延評価 |
-| [spawn_send](../examples/demo/src/bin/spawn_send.rs) | 6 | `tokio::spawn` と `Arc`、`spawn_local` と `Rc` |
-| [cancel](../examples/demo/src/bin/cancel.rs) | 7 | タイムアウトで失われる状態と残る作用、`abort` |
-| [async_trait](../examples/demo/src/bin/async_trait.rs) | 9 | trait の中の `async fn`、async クロージャ |
-| [deadline](../examples/demo/src/bin/deadline.rs) | 12 | `fetch_until` と `select!`、仮想時刻 |
+![配布コードを読むの表（列：プログラム・対応する節・内容）](figures/tables/table-05.png)
+
+表で参照しているもの：[overlap](../examples/demo/src/bin/overlap.rs)、[spawn_send](../examples/demo/src/bin/spawn_send.rs)、[cancel](../examples/demo/src/bin/cancel.rs)、[async_trait](../examples/demo/src/bin/async_trait.rs)、[deadline](../examples/demo/src/bin/deadline.rs)
 
 ## 13. テストは何を確かめているか
 
 [requirements.rs](../solutions/reference/tests/requirements.rs) の10件のうち9件は `#[tokio::test]` で、そのうち8件は仮想時刻で動きます。読み込み元は、`fast`（10ms）、`slow`（500ms）、`broken`（10ms、2行目が不正）の三つを持つ `FakeFetch` です。
 
-| テスト名 | 期待する振る舞い | 見つけたい誤実装 | 段階 |
-| --- | --- | --- | --- |
-| `all_within_limit` | 結果が入力の順（`slow`、`fast`） | 終わった順のまま返す | 授業内 |
-| `slow_source_times_out` | 期限100msで `slow` だけ `TimedOut` | 期限を無視する・全体を失敗にする | 授業内 |
-| `runs_concurrently` | 500msの待ち三つが600ms未満で終わる | 順に `await` する | 授業内 |
-| `missing_source_is_io_error` | ない名前で `Io`、名前を保持 | パニックする・名前を落とす | 授業内 |
-| `parse_error_keeps_name` | `broken: 2行目: ..` と表示 | 元の `ParseError` だけを返す | 授業内 |
-| `deadline_returns_partial_results` | 締め切り100msで `done=[fast]`、`pending=[slow]` | 締め切りの後も待ち続ける | 授業内 |
-| `deadline_long_enough_for_all` | 締め切りが長ければ全件が入力の順 | 終わった順のまま返す | 事後課題 |
-| `skip_policy_in_async_path` | `Policy::Skip` で不正な行が `rejected` へ | `Policy` を固定で渡す | 事後課題 |
-| `file_fetch_reads_fixture` | 実際のファイルを `FileFetch` で読める | 同期の `std::fs` で読んで止める | 事後課題 |
-| `cli_timeout_flag_uses_async_path` | `--timeout-ms` で順次版と同じ集計 | 引数を無視する | 事後課題 |
+![テストは何を確かめているかの表（列：テスト名・期待する振る舞い・見つけたい誤実装・段階）](figures/tables/table-06.png)
 
 `file_fetch_reads_fixture` だけは本物の時計とファイルを使います。仮想時刻のランタイムでは、実際の入出力の完了を待つ間に時計が進み、タイムアウトが先に来ることがあるからです。
 
@@ -881,12 +847,9 @@ cargo test --locked --test requirements runs_concurrently
 
 診断例は四つあります。各ファイルの先頭コメントに答えがあるので、予測を書いてから開きます。
 
-| ファイル | 規則 |
-| --- | --- |
-| [rejected.rs](../examples/diagnostics/rejected.rs) | `async fn` の戻り値は値ではなく Future |
-| [await_outside_async.rs](../examples/diagnostics/await_outside_async.rs) | `.await` は `async` の中でだけ |
-| [borrowed_future.rs](../examples/diagnostics/borrowed_future.rs) | `'static` を要求する関数に、借用する Future は渡せない |
-| [recursive_async.rs](../examples/diagnostics/recursive_async.rs) | 再帰する `async fn` は箱に入れる |
+![演習と事後課題の表（列：ファイル・規則）](figures/tables/table-07.png)
+
+表で参照しているもの：[rejected.rs](../examples/diagnostics/rejected.rs)、[await_outside_async.rs](../examples/diagnostics/await_outside_async.rs)、[borrowed_future.rs](../examples/diagnostics/borrowed_future.rs)、[recursive_async.rs](../examples/diagnostics/recursive_async.rs)
 
 ```sh
 lesson_build_dir=$(mktemp -d)
@@ -901,14 +864,7 @@ done
 
 授業の後半は、第1〜10回の総合レビューです。ペアになり、互いの `logsum`（自分の解答、または完成例）について、各回で学んだ判断をコードで説明し合います。進め方と時間配分は [総合レビューの進め方](../assignments/final-review.md) にあります。
 
-| 回 | 説明すること | 確かめ方 |
-| --- | --- | --- |
-| 2〜3 | どの値を所有し、どこで借用しているか。`LineView<'a>` が借りている先 | `clone` の箇所を挙げる |
-| 4 | 型で防いでいる矛盾。`Level`・`RunState` を `enum` にした理由 | 作れない値の例を挙げる |
-| 5 | 不正な行、ファイル不在、出力の失敗をどう区別しているか。`--skip` の有無 | 終了コードと標準エラーを見せる |
-| 6〜7 | `SummarySink`・`count_by` の抽象化が、実際の変更の要求に対応しているか | 差し替えた実装を見せる |
-| 8 | 公開APIと内部の区別、テストの三層、`clap` で宣言した引数 | `cargo test` の出力 |
-| 9〜10 | `--mode` と `--timeout-ms` の使い分け。並行化・非同期化が要る場面 | 逐次版と結果が一致すること |
+![総合レビュー：logsum の設計判断を説明するの表（列：回・説明すること・確かめ方）](figures/tables/table-08.png)
 
 非同期化が常に正しいわけではありません。ローカルのファイルを数個読んで集計するだけなら、待ちはほとんどなく、順次版や rayon 版で足ります。`--timeout-ms` が意味を持つのは、ネットワーク越しのファイルシステムや、応答の遅い読み込み元が混ざる場面です。「どの経路を既定にするか」を説明できれば、それも一つの設計判断です。
 
