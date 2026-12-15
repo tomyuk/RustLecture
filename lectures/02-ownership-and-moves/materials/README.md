@@ -8,6 +8,6 @@
 - [design-note.md](design-note.md)：元シラバスから具体化した点と未解決事項。
 - [validation.md](validation.md)：検証環境、結果、確認範囲。
 
-図はfigures/、本文の表はfigures/tables/へ配置する。本文ではPNGを表示し、図の編集用SVGと、表の編集用Markdownも保持する。元の表へ進むテキスト版リンクも本文に置く。
+図はfigures/、本文の表はfigures/tables/へ配置する。本文ではPNGを表示し、図の編集用SVGと、表の編集用Markdownも保持する。表のテキスト版へのリンクは本文に置かない。
 
 図表の再生成は、講座ルートからpython3 lectures/02-ownership-and-moves/scripts/render-materials.pyで行う。PythonのPillow、日本語フォント、fc-match、rsvg-convertが必要。Rustの実行だけならこれらは不要。

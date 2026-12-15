@@ -224,6 +224,10 @@ class Main {
 
 引数の型を `impl Trait` と書くと、匿名の型引数の省略形になります。
 
+![引数の位置のimpl Traitは、呼び出し側が型を選ぶ匿名の型引数で、ジェネリクスの省略形。戻り値の位置のimpl Traitは、関数の側が一つの具体的な型を選び、呼び出し側には境界だけを見せる。](figures/impl-trait-positions.png)
+
+図2：引数の `impl Trait` は呼び出し側が型を選び、戻り値の `impl Trait` は関数が型を選ぶ。
+
 <!-- standalone -->
 ```rust
 use std::fmt::Display;
@@ -287,7 +291,7 @@ fn main() {
 
 ![二つの呼び出し方の違い。publish<S>：具体的なSは呼び出しで決まる。publish_dyn：trait object経由で呼び出す。共通する契約：Summaryを受け、出力のResultを返す](figures/dispatch.png)
 
-図2：`publish<S>` は型ごとに展開され、`publish_dyn` は一つの関数が vtable を通して呼び先を選ぶ。
+図3：`publish<S>` は型ごとに展開され、`publish_dyn` は一つの関数が vtable を通して呼び先を選ぶ。
 
 trait object へのポインタは二語の大きさを持ちます。一語はデータへのポインタ、もう一語は vtable（その型が実装したメソッドの表）へのポインタです。メソッド呼び出しは vtable を一回引く間接呼び出しになります。
 
@@ -570,6 +574,10 @@ fn main() {
 
 `impl Trait for Type` を書けるのは、trait と型の少なくとも一方が自分のクレートで定義されているときだけです。これを孤児規則（orphan rule）と呼びます。`impl Display for Vec<String>` は、`Display` も `Vec` も標準ライブラリのものなので E0117 になります（[orphan.rs](../examples/diagnostics/orphan.rs)）。
 
+![traitと型の組み合わせを四つに分ける。自分のtraitを自分の型に、自分のtraitを外部の型に、外部のtraitを自分の型に実装するのは許される。外部のtraitを外部の型に実装するのはE0117で拒否され、newtypeで包めば自分の型になる。](figures/orphan-rule.png)
+
+図4：外部の trait を外部の型に実装したいときは、newtype で包んで「自分の型」にする。
+
 規則の目的は、二つのクレートが同じ組み合わせを別々に実装して衝突するのを防ぐことです。Rubyでは標準の `Array` にメソッドを足すモンキーパッチが書けますが、二つのライブラリが同じ名前を足すと、後から読み込んだほうが勝ちます。
 
 <!-- compare -->
@@ -678,7 +686,7 @@ fn main() {
 
 ![出力の故障を成功に見せない。失敗するWrite：テスト用にio::Errorを返す。WriterSink：write_allのResultを渡す。publishの呼び出し元：Errを受けて判断する](figures/error-preserved.png)
 
-図3：`WriterSink` は `write_all` の失敗をそのまま返し、判断は `publish` の呼び出し元に任せる。
+図5：`WriterSink` は `write_all` の失敗をそのまま返し、判断は `publish` の呼び出し元に任せる。
 
 PythonではこのMemory/Writer の差し替えを `typing.Protocol` で型ヒントとして書けます。ただし検査するのは mypy などの外部ツールで、実行時には何も確かめません。
 

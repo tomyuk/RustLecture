@@ -232,6 +232,10 @@ fn main() {
 
 クロージャを引数に取る関数は、どの種類のクロージャを受け付けるかを trait 境界で書きます。
 
+![環境を共有参照で読むだけのクロージャはFnで、何度でも呼べる。可変参照で変更するクロージャはFnMutで、何度でも呼べるが同時には一つ。所有権を受け取って中で手放すクロージャはFnOnceで、一回だけ呼べる。Fnを実装する型はFnMutとFnOnceも実装する。](figures/closure-capture.png)
+
+図3：捕まえ方が強いほど、呼べる回数の約束は弱くなる。`Fn` を実装するクロージャは `FnMut`・`FnOnce` も実装する。
+
 ![Fn・FnMut・FnOnceの表（列：trait・呼び出し側から見た約束・受け付けるクロージャ）](figures/tables/table-05.png)
 
 下の行ほど受け付ける範囲が広く、関数の側の制約は強くなります。`FnOnce` を受け取った関数は、それを一回しか呼べません。
@@ -331,6 +335,10 @@ fn main() {
 
 `collect` は、`FromIterator` を実装したどの型にでも集められます。何に集めるかは、変数の型注釈か `collect::<型>()` で指定します。指定がないとコンパイラが決められず、E0283 になります（[collect_unknown.rs](../examples/diagnostics/collect_unknown.rs)）。
 
+![一つのイテレータをcollectするとき、型注釈によってVec、HashMap、BTreeSet、String、Result<Vec<T>, E>のどれにでも集められる。Resultに集めると最初のErrで止まる。](figures/collect-targets.png)
+
+図4：`collect` の集め先は型注釈で決まる。`Result<Vec<_>, _>` に集めると、最初の `Err` で止まって返る。
+
 <!-- standalone -->
 ```rust
 use std::collections::{BTreeSet, HashMap};
@@ -406,7 +414,7 @@ Javaでは `Iterator<T>` インターフェースの `hasNext` と `next` の二
 
 ![内部の格納順と外への表示順を分ける。HashMap：キーから値を探す。既知のレベル順：Info → Warn → Errorを指定。利用者への結果：順序が再現できる文字列](figures/stable-output.png)
 
-図3：集計は `HashMap` で行い、表示の順序は別に決める。
+図5：集計は `HashMap` で行い、表示の順序は別に決める。
 
 表示やテストで順序を固定したいときは、`BTreeMap` に集めるか、表示する順序を配列で決めます。配布コードの `main.rs` は後者で、`[Level::Info, Level::Warn, Level::Error]` の順に `get` しています。
 

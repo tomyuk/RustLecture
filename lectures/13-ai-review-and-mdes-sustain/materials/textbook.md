@@ -43,11 +43,17 @@ MDES では、この「元の要求との対応」を確かめるレビューを
 
 ![MDES：Sustainから次のManifestへ戻る。Manifest：問題・価値仮説・非目標・条件。Design：代替案・ADR・テスト設計。Evolve：Prototype・Test First・CI。Sustain：監査・統合・運用知識・次の問い](figures/mdes-cycle.png)
 
+図1：MDES：Sustainから次のManifestへ戻る。
+
 MDES の四相（Manifest・Design・Evolve・Sustain）は、第11回で紹介しました。第11回で Manifest と Design、第12回で Evolve の検証を扱いました。今回の T-RDE は Evolve の最後のレビューにあたり、統合とリリースの後の記録が Sustain です。Sustain で残した問いが、次の Manifest の出発点になります。
 
 ## 2. T-RDE の六つの観点
 
 T-RDE は、次の六つの観点で変更を評価します。
+
+![T-RDEは、変更を六つの観点、保存、変換、補完、未解決、逸脱リスク、次回更新で読み、その結果からAccept、Accept with Follow-up、Request Changes、Rejectの四つの判定のどれかを選ぶ。](figures/trde-viewpoints.png)
+
+図2：六つの観点で読んだ結果が、四つの判定のどれになるかを決める。
 
 ![T-RDE の六つの観点の表（列：観点・問い・--fail-on での例）](figures/tables/table-03.png)
 
@@ -88,6 +94,10 @@ exit-early を Request Changes ではなく Reject にしたのは、直す内�
 ## 5. 新しい要求と、契約の改訂
 
 今回届いた要求をもう一度見ます。
+
+![第11回の契約は凍結されている。新しい要求が出たら、ADR-0002で改訂の理由と影響を書き、新しい契約を凍結する。frozen.jsonには改訂の番号と、前の契約のsha256を残す。JSONの出力は、fail-onを指定しないときは前と同じで、指定したときだけ項目が増える。](figures/contract-revision.png)
+
+図3：改訂は上書きではなく、前の契約への参照を残した新しい版。既存の利用者の出力は変えない。
 
 > CI のダッシュボードは終了コードしか見ないので、ERROR が何件あったかが分からない。JSON 出力に件数を入れてほしい。
 
@@ -251,6 +261,8 @@ AIに実装を頼む場合は、第11回の依頼文の型を使い、ADR-0002 �
 
 ![現在の変更に、現在の証拠があるか。検証した版A：テスト・CI・監査の対象。その後の変更B：追加差分は未確認。必要な更新：Bを対象に検証・レビューを更新](figures/current-evidence.png)
 
+図4：現在の変更に、現在の証拠があるか。
+
 検証の記録は、特定の版（コミット）に対するものです。版 A で十件のテストが成功しても、その後の版 B で成功する保証はありません。統合の判断に使う証拠は、統合する版に対するものである必要があります。
 
 実務では、次のように扱います。
@@ -335,7 +347,9 @@ MDES は、変更を二段階で統合します。
 
 ![作業の統合とリリースを分ける。専用の作業Branch：Issue単位の変更と検証。develop：作業PRをレビューして統合。main：Release PRの審査後にリリース](figures/work-release.png)
 
-![作業PRとリリースPRを分けるの表（列：・作業PR・リリースPR）](figures/tables/table-10.png)
+図5：作業の統合とリリースを分ける。
+
+![作業PRとリリースPRを分けるの表（列：作業PR・リリースPR）](figures/tables/table-10.png)
 
 表で参照しているもの：[work-pr.md](../../../docs/mdes/templates/work-pr.md)、[release-pr.md](../../../docs/mdes/templates/release-pr.md)
 

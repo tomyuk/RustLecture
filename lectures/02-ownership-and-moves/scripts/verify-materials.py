@@ -99,7 +99,7 @@ def main():
         data=png.read_bytes();width,height=struct.unpack('>II',data[16:24])
         if data[:8]!=b'\x89PNG\r\n\x1a\n' or width<=0 or height<=0:raise ValueError(str(png))
         image_count+=1
-    record('PNG files',image_count==11,f'{image_count} PNG files: 4 diagrams and 7 tables.')
+    record('PNG files',image_count==12,f'{image_count} PNG files: 5 diagrams and 7 tables.')
     report={'passed':all(item['passed'] for item in reports),'checks':len(reports),'reports':reports}
     if args.report:
         args.report.parent.mkdir(parents=True,exist_ok=True)

@@ -389,6 +389,10 @@ fn main() {
 
 ファイルを読んで解析する関数の中では、`read_to_string` が `io::Error` を、`parse_text` が `ParseError` を返します。関数の失敗型は `LoadError` です。`?` が展開時に `From::from` を呼ぶので、`From<io::Error> for LoadError` と `From<ParseError> for LoadError` を実装しておけば、どちらにも `?` が使えます。
 
+![関数の中で発生するio::ErrorやParseErrorは、?を通るときにFrom::fromで関数の失敗型LoadErrorへ変換されて返る。From実装がない組み合わせはE0277になる。](figures/from-conversion.png)
+
+図3：`?` は `Err(e)` を `Err(From::from(e))` にして返す。変換先は関数の戻り値の型で決まる。
+
 <!-- standalone -->
 ```rust
 use std::num::ParseIntError;
@@ -479,6 +483,7 @@ fn main() -> Result<(), ParseIntError> {
 ```rust
 use std::process::ExitCode;
 
+
 #[derive(Debug)]
 enum AppError {
     Usage,
@@ -513,6 +518,10 @@ fn main() -> ExitCode {
 
 `main` を短く保ち、本体を `run` のような関数に移して `Result` を返させる形は、CLIでよく使われます。`main` の役目は、失敗を表示と終了コードへ変換することだけになります。動作例の [exit_code](../examples/demo/src/bin/exit_code.rs) は、これに `source()` の連鎖をたどる表示を加えたものです。第8回のCLIはこの形で作ります。
 
+![ライブラリはthiserrorで定義した型付きのエラーを返し、呼び出し側が種類で分岐できるようにする。CLIのmainはanyhowで文脈を足し、利用者向けのメッセージを標準エラーに出して終了コード1で終わる。](figures/error-layers.png)
+
+図4：ライブラリは「何が起きたか」を型で返し、CLI は「何をしようとしていたか」を足して人に伝える。
+
 ## 9. 不正な行で止めるか、集めて続けるか
 
 ファイルの途中に不正な行があったとき、取りうる方針は二つあります。
@@ -522,7 +531,7 @@ fn main() -> ExitCode {
 
 ![不正行を正常な結果へ混ぜない。1行目：INFO|ok：成功したレコード。2行目：BAD|x：行番号2とunknown level。関数全体の結果：Err。途中結果を全件成功とはしない](figures/strict-policy.png)
 
-図3：止める方針（`Policy::Stop`）。2行目が不正なら、1行目が正しくても全体は `Err` になる。
+図5：止める方針（`Policy::Stop`）。2行目が不正なら、1行目が正しくても全体は `Err` になる。
 
 どちらが正しいかは要件で決まります。`logsum` では、呼び出し側が `Policy::Stop` と `Policy::Skip` のどちらかを選び、CLIでは `--skip` を付けたときに続ける方針になります。会計の集計なら、一行でも読めない行があるのに合計を出すのは危険です。アクセスログの概況なら、壊れた行を飛ばして傾向を見るほうが役に立ちます。決めずに書き始めると、「不正な行は黙って飛ばす」という第三の、たいてい望ましくない方針になりがちです。
 

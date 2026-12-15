@@ -134,7 +134,6 @@ def main():
             raw = ''.join(block)
             (TABLES / f'table-{count:02}.md').write_text(f'# {title}\n\n' + raw)
             out.append(f'![{title}の表](figures/tables/table-{count:02}.png)\n\n')
-            out.append(f'[表のテキスト版](figures/tables/table-{count:02}.md)\n')
             # Keep official-source hyperlinks usable after image conversion.
             links = re.findall(r'\[([^\]]+)\]\((https?://[^)]+)\)', raw)
             if links:

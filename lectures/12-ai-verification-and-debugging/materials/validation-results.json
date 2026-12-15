@@ -1,7 +1,7 @@
 {
   "lesson": 12,
   "passed": true,
-  "checks": 37,
+  "checks": 50,
   "warnings": [],
   "results": [
     {
@@ -122,8 +122,9 @@
       "passed": true
     },
     {
-      "name": "tables are inline Markdown, not images",
-      "passed": true
+      "name": "tables are images with Markdown sources, no text-version links",
+      "passed": true,
+      "detail": "10 table images, 10 sources"
     },
     {
       "name": "primary references (>=3)",
@@ -131,9 +132,22 @@
       "detail": "8 links"
     },
     {
+      "name": "diagnostics (>=3)",
+      "passed": true,
+      "detail": "3 files"
+    },
+    {
       "name": "Markdown links",
       "passed": true,
-      "detail": "75 local references"
+      "detail": "95 local references"
+    },
+    {
+      "name": "PNG:shrink-counterexample.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:mirrored-misunderstanding.png",
+      "passed": true
     },
     {
       "name": "PNG:independent-verification.png",
@@ -145,6 +159,46 @@
     },
     {
       "name": "PNG:evidence-chain.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-09.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-08.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-07.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-05.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-02.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-01.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-03.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-10.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-06.png",
+      "passed": true
+    },
+    {
+      "name": "PNG:table-04.png",
       "passed": true
     },
     {

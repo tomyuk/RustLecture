@@ -1,7 +1,7 @@
 {
   "passed": true,
   "scope": "artifact structure and own-code policy only; not proof of Issue/Branch/PR/act/release execution",
-  "checks": 155,
+  "checks": 284,
   "results": [
     {
       "name": "manifest reference sha256",
@@ -219,7 +219,62 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/05-error-handling/materials/figures/error-layers.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/from-conversion.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/05-error-handling/materials/figures/input-boundary.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/05-error-handling/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -239,6 +294,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/trde-viewpoints.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/mdes-cycle.png",
       "passed": true,
       "detail": ""
@@ -249,7 +309,82 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/contract-revision.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/current-evidence.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-13.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-11.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-14.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-12.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-10.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/13-ai-review-and-mdes-sustain/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -279,7 +414,57 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/09-concurrency/materials/figures/mutex-guard.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/send-sync.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/09-concurrency/materials/figures/drain-before-return.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/09-concurrency/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -304,12 +489,62 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/spawn-static.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/10-async-and-final-review/materials/figures/overlap-waits.png",
       "passed": true,
       "detail": ""
     },
     {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/blocking-in-async.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/10-async-and-final-review/materials/figures/cancellation-boundary.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/10-async-and-final-review/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -339,7 +574,57 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/smart-constructor.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/04-types-and-state-modeling/materials/figures/match-exhaustive.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/typestate-transitions.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/04-types-and-state-modeling/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -364,12 +649,67 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/shared-or-exclusive.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/vec-reallocation.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/borrow-period.png",
       "passed": true,
       "detail": ""
     },
     {
       "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/borrow-owner.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/03-borrowing-and-lifetimes/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -394,6 +734,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/slice-view.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/01-rust-and-cargo/materials/figures/maximum-update-flow.png",
       "passed": true,
       "detail": ""
@@ -405,6 +750,11 @@
     },
     {
       "name": "PNG lectures/01-rust-and-cargo/materials/figures/variables-binding-mutability-inference.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/red-green-refactor.png",
       "passed": true,
       "detail": ""
     },
@@ -425,11 +775,6 @@
     },
     {
       "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-08.png",
-      "passed": true,
-      "detail": ""
-    },
-    {
-      "name": "PNG lectures/01-rust-and-cargo/materials/figures/tables/table-11.png",
       "passed": true,
       "detail": ""
     },
@@ -509,6 +854,16 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/shrink-counterexample.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/mirrored-misunderstanding.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/independent-verification.png",
       "passed": true,
       "detail": ""
@@ -520,6 +875,56 @@
     },
     {
       "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/evidence-chain.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-10.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/12-ai-verification-and-debugging/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -544,12 +949,72 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/version-resolution.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/08-project-structure-and-quality/materials/figures/public-api.png",
       "passed": true,
       "detail": ""
     },
     {
       "name": "PNG lectures/08-project-structure-and-quality/materials/figures/test-layers.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/cli-layers.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-10.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/08-project-structure-and-quality/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -569,6 +1034,11 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/collect-targets.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/07-collections-and-iterators/materials/figures/pipeline.png",
       "passed": true,
       "detail": ""
@@ -580,6 +1050,61 @@
     },
     {
       "name": "PNG lectures/07-collections-and-iterators/materials/figures/iteration-modes.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/closure-capture.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-10.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/07-collections-and-iterators/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -604,12 +1129,72 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/exit-code-decision.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/contract-chain.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/requirements-contract.png",
       "passed": true,
       "detail": ""
     },
     {
       "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/prototype-production.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-10.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/11-ai-specification-and-delegation/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -634,12 +1219,67 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/orphan-rule.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/impl-trait-positions.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/06-traits-and-generics/materials/figures/dispatch.png",
       "passed": true,
       "detail": ""
     },
     {
       "name": "PNG lectures/06-traits-and-generics/materials/figures/error-preserved.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-09.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-08.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-07.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-05.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-02.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-01.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-03.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-06.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/06-traits-and-generics/materials/figures/tables/table-04.png",
       "passed": true,
       "detail": ""
     },
@@ -660,6 +1300,11 @@
     },
     {
       "name": "PNG lectures/02-ownership-and-moves/materials/figures/ownership-design-choices.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/02-ownership-and-moves/materials/figures/string-layout.png",
       "passed": true,
       "detail": ""
     },
@@ -731,7 +1376,7 @@
     {
       "name": "local Markdown references",
       "passed": true,
-      "detail": "1202 references; "
+      "detail": "1388 references; "
     },
     {
       "name": "lesson 11 frozen contract hash",

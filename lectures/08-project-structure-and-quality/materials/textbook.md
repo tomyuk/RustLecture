@@ -333,6 +333,10 @@ fn main() {
 
 外部のクレートは、`Cargo.toml` の `[dependencies]` に名前と版の要求を書いて使います。
 
+![Cargo.tomlに書くのは版の要求で、範囲を表す。cargoは範囲の中から版を選び、選んだ正確な版をCargo.lockに記録する。--lockedを付けると、Cargo.lockを書き換える必要があるときにエラーにし、記録した版だけでビルドする。](figures/version-resolution.png)
+
+図3：`Cargo.toml` は範囲、`Cargo.lock` は選んだ一点。`--locked` は、その一点から外れるビルドを止める。
+
 ```toml
 [package]
 name = "logsum"
@@ -417,7 +421,7 @@ Rustのテストは、置き場所によって三種類あります。
 
 ![テストは異なる入口を確認する。公開関数のテスト：文字列入力と集計の契約。CLI統合テスト：終了コード・stdout・stderr。ドキュメントテスト：公開した使い方が動くか](figures/test-layers.png)
 
-図3：三種類のテストは、それぞれ違う入口からクレートを確かめる。
+図4：三種類のテストは、それぞれ違う入口からクレートを確かめる。
 
 ![テストは三つの入口からの表（列：種類・置き場所・見える範囲・確かめるもの）](figures/tables/table-06.png)
 
@@ -464,6 +468,7 @@ Pythonの pytest や doctest、Javaの JUnit に相当する道具が、Rustで�
 
 <!-- standalone -->
 ```rust
+
 #[derive(Debug, PartialEq)]
 struct Options {
     json: bool,
@@ -580,6 +585,10 @@ print(args.paths, args.top, args.format)
 終了コードは、成功が0、入力や出力の失敗が1、使い方の誤りが2、と分けています。2は clap が、1は `main` が返した `Err` を受けた標準ライブラリが決めます（`main` が `Result` を返すと、`Err` のとき終了コード1になります）。シェルスクリプトやCIは、この数字で失敗の種類を判断します。
 
 よくある誤解は、`#[derive(Parser)]` の構造体はライブラリの外に置くべきだと思い込むことです。`logsum` は `cli.rs` をライブラリに置き、`app::run(&Args, ..)` が `Args` を受け取ります。こうすると統合テストだけでなく、`Args::try_parse_from` で作った値を `app::report` に渡す単体テストも書けます。バイナリに残すのは `Args::parse()` という、実際のコマンドラインを読む一行だけです。
+
+![コマンドラインの文字列は、clapのderiveで宣言したArgs構造体に解析される。解析に失敗すると使い方を表示して終了コード2で終わる。解析できた値はapp::runに渡り、集計の結果に応じて終了コードを返す。](figures/cli-layers.png)
+
+図5：解析は `clap` に任せ、`app::run` は解析済みの値だけを受け取る。だからテストは引数の文字列を介さずに書ける。
 
 ## 9. ドキュメント
 
