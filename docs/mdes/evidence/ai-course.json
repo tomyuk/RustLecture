@@ -106,17 +106,17 @@
     {
       "name": "synthetic proposal exit-early",
       "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.11.0 (/tmp/logsum-proposal-f4tscria/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.11.0 (/tmp/logsum-proposal-iq9lm0g_/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
     },
     {
       "name": "synthetic proposal count-rejected",
       "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.11.0 (/tmp/logsum-proposal-4fsgizwp/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.11.0 (/tmp/logsum-proposal-i_6cw9wh/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
     },
     {
       "name": "synthetic proposal extra-clone",
       "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.11.0 (/tmp/logsum-proposal-_qmr8q4u/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.11.0 (/tmp/logsum-proposal-l5s34xml/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
     }
   ]
 }
