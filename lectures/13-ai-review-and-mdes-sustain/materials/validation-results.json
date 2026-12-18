@@ -1,6 +1,6 @@
 {
   "lesson": 13,
-  "passed": false,
+  "passed": true,
   "checks": 52,
   "warnings": [],
   "results": [
@@ -10,18 +10,15 @@
     },
     {
       "name": "examples/demo:check",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `lecture13-demo v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/examples/demo)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "examples/demo:test",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `lecture13-demo v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/examples/demo)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "examples/demo:clippy",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `lecture13-demo v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/examples/demo)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "exercises/starter:fmt",
@@ -29,18 +26,16 @@
     },
     {
       "name": "exercises/starter:check",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/exercises/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "exercises/starter:test",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/exercises/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true,
+      "detail": "Expected initial failure: 5 passed; 1 failed; 4 ignored"
     },
     {
       "name": "exercises/starter:clippy",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/exercises/starter)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "solutions/reference:fmt",
@@ -48,33 +43,27 @@
     },
     {
       "name": "solutions/reference:check",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/solutions/reference)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "solutions/reference:test",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/solutions/reference)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "solutions/reference:clippy",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/solutions/reference)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "examples/demo:stdout",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `lecture13-demo v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/examples/demo)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "solutions/reference:stdout",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `logsum v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/solutions/reference)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "demo bin:json_compat",
-      "passed": false,
-      "detail": "error: no matching package named `anyhow` found\nlocation searched: crates.io index\nrequired by package `lecture13-demo v0.13.0 (/home/claude/rl/lectures/13-ai-review-and-mdes-sustain/examples/demo)`\nnote: offline mode (via `--offline`) can sometimes cause surprising resolution failures\nhelp: if this error is too confusing you may wish to retry without `--offline`\n"
+      "passed": true
     },
     {
       "name": "diagnostic:rejected.rs",
