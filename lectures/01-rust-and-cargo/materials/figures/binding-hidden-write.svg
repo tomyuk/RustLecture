@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="646" viewBox="0 0 920 646" role="img" aria-labelledby="title desc">
+<title id="title">隠れている間に、外側の値を書き換える</title><desc id="desc">ポインタでAに30を書いてもBは20のまま。外側で x を読むと30になる。</desc>
+<style>text{font-family:"Noto Sans CJK JP","IPAGothic",sans-serif;fill:#193247}.c{font-family:"Noto Sans Mono CJK JP","IPAGothic",monospace;fill:#7a2e0e}.l{fill:#445d70}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#3d5568"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8a949c"/></marker><marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#9aabb8"/></marker></defs>
+<rect width="920" height="646" fill="white"/>
+<text x="28" y="44" font-size="26" font-weight="700">隠れている間に、外側の値を書き換える</text>
+<text x="60" y="92" font-size="17" class="l">場面とコード</text>
+<text x="488" y="92" font-size="17" class="l" text-anchor="middle">式</text>
+<text x="752" y="92" font-size="17" class="l" text-anchor="middle">領域 ｜ 値</text>
+<path d="M26 112 V560" stroke="#9aabb8" stroke-width="3" fill="none" marker-end="url(#at)"/>
+<text x="26" y="106" font-size="14" class="l" text-anchor="middle">実行</text>
+<rect x="52" y="112" width="330" height="100" rx="10" fill="#f4f6f8" stroke="#d5dde3"/>
+<text x="68" y="148" font-size="19" font-weight="700">内側で読む</text>
+<text x="68" y="186" font-size="20" class="c" xml:space="preserve">int x = 20;  … x</text>
+<rect x="408" y="132.0" width="160" height="60" rx="30" fill="white" stroke="#3d5568" stroke-width="2"/>
+<text x="488" y="170.0" font-size="23" text-anchor="middle" style="fill:#3d5568">x</text>
+<path d="M568 162.0 H634" stroke="#3d5568" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<rect x="640" y="124.0" width="240" height="76" rx="8" fill="#fdebd8" stroke="#b85400" stroke-width="3"/>
+<rect x="640" y="124.0" width="74" height="76" rx="8" fill="#b85400"/>
+<rect x="700" y="124.0" width="14" height="76" fill="#b85400"/>
+<text x="677" y="164.0" font-size="26" font-weight="700" text-anchor="middle" style="fill:white">B</text>
+<text x="677" y="187.0" font-size="14" text-anchor="middle" style="fill:white">内側</text>
+<text x="797" y="175.0" font-size="36" font-weight="700" text-anchor="middle">20</text>
+<rect x="52" y="228" width="330" height="100" rx="10" fill="#f4f6f8" stroke="#d5dde3"/>
+<text x="68" y="264" font-size="19" font-weight="700">外側へ書き込む</text>
+<text x="68" y="302" font-size="20" class="c" xml:space="preserve">*outer = 30;</text>
+<rect x="408" y="248.0" width="160" height="60" rx="30" fill="white" stroke="#3d5568" stroke-width="2"/>
+<text x="488" y="286.0" font-size="23" text-anchor="middle" style="fill:#3d5568">*outer</text>
+<path d="M568 278.0 H634" stroke="#3d5568" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<rect x="640" y="240.0" width="240" height="76" rx="8" fill="#e2f1e8" stroke="#1f6b45" stroke-width="3"/>
+<rect x="640" y="240.0" width="74" height="76" rx="8" fill="#1f6b45"/>
+<rect x="700" y="240.0" width="14" height="76" fill="#1f6b45"/>
+<text x="677" y="280.0" font-size="26" font-weight="700" text-anchor="middle" style="fill:white">A</text>
+<text x="677" y="303.0" font-size="14" text-anchor="middle" style="fill:white">外側</text>
+<text x="742" y="290.0" font-size="30" text-anchor="middle" style="fill:#7d8a95">10</text>
+<path d="M724 279.0 H760" stroke="#7d8a95" stroke-width="2.5"/>
+<text x="784" y="288.0" font-size="22" text-anchor="middle" class="l">→</text>
+<text x="832" y="291.0" font-size="36" font-weight="700" text-anchor="middle">30</text>
+<rect x="52" y="344" width="330" height="100" rx="10" fill="#f4f6f8" stroke="#d5dde3"/>
+<text x="68" y="380" font-size="19" font-weight="700">もう一度内側で読む</text>
+<text x="68" y="418" font-size="20" class="c" xml:space="preserve">x</text>
+<rect x="408" y="364.0" width="160" height="60" rx="30" fill="white" stroke="#3d5568" stroke-width="2"/>
+<text x="488" y="402.0" font-size="23" text-anchor="middle" style="fill:#3d5568">x</text>
+<path d="M568 394.0 H634" stroke="#3d5568" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<rect x="640" y="356.0" width="240" height="76" rx="8" fill="#fdebd8" stroke="#b85400" stroke-width="3"/>
+<rect x="640" y="356.0" width="74" height="76" rx="8" fill="#b85400"/>
+<rect x="700" y="356.0" width="14" height="76" fill="#b85400"/>
+<text x="677" y="396.0" font-size="26" font-weight="700" text-anchor="middle" style="fill:white">B</text>
+<text x="677" y="419.0" font-size="14" text-anchor="middle" style="fill:white">内側</text>
+<text x="797" y="407.0" font-size="36" font-weight="700" text-anchor="middle">20</text>
+<rect x="52" y="460" width="330" height="100" rx="10" fill="#f4f6f8" stroke="#d5dde3"/>
+<text x="68" y="496" font-size="19" font-weight="700">ブロックを出たあと</text>
+<text x="68" y="534" font-size="20" class="c" xml:space="preserve">}  … x</text>
+<rect x="408" y="480.0" width="160" height="60" rx="30" fill="white" stroke="#3d5568" stroke-width="2"/>
+<text x="488" y="518.0" font-size="23" text-anchor="middle" style="fill:#3d5568">x</text>
+<path d="M568 510.0 H634" stroke="#3d5568" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+<rect x="640" y="472.0" width="240" height="76" rx="8" fill="#e2f1e8" stroke="#1f6b45" stroke-width="3"/>
+<rect x="640" y="472.0" width="74" height="76" rx="8" fill="#1f6b45"/>
+<rect x="700" y="472.0" width="14" height="76" fill="#1f6b45"/>
+<text x="677" y="512.0" font-size="26" font-weight="700" text-anchor="middle" style="fill:white">A</text>
+<text x="677" y="535.0" font-size="14" text-anchor="middle" style="fill:white">外側</text>
+<text x="797" y="523.0" font-size="36" font-weight="700" text-anchor="middle">30</text>
+<text x="52" y="616" font-size="16" class="l">*outer が指定する書き込み先を示す。ポインタ outer 自身の記憶領域は省いている。</text>
+</svg>
