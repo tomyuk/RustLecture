@@ -1,7 +1,7 @@
 {
   "passed": true,
   "scope": "artifact structure and own-code policy only; not proof of Issue/Branch/PR/act/release execution",
-  "checks": 292,
+  "checks": 295,
   "results": [
     {
       "name": "manifest reference sha256",
@@ -779,12 +779,27 @@
       "detail": ""
     },
     {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/binding-shadowing.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
       "name": "PNG lectures/01-rust-and-cargo/materials/figures/variables-binding-mutability-inference.png",
       "passed": true,
       "detail": ""
     },
     {
       "name": "PNG lectures/01-rust-and-cargo/materials/figures/red-green-refactor.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/binding-hidden-write.png",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG lectures/01-rust-and-cargo/materials/figures/binding-assignment.png",
       "passed": true,
       "detail": ""
     },
@@ -1416,7 +1431,7 @@
     {
       "name": "local Markdown references",
       "passed": true,
-      "detail": "1336 references; "
+      "detail": "1341 references; "
     },
     {
       "name": "lesson 11 frozen contract hash",
