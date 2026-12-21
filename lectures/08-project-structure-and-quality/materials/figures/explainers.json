@@ -139,5 +139,150 @@
     "code"
    ]
   ]
+ },
+ {
+  "name": "visibility-map",
+  "title": "`engine` の外から見えるもの",
+  "heading": "3. 公開範囲：既定は非公開",
+  "after": "この例では、`Summary` という構造体を",
+  "alt": "mod engineの中で、pub struct Summaryのpubなフィールドinfoと、pubなメソッドerrorsは外から見える。pub(crate)のsummarizeはクレート内のmainから呼べる。非公開のフィールドerrorsを外から読むとE0616、非公開の関数countを外から呼ぶとE0603になる。",
+  "caption": "何も書かなければ非公開。外へ見せる項目ごとに `pub` を付け、見せる範囲を選ぶ。",
+  "nodes": [
+   {
+    "id": "eng",
+    "x": 40,
+    "y": 100,
+    "w": 680,
+    "h": 510,
+    "t": "`mod engine`",
+    "tone": "white"
+   },
+   {
+    "id": "s",
+    "x": 70,
+    "y": 160,
+    "w": 620,
+    "h": 140,
+    "t": "`pub struct Summary`",
+    "b": "`pub info`：外から見える。`errors`：外から読むと E0616",
+    "tone": "green"
+   },
+   {
+    "id": "m",
+    "x": 70,
+    "y": 320,
+    "w": 290,
+    "h": 120,
+    "t": "`pub fn errors(&self)`",
+    "b": "外から呼べる",
+    "tone": "green",
+    "size": 18
+   },
+   {
+    "id": "sm",
+    "x": 380,
+    "y": 320,
+    "w": 310,
+    "h": 120,
+    "t": "`pub(crate) fn summarize`",
+    "b": "クレートの中から呼べる",
+    "tone": "green",
+    "size": 18
+   },
+   {
+    "id": "c",
+    "x": 70,
+    "y": 460,
+    "w": 620,
+    "h": 120,
+    "t": "`fn count`",
+    "b": "`engine` の中だけで使う。外から呼ぶと E0603",
+    "tone": "red"
+   },
+   {
+    "id": "main",
+    "x": 760,
+    "y": 280,
+    "w": 300,
+    "h": 200,
+    "t": "`main`（`engine` の外）",
+    "b": "`summarize` を呼び、`info` と `errors()` を使える",
+    "tone": "gray"
+   }
+  ]
+ },
+ {
+  "name": "quality-steps",
+  "title": "品質確認の四つの手順と、固定するもの",
+  "heading": "11. 品質確認を手順にする",
+  "after": "二行目の `--all-targets`",
+  "alt": "品質確認は、cargo fmt --checkで書式、cargo clippyでLint、cargo testで振る舞い、cargo docでドキュメントを確かめる順に行う。誰が実行しても同じ結果になるように、依存の版はCargo.lockと--lockedで、Rustの版はCIで1.100.1に固定する。",
+  "caption": "道具をそろえるだけでなく、実行の順序と版を固定して、誰が実行しても同じ結果にする。",
+  "nodes": [
+   {
+    "id": "q1",
+    "x": 40,
+    "y": 100,
+    "w": 260,
+    "h": 120,
+    "t": "`cargo fmt --check`",
+    "b": "書式",
+    "size": 18
+   },
+   {
+    "id": "q2",
+    "x": 340,
+    "y": 100,
+    "w": 250,
+    "h": 120,
+    "t": "`cargo clippy`",
+    "b": "Lint。`-D warnings` で警告も失敗に",
+    "size": 19
+   },
+   {
+    "id": "q3",
+    "x": 630,
+    "y": 100,
+    "w": 200,
+    "h": 120,
+    "t": "`cargo test`",
+    "b": "振る舞い",
+    "size": 19
+   },
+   {
+    "id": "q4",
+    "x": 870,
+    "y": 100,
+    "w": 190,
+    "h": 120,
+    "t": "`cargo doc`",
+    "b": "ドキュメント",
+    "size": 19
+   },
+   {
+    "id": "fx",
+    "x": 40,
+    "y": 290,
+    "w": 1020,
+    "h": 120,
+    "t": "同じ結果にするために固定するもの",
+    "b": "依存の版：`Cargo.lock` と `--locked`。Rust の版：この講座の CI は 1.100.1",
+    "tone": "yellow"
+   }
+  ],
+  "edges": [
+   [
+    "q1",
+    "q2"
+   ],
+   [
+    "q2",
+    "q3"
+   ],
+   [
+    "q3",
+    "q4"
+   ]
+  ]
  }
 ]
